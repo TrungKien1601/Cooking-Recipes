@@ -6,6 +6,8 @@ const UserProfile = require('../../models/UserProfile');
 const EmailUtil = require('../../config/mail');
 const bcrypt = require('../../utils/BcryptUtils');
 const jwt = require('../../utils/JwtUtils');
+const NotificationService = require('../admin/notification.service');
+const { deleteMediaAsset } = require('../../config/cloudinary');
 
 require("dotenv").config();
 
@@ -33,6 +35,9 @@ const AuthService = {
             let user = await User.findOne({ email });
 
             if (user) {
+                if (user.isBlocked) {
+                    throw new Error(`Tài khoản của bạn đã bị khóa.${user.blockedReason ? ' Lý do: ' + user.blockedReason : ''}`);
+                }
                 // Update nhẹ nhàng chỉ khi cần thiết
                 let hasChange = false;
                 if (!user.googleid) { user.googleid = sub; hasChange = true; }
@@ -59,6 +64,12 @@ const AuthService = {
                     await UserProfile.create([{ user: user._id }], { session });
 
                     await session.commitTransaction();
+                    NotificationService.createNotification({
+                        type: 'USER_NEW',
+                        message: `Người dùng mới "${user.username}" vừa đăng ký bằng Google.`,
+                        referenceId: user._id,
+                        referenceModel: 'User'
+                    }).catch(err => console.warn('Noti error:', err.message));
                 } catch (err) {
                     await session.abortTransaction();
                     throw err;
@@ -75,6 +86,9 @@ const AuthService = {
             };
         } catch (error) {
             console.error("Google Login Error:", error);
+            if (error.message && error.message.includes("bị khóa")) {
+                throw error;
+            }
             throw new Error("Google Login thất bại.");
         }
     },
@@ -82,6 +96,9 @@ const AuthService = {
     async processLogin(email, password) {
         const user = await User.findOne({ email });
         if (!user || !user.password) throw new Error("Email hoặc mật khẩu không đúng.");
+        if (user.isBlocked) {
+            throw new Error(`Tài khoản của bạn đã bị khóa.${user.blockedReason ? ' Lý do: ' + user.blockedReason : ''}`);
+        }
         
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) throw new Error("Email hoặc mật khẩu không đúng.");
@@ -141,6 +158,12 @@ const AuthService = {
             await Otp.deleteOne({ email }).session(session);
 
             await session.commitTransaction();
+            NotificationService.createNotification({
+                type: 'USER_NEW',
+                message: `Thành viên mới "${newUser.username}" vừa đăng ký tài khoản.`,
+                referenceId: newUser._id,
+                referenceModel: 'User'
+            }).catch(err => console.warn('Noti error:', err.message));
         } catch (err) {
             await session.abortTransaction();
             throw err;
@@ -211,7 +234,13 @@ const AuthService = {
     },
     
     async updateAvatar(userId, imagePath) {
-        return await User.findByIdAndUpdate(userId, { image: imagePath }, { new: true });
+        const existingUser = await User.findById(userId).select('image');
+        const updatedUser = await User.findByIdAndUpdate(userId, { image: imagePath }, { new: true });
+
+        if (updatedUser && existingUser?.image && existingUser.image !== imagePath) {
+            await deleteMediaAsset(existingUser.image);
+        }
+        return updatedUser;
     }
 };
 

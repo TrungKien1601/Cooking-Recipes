@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/widgets/app_empty_state.dart';
 import '../services/recipe_service.dart';
+import '../recipe/blog_screen.dart';
 
-// --- CONSTANTS ---
-const Color kPrimaryBackground = Color(0xFFF1F4F8);
-const Color kCardBackground = Color(0xFFE3ECE1);
-const Color kListBackground = Color(0xFFF1F4F8);
-const Color kPrimaryText = Color(0xFF14181B);
+// --- THEME CONSTANTS ---
+const Color kPrimaryBackground = Color(0xFFF4F7F5);
+const Color kPrimaryColor = Color(0xFF568C4C);
+const Color kPrimaryText = Color(0xFF15161E);
 const Color kSecondaryText = Color(0xFF57636C);
+const Color kCardBackground = Colors.white;
 const Color kBorderColor = Color(0xFFE0E3E7);
-const Color kIndicatorColor = Color(0xFF4B39EF);
-const Color kIconBorder = Color(0xFF4B39EF);
-const Color kIconBackground = Color(0x4C4B39EF);
 const Color kErrorColor = Color(0xFFFF5963);
 
 class NotificationsScreen extends StatefulWidget {
@@ -24,7 +23,6 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  
   List<dynamic> _allNotifications = [];
   bool _isLoading = true;
 
@@ -35,319 +33,380 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     _fetchNotifications();
   }
 
-  Future<void> _fetchNotifications() async {
-    if(!mounted) return;
-    setState(() => _isLoading = true);
-    
-    final result = await RecipeService.getNotifications();
-    
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-        if (result['success'] == true && result['data'] != null) {
-          _allNotifications = result['data'];
-        }
-      });
-    }
-  }
-
-  // --- LOGIC BẤM VÀO THÔNG BÁO ---
-  // Chỉ đánh dấu đã đọc và chuyển trang, KHÔNG XÓA khỏi list
-  Future<void> _onNotificationTap(Map<String, dynamic> notification) async {
-    // 1. Đánh dấu đã đọc trên UI ngay lập tức (đổi icon)
-    if (notification['isRead'] == false) {
-      setState(() {
-        notification['isRead'] = true;
-      });
-      // Gọi API đánh dấu đã đọc ngầm
-      RecipeService.markNotificationAsRead(notification['_id']);
-    }
-
-    String? targetId = notification['targetId'];
-    if (targetId == null) return;
-
-    // Kiểm tra bài viết
-    final result = await RecipeService.getRecipeDetail(targetId);
-
-    if (!mounted) return;
-
-    if (result['success'] == true && result['data'] != null) {
-      // Chuyển trang (Bỏ comment dòng dưới để chạy thật)
-      // Navigator.push(context, MaterialPageRoute(builder: (_) => BlogScreen(recipeData: result['data'])));
-      print("🚀 Navigate to Recipe: ${result['data']['name']}");
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Bài viết không tồn tại."), backgroundColor: kErrorColor),
-      );
-    }
-  }
-
-  // ❌ ĐÃ XÓA HÀM _onDeleteNotification VÌ BẠN KHÔNG MUỐN XÓA NỮA
-
-  String _formatTime(String? dateString) {
-    if (dateString == null) return "";
-    final date = DateTime.parse(dateString).toLocal();
-    final diff = DateTime.now().difference(date);
-
-    if (diff.inMinutes < 60) return "${diff.inMinutes} phút trước";
-    if (diff.inHours < 24) return "${diff.inHours} giờ trước";
-    return "${date.day}/${date.month}";
-  }
-
   @override
   void dispose() {
     _tabController.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    // Lọc danh sách chưa đọc
-    final unreadNotifications = _allNotifications.where((n) => n['isRead'] == false).toList();
+  Future<void> _fetchNotifications() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
 
-    return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
-        backgroundColor: kPrimaryBackground,
-        body: SafeArea(
-          child: Stack(
-            children: [
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: screenHeight * 0.85,
-                      minHeight: 400.0,
-                    ),
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: kCardBackground,
-                        borderRadius: BorderRadius.circular(16.0),
-                        boxShadow: const [
-                          BoxShadow(blurRadius: 12.0, color: Color(0x1A000000), offset: Offset(0, 5))
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(height: 16.0),
-                          _buildHeader(),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                _buildTabBar(),
-                                Expanded(
-                                  child: _isLoading 
-                                    ? const Center(child: CircularProgressIndicator(color: kIndicatorColor))
-                                    : TabBarView(
-                                        controller: _tabController,
-                                        children: [
-                                          _buildNotificationList(unreadNotifications),
-                                          _buildNotificationList(_allNotifications),
-                                        ],
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Nút tắt popup
-              Positioned(
-                top: 16, right: 16,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    width: 44, height: 44,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: kBorderColor),
-                      borderRadius: BorderRadius.circular(12),
-                      color: Colors.white,
-                    ),
-                    child: const Icon(Icons.close_rounded, color: kPrimaryText, size: 20),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    try {
+      final result = await RecipeService.getNotifications();
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          if (result['success'] == true && result['data'] != null) {
+            _allNotifications = result['data'];
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoading = false);
+      debugPrint("❌ Lỗi lấy thông báo: $e");
+    }
   }
 
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text('Thông báo', style: GoogleFonts.plusJakartaSans(color: kPrimaryText, fontSize: 22.0, fontWeight: FontWeight.bold)),
-          IconButton(
-            icon: const Icon(Icons.refresh, color: kSecondaryText),
-            onPressed: _fetchNotifications,
-          )
-        ],
-      ),
-    );
-  }
+  // Đánh dấu tất cả là đã đọc
+  Future<void> _markAllAsRead() async {
+    final unread = _allNotifications.where((n) => n['isRead'] == false).toList();
+    if (unread.isEmpty) return;
 
-  Widget _buildTabBar() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TabBar(
-        controller: _tabController,
-        isScrollable: true,
-        labelColor: kPrimaryText,
-        unselectedLabelColor: kSecondaryText,
-        labelStyle: GoogleFonts.plusJakartaSans(fontSize: 16.0, fontWeight: FontWeight.w600),
-        indicatorColor: kIndicatorColor,
-        tabAlignment: TabAlignment.start,
-        dividerColor: Colors.transparent,
-        tabs: const [Tab(text: 'Mới'), Tab(text: 'Tất cả')],
-      ),
-    );
-  }
+    setState(() {
+      for (var n in _allNotifications) {
+        n['isRead'] = true;
+      }
+    });
 
-  Widget _buildNotificationList(List<dynamic> notifications) {
-    if (notifications.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.notifications_off_outlined, size: 48, color: kSecondaryText.withOpacity(0.5)),
-            const SizedBox(height: 8),
-            Text("Không có thông báo nào", style: GoogleFonts.plusJakartaSans(color: kSecondaryText)),
-          ],
-        ),
-      );
+    for (var n in unread) {
+      if (n['_id'] != null) {
+        RecipeService.markNotificationAsRead(n['_id']);
+      }
     }
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(16), bottomRight: Radius.circular(16)),
-      child: Container(
-        color: kListBackground,
-        child: RefreshIndicator(
-          onRefresh: _fetchNotifications,
-          child: ListView.separated(
-            padding: EdgeInsets.zero,
-            itemCount: notifications.length,
-            separatorBuilder: (context, index) => const Divider(height: 1, color: kBorderColor, indent: 16, endIndent: 16),
-            itemBuilder: (context, index) {
-              final item = notifications[index];
-              final bool isRead = item['isRead'] ?? false;
-              
-              return InkWell(
-                onTap: () => _onNotificationTap(item),
-                child: NotificationItemCard(
-                  title: item['title'] ?? 'Thông báo',
-                  subtitle: item['message'] ?? '',
-                  time: _formatTime(item['createdAt']),
-                  isHighlighted: !isRead,
-                  // Truyền Icon widget tương ứng
-                  iconWidget: isRead ? _buildCheckIcon() : _buildRadioIcon(),
-                ),
-              );
-            },
-          ),
-        ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Đã đánh dấu tất cả là đã đọc"),
+        backgroundColor: kPrimaryColor,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  Widget _buildCheckIcon() {
-    return Container(
-      width: 24.0, height: 24.0,
-      decoration: BoxDecoration(color: kIconBackground, shape: BoxShape.circle, border: Border.all(color: kIconBorder, width: 2.0)),
-      child: const Icon(Icons.check_rounded, color: kIconBorder, size: 16.0),
-    );
+  Future<void> _onNotificationTap(Map<String, dynamic> notification) async {
+    if (notification['isRead'] == false) {
+      setState(() {
+        notification['isRead'] = true;
+      });
+      if (notification['_id'] != null) {
+        RecipeService.markNotificationAsRead(notification['_id']);
+      }
+    }
+
+    final String? targetId = notification['targetId'];
+    if (targetId == null || targetId.isEmpty) return;
+
+    try {
+      final result = await RecipeService.getRecipeDetail(targetId);
+      if (!mounted) return;
+
+      if (result['success'] == true && result['data'] != null) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BlogScreen(recipeData: result['data']),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Không tìm thấy thông tin chi tiết bài viết."),
+            backgroundColor: kErrorColor,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("❌ Lỗi mở bài viết từ thông báo: $e");
+    }
   }
 
-  Widget _buildRadioIcon() {
-    return Container(
-      width: 24.0, height: 24.0,
-      decoration: BoxDecoration(color: Colors.transparent, shape: BoxShape.circle, border: Border.all(color: kIndicatorColor, width: 2.0)),
-      child: const Icon(Icons.circle, color: kIndicatorColor, size: 12.0),
-    );
+  String _formatTime(String? dateString) {
+    if (dateString == null || dateString.isEmpty) return "";
+    try {
+      final date = DateTime.parse(dateString).toLocal();
+      final diff = DateTime.now().difference(date);
+
+      if (diff.inMinutes < 1) return "Vừa xong";
+      if (diff.inMinutes < 60) return "${diff.inMinutes} phút trước";
+      if (diff.inHours < 24) return "${diff.inHours} giờ trước";
+      if (diff.inDays < 7) return "${diff.inDays} ngày trước";
+      return "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
+    } catch (_) {
+      return "";
+    }
   }
-}
-
-// --- CẬP NHẬT UI ITEM CARD: BỎ NÚT DELETE ---
-class NotificationItemCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String time;
-  final bool isHighlighted;
-  final Widget iconWidget;
-  // Đã xóa callback onDelete
-
-  const NotificationItemCard({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.time,
-    this.isHighlighted = false,
-    required this.iconWidget,
-  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: isHighlighted ? Colors.white : const Color(0xFFF1F4F8), 
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cột nội dung chính
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
+    final unreadNotifications =
+        _allNotifications.where((n) => n['isRead'] == false).toList();
+
+    return Scaffold(
+      backgroundColor: kPrimaryBackground,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: kPrimaryText, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          'Thông báo',
+          style: GoogleFonts.interTight(
+            color: kPrimaryText,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
+        centerTitle: true,
+        actions: [
+          if (unreadNotifications.isNotEmpty)
+            TextButton(
+              onPressed: _markAllAsRead,
+              child: Text(
+                'Đã đọc tất cả',
+                style: GoogleFonts.inter(
+                  color: kPrimaryColor,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: kSecondaryText),
+            tooltip: "Làm mới",
+            onPressed: _fetchNotifications,
+          ),
+          const SizedBox(width: 4),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: kPrimaryColor,
+              indicatorWeight: 3,
+              labelColor: kPrimaryColor,
+              unselectedLabelColor: kSecondaryText,
+              labelStyle: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+              unselectedLabelStyle: GoogleFonts.inter(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+              tabs: [
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Tiêu đề
-                      Expanded(
+                      const Text('Tất cả'),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade200,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                         child: Text(
-                          title,
-                          style: GoogleFonts.plusJakartaSans(
-                            color: kPrimaryText,
-                            fontSize: 16.0,
-                            fontWeight: isHighlighted ? FontWeight.bold : FontWeight.w600, 
-                          ),
+                          '${_allNotifications.length}',
+                          style: const TextStyle(fontSize: 11, color: kSecondaryText),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: GoogleFonts.plusJakartaSans(color: kSecondaryText, fontSize: 14.0, height: 1.4),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                ),
+                Tab(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('Chưa đọc'),
+                      if (unreadNotifications.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: kPrimaryColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${unreadNotifications.length}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: kPrimaryColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 6),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator(color: kPrimaryColor))
+          : TabBarView(
+              controller: _tabController,
+              children: [
+                _buildNotificationList(_allNotifications, isAllTab: true),
+                _buildNotificationList(unreadNotifications, isAllTab: false),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildNotificationList(List<dynamic> notifications, {required bool isAllTab}) {
+    if (notifications.isEmpty) {
+      return AppEmptyState(
+        icon: Icons.notifications_none_rounded,
+        title: isAllTab ? "Chưa có thông báo nào" : "Không có thông báo mới",
+        description: isAllTab
+            ? "Mọi tin tức mới về công thức nấu ăn và mẹo đứng bếp sẽ xuất hiện tại đây."
+            : "Bạn đã xem hết toàn bộ thông báo rồi!",
+        buttonText: "Làm mới",
+        onButtonPressed: _fetchNotifications,
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchNotifications,
+      color: kPrimaryColor,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        itemCount: notifications.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final item = Map<String, dynamic>.from(notifications[index]);
+          final bool isRead = item['isRead'] == true;
+
+          return _buildNotificationCard(item, isRead);
+        },
+      ),
+    );
+  }
+
+  Widget _buildNotificationCard(Map<String, dynamic> item, bool isRead) {
+    final title = item['title'] ?? 'Thông báo mới';
+    final message = item['message'] ?? '';
+    final timeStr = _formatTime(item['createdAt']);
+
+    // Xác định icon và màu theo nội dung
+    IconData icon = Icons.notifications_outlined;
+    Color iconColor = kPrimaryColor;
+    final lowerTitle = title.toString().toLowerCase();
+    final lowerMsg = message.toString().toLowerCase();
+
+    if (lowerTitle.contains('món') || lowerMsg.contains('công thức')) {
+      icon = Icons.restaurant_menu_rounded;
+      iconColor = Colors.orange;
+    } else if (lowerTitle.contains('hạn') || lowerTitle.contains('tủ lạnh')) {
+      icon = Icons.kitchen_rounded;
+      iconColor = Colors.deepOrange;
+    } else if (lowerTitle.contains('ai') || lowerMsg.contains('gợi ý')) {
+      icon = Icons.auto_awesome;
+      iconColor = Colors.purple;
+    }
+
+    return InkWell(
+      onTap: () => _onNotificationTap(item),
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isRead ? Colors.white : const Color(0xFFF7FCF6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isRead ? kBorderColor : kPrimaryColor.withValues(alpha: 0.3),
+            width: isRead ? 1 : 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isRead ? 0.02 : 0.05),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Icon tròn đại diện
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: iconColor, size: 22),
+            ),
+            const SizedBox(width: 14),
+
+            // Nội dung thông báo
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: GoogleFonts.interTight(
+                            fontSize: 15,
+                            fontWeight: isRead ? FontWeight.w600 : FontWeight.bold,
+                            color: kPrimaryText,
+                          ),
+                        ),
+                      ),
+                      if (!isRead) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: kPrimaryColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (message.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      message,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: isRead ? kSecondaryText : const Color(0xFF333333),
+                        height: 1.4,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
                   Text(
-                    time,
-                    style: GoogleFonts.plusJakartaSans(color: kSecondaryText.withOpacity(0.7), fontSize: 12.0, fontWeight: FontWeight.w500),
+                    timeStr,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: Colors.grey.shade500,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
-            ),
-            
-            // Cột bên phải: CHỈ CÒN ICON TRẠNG THÁI (Đã xem/Chưa xem)
-            // Đã xóa nút Delete
-            Padding(
-              padding: const EdgeInsets.only(left: 12.0, top: 4.0),
-              child: iconWidget, // Icon tròn check/radio
             ),
           ],
         ),

@@ -1,24 +1,21 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:http_parser/http_parser.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mime/mime.dart';
 
+import '../../core/constants/api_endpoints.dart';
+import '../../core/network/api_client.dart';
+import '../../features/recipe/data/datasources/recipe_remote_datasource.dart';
+
+/// Adapter cho RecipeService cũ để tương thích 100% với các màn hình hiện tại
+/// trong khi chuyển đổi ngầm sang tầng Network Dio và ApiClient mới.
 class RecipeService {
-  // ⚠️ Đổi URL ngrok khi chạy lại
-  static const String domain = "https://erythroblastotic-tonya-affrontedly.ngrok-free.dev";
-  static const String baseUrl = "$domain/api/recipes"; // Đưa /recipes vào đây luôn cho gọn
+  static final ApiClient _apiClient = ApiClient();
+  static final RecipeRemoteDataSource _dataSource = RecipeRemoteDataSource(apiClient: _apiClient);
 
-  // --- HELPER: HEADERS ---
-  static Future<Map<String, String>> _getHeaders() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token') ?? "";
-    return {
-      "Authorization": "Bearer $token",
-      "ngrok-skip-browser-warning": "true",
-      "Content-Type": "application/json",
-    };
-  }
+  static String get baseUrl => '${ApiEndpoints.baseUrl}/recipes';
+  static String get domain => ApiEndpoints.baseUrl.replaceAll('/api', '');
 
   // ============================================================
   // 1. LẤY DANH SÁCH (HOME, SEARCH, FILTER)
@@ -33,13 +30,13 @@ class RecipeService {
     String? regionTags,
     String? dishtypeTags,
     String? authorId,
-    String? status, 
+    String? status,
     bool excludeAi = false,
   }) async {
     try {
-      Map<String, String> queryParams = {
-        'page': page.toString(),
-        'limit': limit.toString(),
+      final Map<String, dynamic> queryParams = {
+        'page': page,
+        'limit': limit,
       };
 
       if (search != null && search.isNotEmpty) queryParams['search'] = search;
@@ -47,38 +44,38 @@ class RecipeService {
       if (authorId != null) queryParams['authorId'] = authorId;
       if (status != null) queryParams['status'] = status;
       if (excludeAi) queryParams['excludeAi'] = 'true';
-
       if (mealTimeTags != null && mealTimeTags.isNotEmpty) queryParams['mealTimeTags'] = mealTimeTags;
       if (dietTags != null && dietTags.isNotEmpty) queryParams['dietTags'] = dietTags;
       if (regionTags != null && regionTags.isNotEmpty) queryParams['regionTags'] = regionTags;
       if (dishtypeTags != null && dishtypeTags.isNotEmpty) queryParams['dishtypeTags'] = dishtypeTags;
 
-      // URL: /api/recipes
-      final uri = Uri.parse(baseUrl).replace(queryParameters: queryParams);
-      final headers = await _getHeaders();
+      final response = await _apiClient.get<dynamic>(
+        ApiEndpoints.recipes,
+        queryParameters: queryParams,
+      );
 
-      final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 15));
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        return {"success": false, "message": "Lỗi tải danh sách: ${response.statusCode}"};
+      if (response.success && response.data != null) {
+        if (response.data is Map<String, dynamic>) {
+          return Map<String, dynamic>.from(response.data as Map);
+        }
       }
+      return {"success": false, "message": response.message};
     } catch (e) {
       return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
   // ============================================================
-  // 2. TẠO & UPDATE CÔNG THỨC (Dùng chung cho cả AI Save)
+  // 2. TẠO & UPDATE CÔNG THỨC
   // ============================================================
 
   static Future<Map<String, dynamic>> getCreateOptions() async {
     try {
-      final headers = await _getHeaders();
-      final response = await http.get(Uri.parse('$baseUrl/init-create'), headers: headers);
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi tải options"};
+      final response = await _apiClient.get<dynamic>(ApiEndpoints.initCreateRecipe);
+      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+      return {"success": false, "message": response.message};
     } catch (e) {
       return {"success": false, "message": "Lỗi kết nối: $e"};
     }
@@ -89,66 +86,83 @@ class RecipeService {
     File? imageFile,
   ) async {
     try {
-      final headers = await _getHeaders();
-      // URL: /api/recipes
-      var request = http.MultipartRequest('POST', Uri.parse(baseUrl));
-
-      headers.remove("Content-Type");
-      request.headers.addAll(headers);
+      final Map<String, dynamic> formMap = {};
+      data.forEach((key, value) {
+        if (value != null) {
+          if (value is List || value is Map) {
+            formMap[key] = jsonEncode(value);
+          } else {
+            formMap[key] = value.toString();
+          }
+        }
+      });
 
       if (imageFile != null) {
-        request.files.add(await http.MultipartFile.fromPath(
-          'image', // Backend nhận key là 'image'
+        final mimeType = lookupMimeType(imageFile.path);
+        final mediaType = mimeType != null ? MediaType.parse(mimeType) : MediaType('image', 'jpeg');
+        formMap['image'] = await MultipartFile.fromFile(
           imageFile.path,
-          contentType: MediaType('image', 'jpeg'),
-        ));
+          filename: imageFile.path.split(Platform.pathSeparator).last,
+          contentType: mediaType,
+        );
       }
 
-      _addFieldsToRequest(request, data);
+      final formData = FormData.fromMap(formMap);
+      final response = await _apiClient.dio.post(
+        ApiEndpoints.recipes,
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
 
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 201 || response.statusCode == 200) {
-        return json.decode(response.body);
-      } else {
-        try {
-          return json.decode(response.body);
-        } catch (e) {
-          return {"success": false, "message": "Lỗi server: ${response.body}"};
-        }
+      if (response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
       }
+      return {"success": true, "data": response.data};
     } catch (e) {
       return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
   static Future<Map<String, dynamic>> updateRecipe(
-      String id, Map<String, dynamic> data, File? imageFile) async {
+    String id,
+    Map<String, dynamic> data,
+    File? imageFile,
+  ) async {
     try {
-      final headers = await _getHeaders();
-      // URL: /api/recipes/:id
-      var request = http.MultipartRequest('PUT', Uri.parse('$baseUrl/$id'));
-
-      headers.remove("Content-Type");
-      request.headers.addAll(headers);
+      final Map<String, dynamic> formMap = {};
+      data.forEach((key, value) {
+        if (value != null) {
+          if (value is List || value is Map) {
+            formMap[key] = jsonEncode(value);
+          } else {
+            formMap[key] = value.toString();
+          }
+        }
+      });
 
       if (imageFile != null) {
-        request.files.add(await http.MultipartFile.fromPath(
-          'image',
+        final mimeType = lookupMimeType(imageFile.path);
+        final mediaType = mimeType != null ? MediaType.parse(mimeType) : MediaType('image', 'jpeg');
+        formMap['image'] = await MultipartFile.fromFile(
           imageFile.path,
-          contentType: MediaType('image', 'jpeg'),
-        ));
+          filename: imageFile.path.split(Platform.pathSeparator).last,
+          contentType: mediaType,
+        );
       }
-      _addFieldsToRequest(request, data);
 
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
+      final formData = FormData.fromMap(formMap);
+      final response = await _apiClient.dio.put(
+        ApiEndpoints.recipeDetail(id),
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
 
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi cập nhật"};
+      if (response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+      return {"success": true, "data": response.data};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
+      return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
@@ -157,28 +171,9 @@ class RecipeService {
   // ============================================================
   static Future<String?> uploadVideo(File videoFile) async {
     try {
-      final headers = await _getHeaders();
-      // URL: /api/recipes/upload-video
-      var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/upload-video'));
-
-      headers.remove("Content-Type");
-      request.headers.addAll(headers);
-
-      request.files.add(await http.MultipartFile.fromPath(
-        'video', // Backend nhận key là 'video'
-        videoFile.path,
-        contentType: MediaType('video', 'mp4'),
-      ));
-
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final decoded = json.decode(response.body);
-        return decoded['data'];
-      }
-      return null;
-    } catch (e) {
+      final response = await _dataSource.uploadVideo(videoFile);
+      return response.success ? response.data : null;
+    } catch (_) {
       return null;
     }
   }
@@ -188,26 +183,25 @@ class RecipeService {
   // ============================================================
   static Future<Map<String, dynamic>> getRecipeDetail(String id) async {
     try {
-      final headers = await _getHeaders();
-      final response = await http.get(Uri.parse('$baseUrl/$id'), headers: headers);
-
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
+      final response = await _apiClient.get<dynamic>(ApiEndpoints.recipeDetail(id));
+      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
       }
-      return {"success": false, "message": "Không tìm thấy"};
+      return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
+      return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
   static Future<Map<String, dynamic>> deleteRecipe(String id) async {
     try {
-      final headers = await _getHeaders();
-      final response = await http.delete(Uri.parse('$baseUrl/$id'), headers: headers);
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi xóa bài"};
+      final response = await _apiClient.delete<dynamic>(ApiEndpoints.recipeDetail(id));
+      if (response.success) {
+        return {"success": true, "message": "Xóa thành công"};
+      }
+      return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
+      return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
@@ -216,63 +210,57 @@ class RecipeService {
   // ============================================================
   static Future<Map<String, dynamic>> toggleSave(String recipeId) async {
     try {
-      final headers = await _getHeaders();
-      final uri = Uri.parse('$baseUrl/toggle-save');
-      final response = await http.post(uri, headers: headers, body: jsonEncode({"recipeId": recipeId}));
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi thao tác"};
+      final response = await _apiClient.post<dynamic>(
+        ApiEndpoints.toggleBookmark,
+        data: {"recipeId": recipeId},
+      );
+      if (response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+      return {"success": response.success};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
+      return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
   static Future<Map<String, dynamic>> getSavedRecipes({int page = 1, int limit = 10}) async {
     try {
-      final headers = await _getHeaders();
-      final uri = Uri.parse('$baseUrl/saved').replace(queryParameters: {
-        'page': page.toString(),
-        'limit': limit.toString(),
-      });
-      final response = await http.get(uri, headers: headers);
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi tải danh sách"};
+      final response = await _apiClient.get<dynamic>(
+        '${ApiEndpoints.recipes}/saved',
+        queryParameters: {'page': page, 'limit': limit},
+      );
+      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+      return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
+      return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
   // ============================================================
   // 6. TIỆN ÍCH AI & SEARCH
   // ============================================================
-
   static Future<Map<String, dynamic>> analyzeIngredients(List<Map<String, dynamic>> ingredients) async {
     try {
-      final headers = await _getHeaders();
-      final response = await http.post(
-        Uri.parse('$baseUrl/analyze'),
-        headers: headers,
-        body: jsonEncode({"ingredients": ingredients}),
+      final response = await _apiClient.post<dynamic>(
+        '${ApiEndpoints.recipes}/analyze',
+        data: {"ingredients": ingredients},
       );
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi phân tích"};
+      if (response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+      return {"success": response.success};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
+      return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
   static Future<List<Map<String, dynamic>>> searchMasterIngredients(String query) async {
     try {
-      final headers = await _getHeaders();
-      final uri = Uri.parse('$baseUrl/ingredients/search').replace(queryParameters: {'q': query});
-      final response = await http.get(uri, headers: headers);
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data['data'] != null) {
-          return List<Map<String, dynamic>>.from(data['data']);
-        }
-      }
-      return [];
-    } catch (e) {
+      final response = await _dataSource.searchMasterIngredients(query);
+      return response.data ?? [];
+    } catch (_) {
       return [];
     }
   }
@@ -282,51 +270,34 @@ class RecipeService {
   // ============================================================
   static Future<Map<String, dynamic>> getNotifications() async {
     try {
-      final headers = await _getHeaders();
-      final response = await http.get(Uri.parse('$baseUrl/notifications'), headers: headers);
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi tải thông báo"};
+      final response = await _apiClient.get<dynamic>('${ApiEndpoints.recipes}/notifications');
+      if (response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+      return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
+      return {"success": false, "message": "Lỗi kết nối: $e"};
     }
   }
 
   static Future<bool> markNotificationAsRead(String notificationId) async {
     try {
-      final headers = await _getHeaders();
-      final uri = Uri.parse('$baseUrl/notifications/$notificationId/read');
-      final response = await http.put(uri, headers: headers);
-      return response.statusCode == 200;
-    } catch (e) {
+      final response = await _apiClient.put<dynamic>('${ApiEndpoints.recipes}/notifications/$notificationId/read');
+      return response.success;
+    } catch (_) {
       return false;
     }
   }
 
   static Future<Map<String, dynamic>> deleteNotification(String id) async {
     try {
-      final headers = await _getHeaders();
-      final uri = Uri.parse('$baseUrl/notifications/$id');
-      final response = await http.delete(uri, headers: headers);
-      if (response.statusCode == 200) return json.decode(response.body);
-      return {"success": false, "message": "Lỗi xóa"};
-    } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối"};
-    }
-  }
-
-  // ============================================================
-  // 8. PRIVATE HELPERS
-  // ============================================================
-  static void _addFieldsToRequest(http.MultipartRequest request, Map<String, dynamic> data) {
-    data.forEach((key, value) {
-      if (value != null) {
-        // Backend dùng parseSafeJSON nên cần encode object/list thành string
-        if (value is List || value is Map) {
-          request.fields[key] = jsonEncode(value);
-        } else {
-          request.fields[key] = value.toString();
-        }
+      final response = await _apiClient.delete<dynamic>('${ApiEndpoints.recipes}/notifications/$id');
+      if (response.data is Map<String, dynamic>) {
+        return Map<String, dynamic>.from(response.data as Map);
       }
-    });
+      return {"success": response.success};
+    } catch (e) {
+      return {"success": false, "message": "Lỗi kết nối: $e"};
+    }
   }
 }

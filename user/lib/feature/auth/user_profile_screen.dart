@@ -7,13 +7,14 @@ import 'package:image_picker/image_picker.dart';
 import '../services/auth_service.dart';
 
 // --- THEME CONSTANTS ---
-const Color kPrimaryBackground = Color(0xFFE3ECE1);
+const Color kPrimaryBackground = Color(0xFFF4F7F5);
 const Color kPrimaryColor = Color(0xFF568C4C);
 const Color kSecondaryBackground = Colors.white;
 const Color kPrimaryText = Color(0xFF15161E);
 const Color kSecondaryText = Color(0xFF57636C);
 const Color kErrorColor = Color(0xFFFF5963);
 const Color kAlternateBorder = Color(0xFFE0E3E7);
+const Color kInputFillColor = Color(0xFFF8FAF9);
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key});
@@ -24,17 +25,17 @@ class UserProfileScreen extends StatefulWidget {
 
 class _UserProfileScreenState extends State<UserProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  // Singleton instance
-  final _authService = AuthService(); 
+  final _authService = AuthService();
 
   // Controllers
   late TextEditingController _phoneController;
   late TextEditingController _heightController;
   late TextEditingController _weightController;
-  late TextEditingController _nameController; // Thêm controller cho tên nếu muốn sửa tên
+  late TextEditingController _nameController;
 
   String? _selectedGoal;
   bool _isLoading = true;
+  bool _isSaving = false;
   bool _isDataChanged = false;
 
   // Image Picking
@@ -42,17 +43,34 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   final ImagePicker _picker = ImagePicker();
 
   final List<String> _goalOptions = [
-    "Giảm cân", "Tăng cơ", "Tăng cân lành mạnh", "Duy trì vóc dáng",
-    "Cải thiện tiêu hóa", "Tăng cường hệ miễn dịch", "Đẹp da & Chống lão hóa",
-    "Tăng cường năng lượng", "Cải thiện giấc ngủ", "Thanh lọc cơ thể (Detox)"
+    "Giảm cân",
+    "Tăng cơ",
+    "Tăng cân lành mạnh",
+    "Duy trì vóc dáng",
+    "Cải thiện tiêu hóa",
+    "Tăng cường hệ miễn dịch",
+    "Đẹp da & Chống lão hóa",
+    "Tăng cường năng lượng",
+    "Cải thiện giấc ngủ",
+    "Thanh lọc cơ thể (Detox)"
   ];
 
   Map<String, dynamic> _userData = {
-    'uid': '', 'email': '', 'username': '', 'image': '',
-    'phone': '', 'gender': '', 'age': '',
-    'height': '', 'weight': '', 'goal': null,
-    'healthConditions': '', 'diets': '', 'habits': '',
-    'exclusions': '', 'nutritionTargets': null,
+    'uid': '',
+    'email': '',
+    'username': '',
+    'image': '',
+    'phone': '',
+    'gender': '',
+    'age': '',
+    'height': '',
+    'weight': '',
+    'goal': null,
+    'healthConditions': '',
+    'diets': '',
+    'habits': '',
+    'exclusions': '',
+    'nutritionTargets': null,
     'ai_recommendations': '',
     'ai_foods_to_avoid': '',
   };
@@ -64,6 +82,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     _heightController = TextEditingController();
     _weightController = TextEditingController();
     _nameController = TextEditingController();
+
+    _heightController.addListener(() => setState(() {}));
+    _weightController.addListener(() => setState(() {}));
+
     _fetchUserProfile();
   }
 
@@ -76,7 +98,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     super.dispose();
   }
 
-  // --- HELPER: LIST TO STRING ---
   String _listToString(dynamic list) {
     if (list is List) {
       if (list.isEmpty) return '';
@@ -87,12 +108,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     return list?.toString() ?? '';
   }
 
-  // --- LOGIC: FETCH DATA (Đã sửa khớp AuthService mới) ---
   Future<void> _fetchUserProfile() async {
-    // 1. Load Cache trước cho mượt
     await _loadFromCache();
-
-    // 2. Gọi API (Không cần truyền email nữa)
     final profileData = await _authService.getUserProfile();
 
     if (mounted) {
@@ -100,8 +117,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _populateDataToUI(profileData);
         _saveToLocalCache(profileData);
       } else {
-        // Nếu API lỗi, giữ nguyên data từ cache hoặc báo lỗi
-        print("⚠️ Không lấy được dữ liệu profile từ Server");
         setState(() => _isLoading = false);
       }
     }
@@ -114,7 +129,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       try {
         _populateDataToUI(jsonDecode(cachedData));
       } catch (e) {
-        print("Lỗi parse cache: $e");
+        debugPrint("Lỗi parse cache: $e");
       }
     }
   }
@@ -139,20 +154,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           'phone': data['phone'] ?? '',
           'gender': data['gender'] ?? '',
           'age': data['age']?.toString() ?? '',
-
           'height': (data['height'] is Map)
               ? (data['height']['value']?.toString() ?? '')
               : (data['height']?.toString() ?? ''),
-
           'weight': (data['weight'] is Map)
               ? (data['weight']['value']?.toString() ?? '')
               : (data['weight']?.toString() ?? ''),
-
           'healthConditions': _listToString(data['healthConditions']),
           'exclusions': (data['exclusions'] is List)
               ? (data['exclusions'] as List).join(', ')
               : _listToString(data['allergies']),
-
           'goal': data['goal'],
           'diets': data['diets'] ?? data['dietPreference'] ?? '',
           'habits': data['habits'] ?? [],
@@ -175,20 +186,23 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _isLoading = false;
       });
     } catch (e) {
-      print("❌ Lỗi Crash khi map dữ liệu lên UI: $e");
+      debugPrint("❌ Lỗi Crash khi map dữ liệu lên UI: $e");
       setState(() => _isLoading = false);
     }
   }
 
-  // --- LOGIC: IMAGE URL ---
   String _getProfileImageUrl() {
     String? serverImage = _userData['image'];
-    if (serverImage == null || serverImage.isEmpty || serverImage.contains('default')) return '';
+    if (serverImage == null ||
+        serverImage.isEmpty ||
+        serverImage.contains('default')) {
+      return '';
+    }
     if (serverImage.startsWith('http')) return serverImage;
 
-    // Sử dụng baseUrl từ AuthService để đồng bộ
-    String baseUrl = _authService.baseUrl; 
-    String path = serverImage.startsWith('/') ? serverImage.substring(1) : serverImage;
+    String baseUrl = _authService.baseUrl;
+    String path =
+        serverImage.startsWith('/') ? serverImage.substring(1) : serverImage;
     return "$baseUrl/$path?t=${DateTime.now().millisecondsSinceEpoch}";
   }
 
@@ -196,22 +210,48 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (BuildContext context) {
         return SafeArea(
-          child: Wrap(
-            children: <Widget>[
-              ListTile(
-                leading: const Icon(Icons.photo_library, color: kPrimaryColor),
-                title: const Text('Chọn từ thư viện'),
-                onTap: () { _pickAndUploadImage(ImageSource.gallery); Navigator.of(context).pop(); },
-              ),
-              ListTile(
-                leading: const Icon(Icons.camera_alt, color: kPrimaryColor),
-                title: const Text('Chụp ảnh mới'),
-                onTap: () { _pickAndUploadImage(ImageSource.camera); Navigator.of(context).pop(); },
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Wrap(
+              children: <Widget>[
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: kPrimaryColor.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.photo_library, color: kPrimaryColor),
+                  ),
+                  title: const Text('Chọn ảnh từ thư viện',
+                      style: TextStyle(fontWeight: FontWeight.w500)),
+                  onTap: () {
+                    _pickAndUploadImage(ImageSource.gallery);
+                    Navigator.of(context).pop();
+                  },
+                ),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.camera_alt, color: Colors.blue),
+                  ),
+                  title: const Text('Chụp ảnh mới bằng camera',
+                      style: TextStyle(fontWeight: FontWeight.w500)),
+                  onTap: () {
+                    _pickAndUploadImage(ImageSource.camera);
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -220,7 +260,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   Future<void> _pickAndUploadImage(ImageSource source) async {
     try {
-      final XFile? pickedFile = await _picker.pickImage(source: source, imageQuality: 70);
+      final XFile? pickedFile =
+          await _picker.pickImage(source: source, imageQuality: 70);
       if (pickedFile == null) return;
 
       File file = File(pickedFile.path);
@@ -229,18 +270,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         _isLoading = true;
       });
 
-      // 1. Upload ảnh trước
       String? serverPath = await _authService.uploadAvatar(file);
 
       if (!mounted) return;
 
       if (serverPath != null) {
-        // 2. Cập nhật URL ảnh vào profile (Backend có thể đã tự update, nhưng gọi PUT để chắc chắn đồng bộ các trường khác)
-        // SỬA: Truyền Map thay vì named arguments
         bool success = await _authService.updateUserProfile({
           'image': serverPath,
-          // Gửi các trường khác để tránh bị ghi đè null nếu backend xử lý không kỹ
-          'username': _userData['username'], 
+          'username': _userData['username'],
         });
 
         if (success) {
@@ -250,36 +287,40 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             _isDataChanged = true;
           });
           _saveToLocalCache({'image': serverPath});
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cập nhật ảnh thành công!'), backgroundColor: kPrimaryColor));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cập nhật ảnh đại diện thành công!'),
+              backgroundColor: kPrimaryColor,
+            ),
+          );
         } else {
           setState(() => _isLoading = false);
-          _showError('Lỗi cập nhật data sau khi upload ảnh.');
+          _showError('Lỗi cập nhật ảnh vào hồ sơ.');
         }
       } else {
         setState(() => _isLoading = false);
-        _showError('Lỗi upload ảnh.');
+        _showError('Lỗi upload ảnh lên server.');
       }
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
-      print("Lỗi ảnh: $e");
+      debugPrint("Lỗi ảnh: $e");
     }
   }
 
-  // --- LOGIC: SAVE DATA (Đã sửa khớp AuthService mới) ---
   Future<void> _saveProfileChanges() async {
     if (!_formKey.currentState!.validate()) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _isLoading = true);
+    setState(() => _isSaving = true);
 
     try {
       double? heightVal = double.tryParse(_heightController.text);
       double? weightVal = double.tryParse(_weightController.text);
       int? ageVal = int.tryParse(_userData['age'].toString());
 
-      // SỬA: Gọi AuthService với Map<String, dynamic>
-      // Không cần truyền userId vì Token đã chứa nó
       bool success = await _authService.updateUserProfile({
-        'username': _userData['username'], // Nếu có cho sửa tên
+        'username': _nameController.text.trim().isNotEmpty
+            ? _nameController.text.trim()
+            : _userData['username'],
         'phone': _phoneController.text.trim(),
         'height': heightVal,
         'weight': weightVal,
@@ -287,16 +328,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         'gender': _userData['gender'],
         'age': ageVal,
         'image': _userData['image'],
-        // Các trường AI giữ nguyên
         'nutritionTargets': _userData['nutritionTargets'],
       });
 
       if (!mounted) return;
-      setState(() => _isLoading = false);
+      setState(() => _isSaving = false);
 
       if (success) {
-        setState(() => _isDataChanged = true);
+        setState(() {
+          _isDataChanged = true;
+          _userData['username'] = _nameController.text.trim();
+        });
         await _saveToLocalCache({
+          'username': _nameController.text.trim(),
           'phone': _phoneController.text.trim(),
           'height': heightVal,
           'weight': weightVal,
@@ -304,39 +348,180 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           'image': _userData['image']
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã lưu thay đổi!'), backgroundColor: kPrimaryColor));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                SizedBox(width: 10),
+                Text('Đã cập nhật hồ sơ thành công!'),
+              ],
+            ),
+            backgroundColor: kPrimaryColor,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       } else {
-        _showError('Lỗi cập nhật hồ sơ (Server).');
+        _showError('Lỗi cập nhật hồ sơ từ máy chủ.');
       }
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _isSaving = false);
       _showError('Lỗi kết nối: $e');
     }
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: kErrorColor));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: kErrorColor,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
-  // --- UI PART (Giữ nguyên logic UI, chỉ format lại chút) ---
+  // --- BMI CALCULATOR ---
+  double? get _calculatedBmi {
+    final h = double.tryParse(_heightController.text);
+    final w = double.tryParse(_weightController.text);
+    if (h == null || w == null || h <= 0 || w <= 0) return null;
+    final hMeters = h / 100.0;
+    return w / (hMeters * hMeters);
+  }
+
+  String get _bmiCategory {
+    final bmi = _calculatedBmi;
+    if (bmi == null) return "Chưa đủ số liệu";
+    if (bmi < 18.5) return "Thiếu cân";
+    if (bmi < 24.9) return "Cân đối";
+    if (bmi < 29.9) return "Thừa cân";
+    return "Cần giảm cân";
+  }
+
+  Color get _bmiColor {
+    final bmi = _calculatedBmi;
+    if (bmi == null) return Colors.grey;
+    if (bmi < 18.5) return Colors.orange;
+    if (bmi < 24.9) return const Color(0xFF2E7D32);
+    if (bmi < 29.9) return Colors.orangeAccent;
+    return Colors.redAccent;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        Navigator.of(context).pop(_isDataChanged);
-        return false;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          Navigator.of(context).pop(_isDataChanged);
+        }
       },
       child: GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: Scaffold(
           backgroundColor: kPrimaryBackground,
-          appBar: _buildAppBar(),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new, color: kPrimaryText, size: 20),
+              onPressed: () => Navigator.of(context).pop(_isDataChanged),
+            ),
+            title: Text(
+              'Hồ sơ cá nhân',
+              style: GoogleFonts.interTight(
+                color: kPrimaryText,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+            centerTitle: true,
+          ),
           body: _isLoading
-              ? const Center(child: CircularProgressIndicator(color: kPrimaryColor))
+              ? const Center(
+                  child: CircularProgressIndicator(color: kPrimaryColor))
               : SafeArea(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
-                    child: _buildBody(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildProfileHeroCard(),
+                          const SizedBox(height: 20),
+
+                          _buildSectionTitle('Chỉ số cơ thể & Vóc dáng', Icons.accessibility_new_rounded),
+                          const SizedBox(height: 10),
+                          _buildHealthStatCards(),
+                          const SizedBox(height: 16),
+                          _buildGoalCard(),
+                          const SizedBox(height: 20),
+
+                          _buildSectionTitle('Thông tin liên hệ', Icons.badge_outlined),
+                          const SizedBox(height: 10),
+                          _buildContactCard(),
+                          const SizedBox(height: 20),
+
+                          if (_userData['healthConditions'].isNotEmpty ||
+                              _userData['exclusions'].isNotEmpty ||
+                              _userData['ai_recommendations'].isNotEmpty) ...[
+                            _buildSectionTitle('Ghi chú dinh dưỡng & AI', Icons.auto_awesome),
+                            const SizedBox(height: 10),
+                            _buildDietaryAndAiCard(),
+                            const SizedBox(height: 24),
+                          ],
+
+                          const SizedBox(height: 80),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+          bottomNavigationBar: _isLoading
+              ? null
+              : SafeArea(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, -3),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton.icon(
+                      onPressed: _isSaving ? null : _saveProfileChanges,
+                      icon: _isSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(Icons.check_rounded, size: 20),
+                      label: Text(
+                        _isSaving ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ',
+                        style: GoogleFonts.interTight(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kPrimaryColor,
+                        foregroundColor: Colors.white,
+                        elevation: 2,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
         ),
@@ -344,81 +529,289 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: kPrimaryColor,
-      elevation: 0,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
-        onPressed: () => Navigator.of(context).pop(_isDataChanged),
-      ),
-      title: Text('Thông tin cá nhân', style: GoogleFonts.interTight(color: Colors.white, fontWeight: FontWeight.w600)),
-    );
-  }
-
-  Widget _buildBody() {
-    return Column(
+  Widget _buildSectionTitle(String title, IconData icon) {
+    return Row(
       children: [
-        _buildAvatarSection(),
-        const SizedBox(height: 24),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12.0, left: 4),
-            child: Text('Thông tin cá nhân', style: GoogleFonts.interTight(fontSize: 18, fontWeight: FontWeight.w600, color: kSecondaryText)),
+        Icon(icon, size: 18, color: kPrimaryColor),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: GoogleFonts.interTight(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: kPrimaryText,
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(color: kSecondaryBackground, borderRadius: BorderRadius.circular(16)),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                // _buildReadOnlyItem(icon: Icons.perm_identity, label: "UID", value: _userData['uid']), // Tắt UID đi cho gọn
-                // _buildDivider(),
-                _buildReadOnlyItem(icon: Icons.person_outline, label: "Tên người dùng", value: _userData['username']),
-                _buildDivider(),
-                _buildReadOnlyItem(icon: Icons.email_outlined, label: "Email", value: _userData['email']),
-                _buildDivider(),
-                _buildTextField(controller: _phoneController, label: "Số điện thoại", icon: Icons.phone_outlined, isNumber: true),
-                _buildDivider(),
-                _buildTextField(controller: _heightController, label: "Chiều cao (cm)", icon: Icons.height, isNumber: true, validator: (v) => (v == null || v.isEmpty) ? 'Required' : null),
-                _buildDivider(),
-                _buildTextField(controller: _weightController, label: "Cân nặng (kg)", icon: Icons.monitor_weight_outlined, isNumber: true, validator: (v) => (v == null || v.isEmpty) ? 'Required' : null),
-                _buildDivider(),
-                _buildDropdown(label: "Mục tiêu", icon: Icons.flag_outlined, value: _selectedGoal, items: _goalOptions, onChanged: (v) => setState(() => _selectedGoal = v)),
-                _buildDivider(),
-                _buildReadOnlyItem(icon: Icons.wc, label: "Giới tính", value: _userData['gender']),
-                _buildDivider(),
-                _buildReadOnlyItem(icon: Icons.cake_outlined, label: "Tuổi", value: _userData['age']),
-                
-                if (_userData['healthConditions'].isNotEmpty) ...[
-                  _buildDivider(), _buildReadOnlyItem(icon: Icons.health_and_safety_outlined, label: "Tình trạng sức khỏe", value: _userData['healthConditions']),
-                ],
-                if (_userData['exclusions'].isNotEmpty) ...[
-                   _buildDivider(), _buildReadOnlyItem(icon: Icons.no_food_outlined, label: "Dị ứng / Kiêng", value: _userData['exclusions']),
-                ],
-                 if (_userData['ai_recommendations'].isNotEmpty) ...[
-                   _buildDivider(), _buildReadOnlyItem(icon: Icons.tips_and_updates_outlined, label: "Lời khuyên từ AI", value: _userData['ai_recommendations']),
-                ],
+      ],
+    );
+  }
 
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ElevatedButton(
-                    onPressed: _saveProfileChanges,
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 50),
-                      backgroundColor: kPrimaryColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 2,
+  // --- HERO AVATAR CARD ---
+  Widget _buildProfileHeroCard() {
+    final imgUrl = _getProfileImageUrl();
+    final name = _nameController.text.isNotEmpty
+        ? _nameController.text
+        : (_userData['username'] ?? 'Chef');
+    final email = _userData['email'] ?? '';
+    final age = _userData['age']?.toString() ?? '';
+    final gender = _userData['gender']?.toString() ?? '';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Center(
+            child: Stack(
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: kPrimaryColor.withValues(alpha: 0.3),
+                      width: 3,
                     ),
-                    child: Text('Lưu thay đổi', style: GoogleFonts.interTight(fontSize: 16, fontWeight: FontWeight.w600)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: kPrimaryColor.withValues(alpha: 0.15),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: _imageFile != null
+                        ? Image.file(_imageFile!, fit: BoxFit.cover)
+                        : (imgUrl.isNotEmpty
+                            ? Image.network(
+                                imgUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => _defaultAvatar(),
+                              )
+                            : _defaultAvatar()),
                   ),
                 ),
-                const SizedBox(height: 12),
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: InkWell(
+                    onTap: _showImagePickerOptions,
+                    child: Container(
+                      height: 32,
+                      width: 32,
+                      decoration: BoxDecoration(
+                        color: kPrimaryColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: const Icon(Icons.camera_alt, color: Colors.white, size: 16),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            name,
+            style: GoogleFonts.interTight(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: kPrimaryText,
+            ),
+          ),
+          if (email.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              email,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: kSecondaryText,
+              ),
+            ),
+          ],
+          if (age.isNotEmpty || gender.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (gender.isNotEmpty)
+                  _buildTagBadge(gender == 'male' || gender == 'Nam' ? 'Nam ♂' : 'Nữ ♀'),
+                if (gender.isNotEmpty && age.isNotEmpty)
+                  const SizedBox(width: 8),
+                if (age.isNotEmpty)
+                  _buildTagBadge('$age tuổi'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTagBadge(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: kPrimaryColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: GoogleFonts.inter(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: kPrimaryColor,
+        ),
+      ),
+    );
+  }
+
+  Widget _defaultAvatar() => Container(
+        color: Colors.grey[200],
+        child: Icon(Icons.person, size: 50, color: Colors.grey[400]),
+      );
+
+  // --- 3 STAT CARDS: HEIGHT, WEIGHT, BMI ---
+  Widget _buildHealthStatCards() {
+    final bmi = _calculatedBmi;
+
+    return Row(
+      children: [
+        // Chiều cao
+        Expanded(
+          child: _buildMetricCard(
+            title: "Chiều cao",
+            valueText: _heightController.text.isNotEmpty ? "${_heightController.text} cm" : "--",
+            icon: Icons.height_rounded,
+            iconColor: Colors.blueAccent,
+            child: TextFormField(
+              controller: _heightController,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.interTight(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: kPrimaryText,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: "cm",
+                suffixText: "cm",
+                suffixStyle: GoogleFonts.inter(fontSize: 12, color: kSecondaryText),
+                contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: kAlternateBorder),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // Cân nặng
+        Expanded(
+          child: _buildMetricCard(
+            title: "Cân nặng",
+            valueText: _weightController.text.isNotEmpty ? "${_weightController.text} kg" : "--",
+            icon: Icons.monitor_weight_outlined,
+            iconColor: Colors.orangeAccent,
+            child: TextFormField(
+              controller: _weightController,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.interTight(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: kPrimaryText,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: "kg",
+                suffixText: "kg",
+                suffixStyle: GoogleFonts.inter(fontSize: 12, color: kSecondaryText),
+                contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: kAlternateBorder),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // BMI Card
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: _bmiColor.withValues(alpha: 0.3),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.speed_rounded, size: 16, color: _bmiColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      "Chỉ số BMI",
+                      style: GoogleFonts.inter(fontSize: 12, color: kSecondaryText),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  bmi != null ? bmi.toStringAsFixed(1) : "--",
+                  style: GoogleFonts.interTight(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: _bmiColor,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: _bmiColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _bmiCategory,
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: _bmiColor,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -427,34 +820,101 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  // --- SMALL WIDGETS ---
-  Widget _buildAvatarSection() {
-    final imgUrl = _getProfileImageUrl();
-    return Center(
-      child: Stack(
-        children: [
-          Container(
-            width: 120, height: 120,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4), boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: const Offset(0, 5))]),
-            child: ClipOval(
-              child: _imageFile != null
-                  ? Image.file(_imageFile!, fit: BoxFit.cover)
-                  : (imgUrl.isNotEmpty
-                      ? Image.network(imgUrl, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => _defaultAvatar(), loadingBuilder: (context, child, loadingProgress) {
-                          if (loadingProgress == null) return child;
-                          return Container(color: Colors.grey[200], child: const Center(child: CircularProgressIndicator(strokeWidth: 2)));
-                        })
-                      : _defaultAvatar()),
-            ),
+  Widget _buildMetricCard({
+    required String title,
+    required String valueText,
+    required IconData icon,
+    required Color iconColor,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-          Positioned(
-            bottom: 0, right: 0,
-            child: GestureDetector(
-              onTap: _showImagePickerOptions,
-              child: Container(
-                height: 36, width: 36,
-                decoration: BoxDecoration(color: kPrimaryColor, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                child: const Icon(Icons.camera_alt, color: Colors.white, size: 18),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 16, color: iconColor),
+              const SizedBox(width: 4),
+              Text(
+                title,
+                style: GoogleFonts.inter(fontSize: 12, color: kSecondaryText),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    );
+  }
+
+  // --- GOAL SELECTION CARD ---
+  Widget _buildGoalCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.flag_rounded, color: kPrimaryColor, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                "Mục tiêu sức khỏe & Vóc dáng",
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: kPrimaryText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _goalOptions.contains(_selectedGoal) ? _selectedGoal : null,
+            items: _goalOptions
+                .map((g) => DropdownMenuItem(
+                      value: g,
+                      child: Text(g, style: GoogleFonts.inter(fontSize: 14)),
+                    ))
+                .toList(),
+            onChanged: (val) => setState(() => _selectedGoal = val),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: kInputFillColor,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: kAlternateBorder),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: kAlternateBorder),
               ),
             ),
           ),
@@ -463,47 +923,203 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  Widget _defaultAvatar() => Container(color: Colors.grey[200], child: Icon(Icons.person, size: 60, color: Colors.grey[400]));
-  Widget _buildDivider() => const Divider(height: 1, indent: 16, endIndent: 16, color: kAlternateBorder);
+  // --- CONTACT CARD ---
+  Widget _buildContactCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Tên hiển thị
+          TextFormField(
+            controller: _nameController,
+            decoration: _buildInputDeco("Họ và tên", Icons.person_outline),
+            style: GoogleFonts.inter(color: kPrimaryText, fontSize: 14),
+          ),
+          const SizedBox(height: 12),
 
-  Widget _buildReadOnlyItem({required IconData icon, required String label, required String value}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: kPrimaryColor, size: 24),
-        const SizedBox(width: 16),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 12, color: kSecondaryText)),
-          const SizedBox(height: 4),
-          Text(value.isEmpty ? 'N/A' : value, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w500, color: kPrimaryText, height: 1.4)),
-        ]))
-      ]),
-    );
-  }
+          // Số điện thoại
+          TextFormField(
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            decoration: _buildInputDeco("Số điện thoại", Icons.phone_outlined),
+            style: GoogleFonts.inter(color: kPrimaryText, fontSize: 14),
+          ),
+          const SizedBox(height: 12),
 
-  Widget _buildTextField({required TextEditingController controller, required String label, required IconData icon, bool isNumber = false, String? Function(String?)? validator}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: TextFormField(
-        controller: controller,
-        keyboardType: isNumber ? TextInputType.number : TextInputType.text,
-        validator: validator,
-        style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w500, color: kPrimaryText),
-        decoration: InputDecoration(labelText: label, labelStyle: GoogleFonts.inter(color: kSecondaryText), prefixIcon: Icon(icon, color: kPrimaryColor), border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+          // Email (read-only)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: kInputFillColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: kAlternateBorder),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.email_outlined, color: kSecondaryText, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Email đăng nhập",
+                        style: GoogleFonts.inter(fontSize: 11, color: kSecondaryText),
+                      ),
+                      Text(
+                        _userData['email']?.toString().isNotEmpty == true
+                            ? _userData['email']
+                            : 'N/A',
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: kPrimaryText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.lock_outline, color: Colors.grey, size: 16),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildDropdown({required String label, required IconData icon, required String? value, required List<String> items, required Function(String?) onChanged}) {
-    String? validVal = (value != null && items.contains(value)) ? value : null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: DropdownButtonFormField<String>(
-        initialValue: validVal,
-        items: items.map((e) => DropdownMenuItem(value: e, child: Text(e, style: GoogleFonts.inter(fontWeight: FontWeight.w500)))).toList(),
-        onChanged: onChanged,
-        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, color: kPrimaryColor), border: InputBorder.none),
+  InputDecoration _buildInputDeco(String label, IconData icon) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: GoogleFonts.inter(color: kSecondaryText, fontSize: 13),
+      prefixIcon: Icon(icon, color: kPrimaryColor, size: 20),
+      filled: true,
+      fillColor: kInputFillColor,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: kAlternateBorder),
       ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: kAlternateBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: kPrimaryColor, width: 1.5),
+      ),
+    );
+  }
+
+  // --- DIETARY & AI CARD ---
+  Widget _buildDietaryAndAiCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_userData['healthConditions'].isNotEmpty) ...[
+            _buildInfoRow(
+              icon: Icons.health_and_safety_outlined,
+              iconColor: Colors.redAccent,
+              title: "Tình trạng sức khỏe",
+              content: _userData['healthConditions'],
+            ),
+            const Divider(height: 20, color: kAlternateBorder),
+          ],
+          if (_userData['exclusions'].isNotEmpty) ...[
+            _buildInfoRow(
+              icon: Icons.no_food_outlined,
+              iconColor: Colors.orange,
+              title: "Dị ứng / Thực phẩm kiêng",
+              content: _userData['exclusions'],
+            ),
+            const Divider(height: 20, color: kAlternateBorder),
+          ],
+          if (_userData['ai_recommendations'].isNotEmpty) ...[
+            _buildInfoRow(
+              icon: Icons.tips_and_updates_outlined,
+              iconColor: kPrimaryColor,
+              title: "Lời khuyên cá nhân hóa từ AI",
+              content: _userData['ai_recommendations'],
+              isHighlight: true,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String content,
+    bool isHighlight = false,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kSecondaryText,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                content,
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  height: 1.4,
+                  color: kPrimaryText,
+                  fontWeight: isHighlight ? FontWeight.w500 : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

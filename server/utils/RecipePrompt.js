@@ -1,12 +1,26 @@
+const { SchemaType } = require("@google/generative-ai");
+
+const nutritionAnalysisSchema = {
+  type: SchemaType.OBJECT,
+  description: "Bảng phân tích dinh dưỡng cho 1 khẩu phần ăn (1 người)",
+  properties: {
+    calories: { type: SchemaType.NUMBER, description: "Calo cho 1 người (kcal - làm tròn số nguyên)" },
+    protein: { type: SchemaType.NUMBER, description: "Grams đạm" },
+    carbs: { type: SchemaType.NUMBER, description: "Grams tinh bột" },
+    fat: { type: SchemaType.NUMBER, description: "Grams chất béo" },
+    sodium: { type: SchemaType.NUMBER, description: "Milligrams natri" },
+    sugars: { type: SchemaType.NUMBER, description: "Grams đường" }
+  },
+  required: ["calories", "protein", "carbs", "fat", "sodium", "sugars"]
+};
+
 const getNutritionAnalysisPrompt = (ingredients, servings = 1) => {
-  const ingredientsText = ingredients.map(i => {
-    // Ép kiểu số cho an toàn
+  const ingredientsText = (ingredients || []).map(i => {
     const weight = parseFloat(i.weight) || 0;
     const quantity = parseFloat(i.quantity) || 0;
     let unit = i.unit ? i.unit.trim() : '';
 
     if (weight > 0) {
-       // Nếu user quên nhập đơn vị cho khối lượng, mặc định là 'g'
        if (!unit) unit = 'g'; 
        return `- ${weight}${unit} ${i.name}`;
     }
@@ -17,33 +31,27 @@ const getNutritionAnalysisPrompt = (ingredients, servings = 1) => {
   }).join('\n');
 
   return `
-    Bạn là chuyên gia dinh dưỡng chuyên nghiệp. Hãy phân tích danh sách nguyên liệu dưới đây:
-    ${ingredientsText}
+VAI TRÒ: Chuyên gia dinh dưỡng và phân tích khẩu phần ăn theo chuẩn khoa học.
+NHIỆM VỤ: Phân tích danh sách nguyên liệu và tính toán dinh dưỡng CHO 1 KHẨU PHẦN ĂN (1 người) dựa trên món ăn chuẩn bị cho ${servings} người.
 
-    Thông tin bổ sung: Món ăn này dành cho ${servings} người ăn.
+<ingredients>
+${ingredientsText}
+</ingredients>
 
-    Yêu cầu tính toán:
-    1. Đầu tiên, tính TỔNG dinh dưỡng của toàn bộ nguyên liệu trên dựa theo cơ sở dữ liệu chuẩn (như USDA). 
-       *Lưu ý quan trọng*: 
-       - Nếu đơn vị là 'g' hoặc 'gram', hãy tính chính xác theo khối lượng.
-       - Nếu đơn vị là ĐỊNH TÍNH (ví dụ: củ, trái, quả, thìa, muỗng, bát, chén...), hãy tự ước lượng khối lượng trung bình thực tế (VD: 1 củ khoai tây ~ 150g).
-       - Nếu không có khối lượng, hãy ước lượng trung bình theo số lượng (VD: 1 quả trứng ~ 50g).
-       - Đừng phóng đại số liệu. Ví dụ: Thịt ba rọi (Pork Belly) sống trung bình khoảng 518 calo/100g.
-       
-    2. Sau đó, CHIA TỔNG ĐÓ cho ${servings} để ra dinh dưỡng cho 1 KHẨU PHẦN (1 người ăn).
-    
-    Output bắt buộc (JSON thuần, chỉ trả về số liệu CHO 1 NGƯỜI ĂN):
-    {
-      "calories": number, // Calo cho 1 người (Làm tròn số nguyên)
-      "protein": number,  // Grams
-      "carbs": number,    // Grams
-      "fat": number,      // Grams
-      "sodium": number,   // Milligrams
-      "sugars": number    // Grams
-    }
+<servings>
+${servings}
+</servings>
 
-    Nếu không xác định được, trả về 0. Không giải thích thêm, chỉ trả về JSON.
-  `;
+QUY TẮC TÍNH TOÁN:
+1. Tính TỔNG dinh dưỡng của toàn bộ nguyên liệu trên theo bảng thành phần thực phẩm tiêu chuẩn (như USDA/Viện Dinh dưỡng Quốc gia).
+2. Nếu đơn vị là gram ('g' hoặc 'gram'), tính chính xác theo khối lượng.
+3. Nếu đơn vị định tính (củ, trái, quả, muỗng, thìa, chén, bát...), ước lượng theo khối lượng trung bình thực tế (VD: 1 củ khoai tây ~ 150g, 1 quả trứng ~ 50g).
+4. CHIA TỔNG ĐÓ cho ${servings} để ra dinh dưỡng cho 1 người ăn.
+5. Nếu không xác định được số liệu nào, trả về 0.
+`;
 };
 
-module.exports = { getNutritionAnalysisPrompt };
+module.exports = { 
+  nutritionAnalysisSchema,
+  getNutritionAnalysisPrompt 
+};

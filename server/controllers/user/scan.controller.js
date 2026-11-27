@@ -1,16 +1,9 @@
 const ScanService = require('../../services/user/scan.service');
 const fs = require("fs").promises;
-const path = require('path');
+const { resolveUploadedMediaPath } = require('../../config/cloudinary');
 
 // --- Helpers Utilities (Giống Recipe Controller) ---
 const getUserId = (req) => req.decoded?._id || req.user?._id || req.user?.id;
-
-const normalizeFilePath = (file) => {
-    if (!file) return undefined;
-    // Thay thế dấu \ (Windows) thành / và bỏ prefix public/ nếu có
-    let path = file.path.replace(/\\/g, "/");
-    return path.startsWith('public/') ? path.replace('public/', '') : path;
-};
 
 const isValidObjectId = (id) => {
     return id && /^[0-9a-fA-F]{24}$/.test(id);
@@ -52,13 +45,17 @@ const scanController = {
                 return res.status(400).json({ success: false, message: "Vui lòng chụp hoặc chọn ảnh" });
             }
             
-            imagePath = req.file.path; // Giữ path gốc để xóa sau khi scan
-
             if (!allowedImageTypes.includes(req.file.mimetype)) {
                 return res.status(400).json({ success: false, message: "Chỉ chấp nhận ảnh (JPG, PNG, WebP)" });
             }
 
-            const ingredients = await ScanService.processImageScan(imagePath, req.file.mimetype);
+            // Hỗ trợ cả file buffer từ memoryStorage (nhanh, không I/O ổ đĩa) lẫn diskStorage
+            const fileInput = req.file.buffer || req.file.path;
+            if (req.file.path) {
+                imagePath = req.file.path;
+            }
+
+            const ingredients = await ScanService.processImageScan(fileInput, req.file.mimetype);
             
             return res.status(200).json({ 
                 success: true, 
@@ -74,7 +71,7 @@ const scanController = {
             }
             return res.status(500).json({ success: false, message });
         } finally {
-            // Logic dọn dẹp file tạm (khác Recipe vì Recipe cần lưu file, Scan thì không)
+            // Logic dọn dẹp file tạm nếu có lưu xuống ổ cứng
             if (imagePath) {
                 await fs.unlink(imagePath).catch((err) => console.warn("⚠️ File cleanup warning:", err.message)); 
             }
@@ -92,7 +89,10 @@ const scanController = {
                 return res.status(400).json({ success: false, message: "Định dạng ảnh không hỗ trợ" });
             }
 
-            const clientPath = normalizeFilePath(req.file);
+            const clientPath = await resolveUploadedMediaPath(req.file, {
+                folder: 'cooking-recipes/foods',
+                resourceType: 'image'
+            });
             return res.status(200).json({ 
                 success: true, 
                 message: "Upload thành công", 
@@ -110,7 +110,14 @@ const scanController = {
                 return res.status(400).json({ success: false, message: 'Chưa gửi file ảnh nào' });
             }
             
-            const filePaths = req.files.map(file => normalizeFilePath(file));
+            const filePaths = await Promise.all(
+                req.files.map((file) =>
+                    resolveUploadedMediaPath(file, {
+                        folder: 'cooking-recipes/foods',
+                        resourceType: 'image'
+                    })
+                )
+            );
             
             return res.status(200).json({
                 success: true,

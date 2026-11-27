@@ -1,51 +1,31 @@
-const express = require('express');
 const TagService = require('../../services/admin/tag.service');
 const ActivityLogService = require('../../services/admin/actlog.service');
-const AdminService = require('../../services/admin/admin.service');
 
-
-//lấy toàn bộ dữ liệu, lọc dữ liệu
 const getTags = async (req, res) => {
     try {
-        const user = await AdminService.selectById(req.decoded._id);
-        if (user.role.roleName === 'User') {
-            return res.status(403).json({
-                success: false, 
-                message: "Bạn không có quyền thực hiện hành động này."
-            });
-        }
-
         const result = await TagService.selectAll();
-        if (!result || result.length === 0) {
-            return res.status(200).json({success: false, message: "Không có dữ liệu"});
-        }
-        return res.status(200).json({success: true, message: "Lấy thành công", tags: result});
+        return res.status(200).json({
+            success: true,
+            message: "Lấy thành công",
+            tags: result || []
+        });
     } catch (err) {
-        console.error("Lỗi khi truy vấn dữ liện", err)
-        return res.status(500).json({success: false, message: "Có lỗi xảy ra trong quá trình truy vấn dữ liệu", error: err.message});
-    }  
+        console.error("Lỗi khi truy vấn dữ liệu", err);
+        return res.status(500).json({ success: false, message: "Có lỗi xảy ra trong quá trình truy vấn dữ liệu", error: err.message });
+    }
 };
 
-//tạo mới thẻ
 const addNewTag = async (req, res) => {
-    try{
-        const user = await AdminService.selectById(req.decoded._id);
-        if (user.role.roleName === 'User') {
-            return res.status(403).json({
-                success: false, 
-                message: "Bạn không có quyền thực hiện hành động này."
-            });
-        }
-
-        const name = req.body.name;
+    try {
+        const user = req.adminUser;
+        const name = req.body.name?.trim();
         const type = req.body.type;
 
-        if (!name || ! type) {
-            return res.status(200).json({success: false, message: "Vui lòng nhập đầu đủ tên thẻ và loại thẻ"});
+        if (!name || !type) {
+            return res.status(400).json({ success: false, message: "Vui lòng nhập đầy đủ tên thẻ và loại thẻ" });
         }
 
-        const newTag = {name: name, type: type};
-        const result = await TagService.createTag(newTag);
+        const result = await TagService.createTag({ name, type });
 
         ActivityLogService.createLog({
             adminId: req.decoded._id,
@@ -60,32 +40,26 @@ const addNewTag = async (req, res) => {
             req: req
         });
 
-        return res.status(201).json({ success: true, message: "Thêm thẻ mới thành công", tag: result});
+        return res.status(201).json({ success: true, message: "Thêm thẻ mới thành công", tag: result });
     } catch (err) {
-        console.error("Lỗi khi lưu thẻ", err)
-        return res.status(500).json({success: false, message: "Có lỗi xảy ra trong quá trình lưu thẻ", error: err.message});
+        console.error("Lỗi khi lưu thẻ", err);
+        return res.status(500).json({ success: false, message: "Có lỗi xảy ra trong quá trình lưu thẻ", error: err.message });
     }
 };
 
-//Cập nhật theo id
 const updateTagById = async (req, res) => {
     try {
-        const user = await AdminService.selectById(req.decoded._id);
-        if (user.role.roleName === 'User') {
-            return res.status(403).json({
-                success: false, 
-                message: "Bạn không có quyền thực hiện hành động này."
-            });
-        }
-
+        const user = req.adminUser;
         const tag_id = req.params.id;
-        const tag_name = req.body.name;
+        const tag_name = req.body.name?.trim();
         const tag_type = req.body.type;
 
-        const tag = {name: tag_name, type: tag_type};
-        const updatedTag = await TagService.updateTagById(tag_id, tag);
+        if (!tag_name || !tag_type) {
+            return res.status(400).json({ success: false, message: "Vui lòng nhập đầy đủ tên thẻ và loại thẻ" });
+        }
 
-        if (!updatedTag) return res.status(404).json({success: false, message: "Thẻ không tồn tại"});
+        const updatedTag = await TagService.updateTagById(tag_id, { name: tag_name, type: tag_type });
+        if (!updatedTag) return res.status(404).json({ success: false, message: "Thẻ không tồn tại" });
 
         ActivityLogService.createLog({
             adminId: req.decoded._id,
@@ -100,28 +74,20 @@ const updateTagById = async (req, res) => {
             req: req
         });
 
-        return res.status(201).json({success: true, message: "Cập nhật dữ liệu thành công", tag: updatedTag});
+        return res.status(200).json({ success: true, message: "Cập nhật dữ liệu thành công", tag: updatedTag });
     } catch (err) {
         console.error("Có lỗi xảy ra trong quá trình cập nhật", err);
-        return res.status(500).json({success: false, message: "Có lỗi xảy ra trong quá trình cập nhật thẻ", error: err.message});
+        return res.status(500).json({ success: false, message: "Có lỗi xảy ra trong quá trình cập nhật thẻ", error: err.message });
     }
 };
 
-//Xoá theo id
 const deleteTagById = async (req, res) => {
-    try{
-        const user = await AdminService.selectById(req.decoded._id);
-        if (user.role.roleName === 'User') {
-            return res.status(403).json({
-                success: false, 
-                message: "Bạn không có quyền thực hiện hành động này."
-            });
-        }
-
+    try {
+        const user = req.adminUser;
         const tag_id = req.params.id;
 
         const deletedTag = await TagService.deleteTagById(tag_id);
-        if(!deletedTag) return res.status(404).json({success: false, message: "Thẻ không tồn tại"});
+        if (!deletedTag) return res.status(404).json({ success: false, message: "Thẻ không tồn tại" });
 
         ActivityLogService.createLog({
             adminId: req.decoded._id,
@@ -136,11 +102,11 @@ const deleteTagById = async (req, res) => {
             req: req
         });
 
-        return res.status(201).json({success: true, message: "Xoá dữ liệu thành công", tag: deletedTag});
+        return res.status(200).json({ success: true, message: "Xoá dữ liệu thành công", tag: deletedTag });
     } catch (err) {
         console.error("Có lỗi xảy ra trong quá trình xoá", err);
-        return res.status(500).json({success: false, message: "Có lỗi xảy ra trong quá trình xoá thẻ", error: err.message});
+        return res.status(500).json({ success: false, message: "Có lỗi xảy ra trong quá trình xoá thẻ", error: err.message });
     }
 };
 
-module.exports = { getTags, addNewTag, updateTagById, deleteTagById, };
+module.exports = { getTags, addNewTag, updateTagById, deleteTagById };

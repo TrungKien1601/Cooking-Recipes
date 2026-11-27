@@ -26,7 +26,7 @@ import {
 
 export default function Ingredients() {
   const { user } = useAuth();
-  const isAdmin = user.role._id === 1;
+  const isAdmin = user?.role?._id === 1;
   // --- STATE ---
   const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
   const { isOpen: modalIsOpen, openModal, closeModal } = useModal();
@@ -158,6 +158,7 @@ export default function Ingredients() {
 
   const handleEdit = (id) => {
     const ingreToEdit = ingredientData.find(item => item._id === id);
+    if (!ingreToEdit) return;
     setCurrentId(ingreToEdit._id);
     setName(ingreToEdit.name);
     setSynonyms(ingreToEdit.synonyms ? ingreToEdit.synonyms.join(', ') : "");

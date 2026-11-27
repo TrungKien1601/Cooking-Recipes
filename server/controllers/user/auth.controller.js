@@ -1,13 +1,8 @@
 const authService = require('../../services/user/auth.service');
+const { resolveUploadedMediaPath, deleteMediaAsset } = require('../../config/cloudinary');
 
 // --- Helpers Utilities ---
 const getUserId = (req) => req.decoded?._id || req.user?._id;
-
-const normalizeFilePath = (file) => {
-    if (!file) return undefined;
-    let path = file.path.replace(/\\/g, "/");
-    return path.startsWith('public/') ? path.replace('public/', '') : path;
-};
 
 // Helper xử lý lỗi tập trung (giữ logic thông minh của bạn)
 const handleError = (res, error) => {
@@ -17,7 +12,8 @@ const handleError = (res, error) => {
     const msg = error.message || "";
 
     // Map các lỗi thường gặp sang HTTP Status Code chuẩn
-    if (msg.includes("không đúng") || msg.includes("Token") || msg.includes("Unauthorized")) statusCode = 401;
+    if (msg.includes("bị khóa")) statusCode = 403;
+    else if (msg.includes("không đúng") || msg.includes("Token") || msg.includes("Unauthorized")) statusCode = 401;
     else if (msg.includes("tồn tại") || msg.includes("Thiếu") || msg.includes("không hợp lệ")) statusCode = 400;
     else if (msg.includes("không tìm thấy") || msg.includes("not found")) statusCode = 404;
 
@@ -162,10 +158,17 @@ const authController = {
             const userId = getUserId(req);
             if (!userId) return res.status(401).json({ success: false, message: "Phiên đăng nhập hết hạn" });
 
-            // Sử dụng helper để chuẩn hóa path
-            const imagePath = normalizeFilePath(req.file);
+            // Upload lên Cloudinary (nếu đã cấu hình .env) hoặc lưu local fallback
+            const imagePath = await resolveUploadedMediaPath(req.file, {
+                folder: 'cooking-recipes/avatars',
+                resourceType: 'image'
+            });
             
             const updatedUser = await authService.updateAvatar(userId, imagePath);
+            if (!updatedUser) {
+                await deleteMediaAsset(imagePath);
+                return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản' });
+            }
 
             return res.status(200).json({
                 success: true,

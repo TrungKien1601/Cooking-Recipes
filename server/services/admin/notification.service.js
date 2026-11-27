@@ -2,12 +2,11 @@ const Notification = require('../../models/BackEndNotification');
 
 const NotificationService = {
     // 1. Lấy danh sách thông báo
-    async getNotifications(limit = 10) {
+    async getNotifications(limit = 20) {
         return await Notification.find()
-            .sort({ createdAt: -1 }) // Mới nhất lên đầu
+            .sort({ createdAt: -1 })
             .limit(limit)
-            // Populate động: Nếu là Recipe lấy (name, image), nếu là User lấy (username, image)
-            .populate('referenceId', 'name username image') 
+            .populate('referenceId', 'name username image')
             .exec();
     },
 
@@ -21,7 +20,12 @@ const NotificationService = {
         return await Notification.updateMany({ isRead: false }, { isRead: true });
     },
 
-    // 4. Tạo thông báo mới
+    // 4. Đánh dấu 1 thông báo đã đọc
+    async markOneAsRead(id) {
+        return await Notification.findByIdAndUpdate(id, { isRead: true }, { new: true }).exec();
+    },
+
+    // 5. Tạo thông báo mới
     async createNotification(data) {
         const noti = new Notification(data);
         return await noti.save();

@@ -4,7 +4,8 @@ const Notification = require('../../models/Notification');
 const MasterIngredient = require('../../models/MasterIngredients');
 const Tag = require('../../models/Tag');
 const Collection = require('../../models/Collection');
-const { getNutritionAnalysisPrompt } = require("../../utils/RecipePrompt");
+const { getNutritionAnalysisPrompt, nutritionAnalysisSchema } = require("../../utils/RecipePrompt");
+const { deleteMediaAsset } = require('../../config/cloudinary');
 
 const DIFFICULTY_ENUM = {
     EASY: 'Dễ',
@@ -13,9 +14,13 @@ const DIFFICULTY_ENUM = {
 };
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({
-    model: "gemini-2.5-flash", 
-    generationConfig: { responseMimeType: "application/json" }
+const nutritionModel = genAI.getGenerativeModel({
+    model: "gemini-2.5-flash",
+    generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.1,
+        responseSchema: nutritionAnalysisSchema
+    }
 });
 
 // --- Helper Functions ---
@@ -31,7 +36,7 @@ const convertToGrams = (quantity, unit) => {
     // 1. Nhóm chuẩn
     if (['g', 'gram', 'gr', 'ml', 'gam'].includes(u)) return q;
     if (['kg', 'kilogram', 'kí', 'l', 'lít', 'liter'].includes(u)) return q * 1000;
-    
+
     // 2. Nhóm ước lượng
     if (['tbsp', 'thìa canh', 'muỗng canh'].includes(u)) return q * 15;
     if (['tsp', 'thìa cà phê', 'muỗng cà phê'].includes(u)) return q * 5;
@@ -80,8 +85,8 @@ const recipeService = {
 
         for (let item of ingredients) {
             const itemNameClean = item.name.trim().toLowerCase();
-            const master = foundMasters.find(m => 
-                m.name.toLowerCase() === itemNameClean || 
+            const master = foundMasters.find(m =>
+                m.name.toLowerCase() === itemNameClean ||
                 (m.synonyms && m.synonyms.some(s => s.toLowerCase() === itemNameClean))
             );
 
@@ -121,7 +126,7 @@ const recipeService = {
 
     async createRecipe(userId, recipeData) {
         const { processedIngredients, totalNutrition } = await this.processRecipeIngredients(recipeData.ingredients);
-            
+
         const finalNutrition = (recipeData.nutritionAnalysis && recipeData.nutritionAnalysis.calories > 0)
             ? recipeData.nutritionAnalysis
             : totalNutrition;
@@ -154,7 +159,7 @@ const recipeService = {
             recipient: userId,
             title: "Đăng bài thành công 🎉",
             message: `Chúc mừng! Món "${savedRecipe.name}" của bạn đã được gửi xét duyệt.`,
-            type: 'Đã duyệt', 
+            type: 'Đã duyệt',
             targetId: savedRecipe._id,
             createdAt: new Date()
         });
@@ -177,12 +182,24 @@ const recipeService = {
             const { processedIngredients, totalNutrition } = await this.processRecipeIngredients(updateData.ingredients);
             updateData.ingredients = processedIngredients;
             if (!updateData.nutritionAnalysis || updateData.nutritionAnalysis.calories === 0) {
-                 updateData.nutritionAnalysis = totalNutrition;
+                updateData.nutritionAnalysis = totalNutrition;
             }
         }
-        
+
+        const previousImage = recipe.image;
+        const previousVideo = recipe.video;
+
         Object.assign(recipe, updateData);
-        return await recipe.save();
+        const savedRecipe = await recipe.save();
+
+        if (updateData.image && previousImage && previousImage !== updateData.image) {
+            await deleteMediaAsset(previousImage);
+        }
+        if (updateData.video && previousVideo && previousVideo !== updateData.video) {
+            await deleteMediaAsset(previousVideo);
+        }
+
+        return savedRecipe;
     },
 
     async deleteRecipe(id, userId, userRole = 'user') {
@@ -193,6 +210,8 @@ const recipeService = {
             throw new Error("Không có quyền xóa");
         }
         await Recipe.findByIdAndDelete(id);
+        await deleteMediaAsset(recipe.image);
+        await deleteMediaAsset(recipe.video);
         await Collection.updateMany(
             { recipes: id },
             { $pull: { recipes: id } }
@@ -207,29 +226,21 @@ const recipeService = {
 
             const numServings = servings && servings > 0 ? servings : 1;
             const prompt = getNutritionAnalysisPrompt(ingredients, numServings);
-            // 2. Gọi Gemini
-            const result = await model.generateContent(prompt);
-            const text = result.response.text();
-            
-            console.log("🤖 AI Response:", text); // Debug xem AI trả gì
 
-            // 3. Clean JSON bằng Regex (Chống lỗi nếu AI trả về Markdown ```json ... ```)
-            const jsonMatch = text.match(/\{[\s\S]*\}/);
-            
-            if (!jsonMatch) {
-                console.error("❌ AI Output Invalid (No JSON found):", text);
-                return emptyData;
-            }
+            // 2. Gọi Gemini với Structured Output Schema
+            const result = await nutritionModel.generateContent(prompt);
+            const text = result.response.text();
 
             try {
-                return JSON.parse(jsonMatch[0]);
+                return JSON.parse(text);
             } catch (e) {
-                console.error("❌ JSON Parse Error:", e.message);
+                const jsonMatch = text.match(/\{[\s\S]*\}/);
+                if (jsonMatch) return JSON.parse(jsonMatch[0]);
                 return emptyData;
             }
 
         } catch (error) {
-            console.error("🔥 Gemini AI Error:", error);
+            console.error("🔥 Gemini Nutrition AI Error:", error.message);
             return emptyData;
         }
     },
@@ -282,9 +293,9 @@ const recipeService = {
             });
             return { message: 'Đã lưu bài viết', isSaved: true };
         }
-        
+
         const isExist = collection.recipes.some(r => r.toString() === recipeId.toString());
-        
+
         if (isExist) {
             await Collection.findByIdAndUpdate(collection._id, { $pull: { recipes: recipeId } });
             return { message: 'Đã bỏ lưu', isSaved: false };
@@ -297,12 +308,12 @@ const recipeService = {
     async getSavedRecipes(userId, page = 1, limit = 10) {
         const skip = (page - 1) * limit;
         const collection = await Collection.findOne({ owner: userId });
-        
+
         if (!collection || !collection.recipes.length) {
             return { recipes: [], total: 0, totalPages: 0, currentPage: page };
         }
 
-        const allRecipeIds = collection.recipes.reverse(); 
+        const allRecipeIds = collection.recipes.reverse();
         const total = allRecipeIds.length;
         const pagedIds = allRecipeIds.slice(skip, skip + limit);
 
@@ -310,10 +321,10 @@ const recipeService = {
             .select('name image cookTime difficulty author nutritionAnalysis')
             .populate('author', 'name avatar')
             .lean();
-            
+
         const orderedRecipes = pagedIds
             .map(id => recipes.find(r => r._id.toString() === id.toString()))
-            .filter(r => r != null); 
+            .filter(r => r != null);
 
         return { recipes: orderedRecipes, total, totalPages: Math.ceil(total / limit), currentPage: page };
     },
@@ -334,7 +345,7 @@ const recipeService = {
         }
 
         if (filters.search) {
-            query.$text = { $search: filters.search }; 
+            query.$text = { $search: filters.search };
         }
 
         if (filters.excludeAi === 'true') {
@@ -345,7 +356,7 @@ const recipeService = {
         if (filters.mealTimeTags && filters.mealTimeTags.length > 0) query.mealTimeTags = { $in: filters.mealTimeTags };
         if (filters.regionTags && filters.regionTags.length > 0) query.regionTags = { $in: filters.regionTags };
         if (filters.dishtypeTags && filters.dishtypeTags.length > 0) query.dishtypeTags = { $in: filters.dishtypeTags };
-        
+
         if (filters.difficulty) query.difficulty = filters.difficulty;
 
         const [recipes, total] = await Promise.all([

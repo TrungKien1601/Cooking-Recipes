@@ -1,64 +1,111 @@
-const Users = require('../../models/UserProfile');
+const Users = require('../../models/User');
 const Recipes = require('../../models/Recipe');
 const MasterIngredients = require('../../models/MasterIngredients');
 
 const DashboardService = {
     /**
-     * Lấy tổng số lượng các thực thể trong hệ thống
-     * Dùng Promise.all để chạy song song giúp tối ưu hiệu năng
+     * Lấy tổng số lượng & các chỉ số tổng hợp cho Dashboard bằng Aggregation (tránh tải toàn bộ bảng Recipe về client)
      */
     async getSystemCounts() {
-        try {
-            const [totalUsers, totalRecipes, totalIngredients] = await Promise.all([
-                Users.countDocuments({}),             // Đếm tất cả user
-                Recipes.countDocuments({}),           // Đếm tất cả công thức
-                MasterIngredients.countDocuments({})  // Đếm tất cả nguyên liệu
-            ]);
+        const [totalUsers, totalIngredients, recipeFacet, pendingRecipes] = await Promise.all([
+            Users.countDocuments({}),
+            MasterIngredients.countDocuments({}),
+            Recipes.aggregate([
+                {
+                    $facet: {
+                        total: [{ $count: "count" }],
+                        byStatus: [
+                            { $group: { _id: "$status", count: { $sum: 1 } } }
+                        ],
+                        byDifficulty: [
+                            { $group: { _id: "$difficulty", count: { $sum: 1 } } }
+                        ],
+                        bySource: [
+                            { $group: { _id: "$source", count: { $sum: 1 } } }
+                        ]
+                    }
+                }
+            ]),
+            Recipes.find({ status: 'Chờ duyệt' })
+                .select('name image servings cookTimeMinutes status difficulty source author createdAt')
+                .populate('author', 'username email')
+                .sort({ createdAt: -1 })
+                .limit(5)
+                .lean()
+                .exec()
+        ]);
 
-            return {
-                users: totalUsers,
-                recipes: totalRecipes,
-                ingredients: totalIngredients
-            };
-        } catch (error) {
-            throw error;
-        }
+        const facet = recipeFacet[0] || {};
+        const totalRecipes = facet.total?.[0]?.count || 0;
+
+        const mapCounts = (arr) => {
+            const out = {};
+            (arr || []).forEach(item => {
+                if (item._id) out[item._id] = item.count;
+            });
+            return out;
+        };
+
+        const statusMap = mapCounts(facet.byStatus);
+        const diffMap = mapCounts(facet.byDifficulty);
+        const sourceMap = mapCounts(facet.bySource);
+
+        return {
+            users: totalUsers,
+            recipes: totalRecipes,
+            ingredients: totalIngredients,
+            pendingRecipesCount: statusMap['Chờ duyệt'] || 0,
+            statusBreakdown: {
+                pending: statusMap['Chờ duyệt'] || 0,
+                approved: statusMap['Đã duyệt'] || 0,
+                rejected: statusMap['Từ chối'] || 0,
+            },
+            difficultyBreakdown: {
+                easy: diffMap['Dễ'] || 0,
+                medium: diffMap['Trung bình'] || 0,
+                hard: diffMap['Khó'] || 0,
+            },
+            sourceBreakdown: {
+                user: sourceMap['User'] || 0,
+                ai: sourceMap['AI'] || 0,
+            },
+            pendingRecipes: pendingRecipes || []
+        };
     },
 
-    // [MỚI] Lấy dữ liệu biểu đồ tăng trưởng theo tháng trong năm hiện tại
+    // Lấy dữ liệu biểu đồ tăng trưởng theo tháng trong năm hiện tại
     async getGrowthChartData() {
         const currentYear = new Date().getFullYear();
 
-        // Hàm helper để tạo pipeline Aggregation
-        const createPipeline = (model) => [
+        const createPipeline = () => [
             {
                 $match: {
                     createdAt: {
                         $gte: new Date(`${currentYear}-01-01`),
-                        $lte: new Date(`${currentYear}-12-31`)
+                        $lte: new Date(`${currentYear}-12-31T23:59:59.999Z`)
                     }
                 }
             },
             {
                 $group: {
-                    _id: { $month: "$createdAt" }, // Gom nhóm theo tháng (1-12)
+                    _id: { $month: "$createdAt" },
                     count: { $sum: 1 }
                 }
             },
-            { $sort: { _id: 1 } } // Sắp xếp từ tháng 1 đến 12
+            { $sort: { _id: 1 } }
         ];
 
         const [userStats, recipeStats] = await Promise.all([
-            Users.aggregate(createPipeline(Users)),
-            Recipes.aggregate(createPipeline(Recipes))
+            Users.aggregate(createPipeline()),
+            Recipes.aggregate(createPipeline())
         ]);
 
-        // Chuẩn hóa dữ liệu cho đủ 12 tháng (nếu tháng nào không có dữ liệu thì trả về 0)
         const formatData = (data) => {
             const result = Array(12).fill(0);
             data.forEach(item => {
-                // item._id là tháng (1-12), mảng bắt đầu từ 0 nên trừ 1
-                result[item._id - 1] = item.count;
+                if (item._id >= 1 && item._id <= 12) {
+                    result[item._id - 1] = item.count;
+                }
             });
             return result;
         };

@@ -145,43 +145,6 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
     );
   }
 
-  // Hàm trợ giúp cho một hàng thông tin (Icon, Title, Subtitle)
-  Widget _buildInfoRow(
-      {required IconData icon,
-      required String title,
-      required String subtitle}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: kColorPrimary, size: 24.0),
-        const SizedBox(width: 16.0),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.interTight(
-                  color: kColorPrimaryText,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 18.0,
-                ),
-              ),
-              const SizedBox(height: 4.0),
-              Text(
-                subtitle,
-                style: GoogleFonts.inter(
-                  color: kColorSecondaryText,
-                  fontSize: 14.0,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   // Form nhập liệu
   Widget _buildContactForm() {
     return Form(

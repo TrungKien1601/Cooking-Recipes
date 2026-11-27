@@ -1,9 +1,9 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const fs = require("fs").promises; 
-// const fsStandard = require("fs");  
 const axios = require('axios');
 const FormData = require('form-data');
 require("dotenv").config();
+
 // Models
 const Recipe = require("../../models/Recipe");
 const PantryItem = require("../../models/PantryItem");
@@ -11,32 +11,64 @@ const ProductCache = require("../../models/ProductCache");
 const RecipeHistory = require("../../models/RecipeHistory");
 const MasterIngredient = require("../../models/MasterIngredients");
 
-// Utils
+// Utils & Schemas
 const { 
+    barcodeSchema,
+    imageScanSchema,
+    recipeSuggestionSchema,
     getBarcodePrompt, 
     getImageScanPrompt, 
     getRecipeSuggestionPrompt 
 } = require("../../utils/scanPrompts");
 
-// Config AI
+// Config AI with Native Structured Output Models
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ 
-  model: "gemini-2.5-flash", 
-  generationConfig: { 
-      responseMimeType: "application/json",
-      temperature: 1.0 
-  },
+
+// Model cho quét mã vạch (Deterministic: temp = 0.2)
+const barcodeModel = genAI.getGenerativeModel({ 
+    model: "gemini-2.5-flash", 
+    generationConfig: { 
+        responseMimeType: "application/json",
+        temperature: 0.2,
+        responseSchema: barcodeSchema
+    },
+});
+
+// Model cho quét ảnh nguyên liệu (Deterministic: temp = 0.2)
+const imageScanModel = genAI.getGenerativeModel({ 
+    model: "gemini-2.5-flash", 
+    generationConfig: { 
+        responseMimeType: "application/json",
+        temperature: 0.2,
+        responseSchema: imageScanSchema
+    },
+});
+
+// Model cho gợi ý món ăn (Creative balanced: temp = 0.4)
+const recipeModel = genAI.getGenerativeModel({ 
+    model: "gemini-2.5-flash", 
+    generationConfig: { 
+        responseMimeType: "application/json",
+        temperature: 0.4,
+        responseSchema: recipeSuggestionSchema
+    },
 });
 
 // --- HELPER FUNCTIONS ---
-const cleanAndParseJSON = (text) => {
+const safeParseJSON = (text, fallback = null) => {
+    if (!text) return fallback;
     try {
-        const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-        const jsonString = jsonMatch ? jsonMatch[1] : text; 
-        return JSON.parse(jsonString);
-    } catch (error) {
-        console.error("❌ JSON Parse Error:", text.substring(0, 100));
-        return null; 
+        return JSON.parse(text);
+    } catch (e) {
+        // Fallback phòng vệ nếu có bọc code block
+        try {
+            const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || text.match(/[\{\[][\s\S]*[\}\]]/);
+            const jsonString = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : text;
+            return JSON.parse(jsonString);
+        } catch (err) {
+            console.error("❌ JSON Parse Error:", err.message, text.substring(0, 100));
+            return fallback;
+        }
     }
 };
 
@@ -91,12 +123,14 @@ const ScanService = {
                     image_url: p.image_url || "", unit: "cái", source: "OpenFoodFacts"
                 };
             }
-        } catch (e) { console.log("OpenFoodFacts API failed"); }
+        } catch (e) { 
+            console.log("OpenFoodFacts API bypassed/failed, falling back to Gemini..."); 
+        }
 
         if (!aiData) {
             const prompt = getBarcodePrompt(barcode, knownName); 
-            const result = await model.generateContent(prompt);
-            aiData = cleanAndParseJSON(result.response.text());
+            const result = await barcodeModel.generateContent(prompt);
+            aiData = safeParseJSON(result.response.text());
             if (aiData) aiData.source = "Gemini AI";
         }
 
@@ -105,9 +139,10 @@ const ScanService = {
         }
         return aiData;
     },
-    async processImageScan(filePath, mimeType) {
-        // 1. Đọc file vào Buffer MỘT LẦN DUY NHẤT
-        const fileBuffer = await fs.readFile(filePath);
+
+    async processImageScan(fileInput, mimeType) {
+        // Hỗ trợ cả fileBuffer (từ memoryStorage) lẫn filePath (từ diskStorage)
+        const fileBuffer = Buffer.isBuffer(fileInput) ? fileInput : await fs.readFile(fileInput);
     
         let detectedHints = [];
         
@@ -115,7 +150,6 @@ const ScanService = {
         if (process.env.ROBOFLOW_API_KEY && process.env.ROBOFLOW_MODEL_ID) {
             try {
                 const formData = new FormData();
-                // FormData từ buffer cần thêm filename và contentType
                 formData.append("file", fileBuffer, { 
                     filename: 'image.jpg', 
                     contentType: mimeType 
@@ -124,33 +158,33 @@ const ScanService = {
                 const roboflowUrl = `https://detect.roboflow.com/${process.env.ROBOFLOW_MODEL_ID}?api_key=${process.env.ROBOFLOW_API_KEY}&confidence=30`;
             
                 const response = await axios.post(roboflowUrl, formData, { 
-                headers: { ...formData.getHeaders() },
-                timeout: 5000 // Set timeout để không đợi quá lâu
+                    headers: { ...formData.getHeaders() },
+                    timeout: 5000
                 });
                 detectedHints = [...new Set((response.data.predictions || []).map(p => p.class))];
             } catch (err) {
                 console.warn("⚠️ Roboflow failed/skipped:", err.message);
-                // Không throw lỗi, vẫn tiếp tục chạy Gemini
             }
         }
 
-        console.log("🧠 Sending Image to Gemini...");
+        console.log("🧠 Sending Image to Gemini Structured Model...");
         try {
             const imageBase64 = fileBuffer.toString("base64");
             const prompt = getImageScanPrompt(detectedHints); 
         
-            const result = await model.generateContent([
+            const result = await imageScanModel.generateContent([
                 prompt, 
                 { inlineData: { data: imageBase64, mimeType: mimeType } }
             ]);
         
-            const ingredients = cleanAndParseJSON(result.response.text());
-            if (!ingredients) throw new Error("AI response format invalid");
+            const ingredients = safeParseJSON(result.response.text());
+            if (!ingredients || !Array.isArray(ingredients)) {
+                throw new Error("AI response format invalid");
+            }
             return ingredients;
 
         } catch (error) {
             console.error("❌ Gemini Scan Error:", error.message);
-                // Throw lỗi để Controller biết mà trả về Client
             throw new Error("Không thể phân tích hình ảnh lúc này. Vui lòng thử lại.");
         }
     },
@@ -211,7 +245,10 @@ const ScanService = {
     },
 
     async getPantryItems(userId) {
-        const items = await PantryItem.find({ user: userId, quantity: { $gt: 0 } }).populate('masterIngredient', 'name category image nutritionPer100g synonyms').sort({ expiryDate: 1, createdAt: -1 });
+        const items = await PantryItem.find({ user: userId, quantity: { $gt: 0 } })
+            .populate('masterIngredient', 'name category image nutritionPer100g synonyms')
+            .sort({ expiryDate: 1, createdAt: -1 });
+
         return items.map(item => {
             let daysLeft = null;
             if (item.expiryDate) {
@@ -221,20 +258,31 @@ const ScanService = {
                 daysLeft = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
             }
             let statusLabel = (daysLeft !== null && daysLeft < 0) ? "EXPIRED" : (daysLeft <= 2) ? "WARNING" : "GOOD";
-            return { ...item.toObject(), name: item.name || item.masterIngredient?.name || "Món không tên", image_url: item.image_url || item.masterIngredient?.image || "", category: item.masterIngredient?.category || "Khác", days_left: daysLeft, status_label: statusLabel };
+            return { 
+                ...item.toObject(), 
+                name: item.name || item.masterIngredient?.name || "Món không tên", 
+                image_url: item.image_url || item.masterIngredient?.image || "", 
+                category: item.masterIngredient?.category || "Khác", 
+                days_left: daysLeft, 
+                status_label: statusLabel 
+            };
         });
     },
+
     async updatePantryItem(userId, itemId, updates) {
         if (updates.storage) updates.storage = mapStorageToVietnamese(updates.storage);
         const item = await PantryItem.findOne({ _id: itemId, user: userId });
-        if (!item) throw new Error("Item not found");
+        if (!item) throw new Error("Item không tồn tại");
         Object.keys(updates).forEach((key) => { item[key] = updates[key]; });
         await item.save();
         return item;
     },
-    async deletePantryItem(userId, itemId) { return await PantryItem.findOneAndDelete({ _id: itemId, user: userId }); },
+
+    async deletePantryItem(userId, itemId) { 
+        return await PantryItem.findOneAndDelete({ _id: itemId, user: userId }); 
+    },
     
-    // --- 3. GET RECIPE SUGGESTIONS (Logic Mới) ---
+    // --- 3. GET RECIPE SUGGESTIONS ---
     async getUserSuggestions(userId, ingredientsInput) {
         let ingredientsListForAI = [];
         let masterIngredientIds = [];
@@ -244,7 +292,6 @@ const ScanService = {
             const items = await PantryItem.find({ user: userId, quantity: { $gt: 0 } })
                 .populate('masterIngredient', 'name synonyms');
             
-            // Lấy danh sách ID để query Database
             masterIngredientIds = items
                 .map(item => item.masterIngredient?._id)
                 .filter(id => id); 
@@ -259,7 +306,6 @@ const ScanService = {
             });
         } else {
             ingredientsListForAI = ingredientsInput;
-            // Lưu ý: Nếu user nhập tay, masterIngredientIds sẽ rỗng
         }
         
         console.log("🔍 Checking ingredients:", ingredientsListForAI);
@@ -274,7 +320,7 @@ const ScanService = {
             .lean();
         }
 
-        // Nếu tìm thấy >= 3 món, trả về kết quả từ DB luôn (Tiết kiệm Token AI)
+        // Nếu tìm thấy món trong DB, trả về luôn để tiết kiệm token
         if (localRecipes.length > 0) {
             console.log(`✅ Found ${localRecipes.length} recipes in DB. Skipping AI.`);
             const mappedDbRecipes = localRecipes.map(r => ({
@@ -286,25 +332,26 @@ const ScanService = {
                 difficulty: r.difficulty,
                 chef_tips: r.chef_tips,
                 image_url: r.image || "",
-                // Lọc ra các nguyên liệu user đang có để highlight
                 ingredients_used: r.ingredients.filter(i => 
                     masterIngredientIds.some(mid => String(mid) === String(i.masterIngredient))
                 ),
                 all_ingredients: r.ingredients,
                 steps: r.steps.map(s => s.description),
-                source: 'Database' // Flag quan trọng cho Frontend
+                source: 'Database'
             }));
 
             return mappedDbRecipes;
         }
 
-        // 3.3. Gọi AI (Nếu DB không có hoặc không đủ món)
-        console.log("🤖 DB not enough. Calling Gemini AI...");
-        const prompt = getRecipeSuggestionPrompt(ingredientsListForAI, "");
-        const result = await model.generateContent(prompt);
-        const rawRecipes = cleanAndParseJSON(result.response.text());
+        // 3.3. Gọi AI với Structured Output Schema
+        console.log("🤖 DB not enough. Calling Gemini Structured Model for suggestions...");
+        const prompt = getRecipeSuggestionPrompt(ingredientsListForAI, "", [], 4);
+        const result = await recipeModel.generateContent(prompt);
+        const rawRecipes = safeParseJSON(result.response.text());
 
-        if (!rawRecipes) throw new Error("AI không trả về công thức nào hợp lệ");
+        if (!rawRecipes || !Array.isArray(rawRecipes)) {
+            throw new Error("AI không trả về danh sách công thức hợp lệ");
+        }
         
         const formattedRecipes = rawRecipes.map(r => {
             let fullDescription = r.description || "";
@@ -346,6 +393,7 @@ const ScanService = {
                 source: 'AI' 
             };
         });
+
         if (userId) {
             RecipeHistory.create({ 
                 user: userId, 

@@ -1,9 +1,13 @@
 // File: server/routes/user/util.route.js
 const express = require('express');
-const router = express.Router(); // <--- Sửa ở đây
-const utilController = require('../../controllers/user/util.controller'); // Đảm bảo đường dẫn này trỏ đúng tới file controller của bạn
+const router = express.Router();
+const utilController = require('../../controllers/user/util.controller');
+const JwtUtil = require('../../utils/JwtUtils');
 
-// Định nghĩa API
+// Tìm kiếm ảnh tham khảo
 router.get('/search-image', utilController.searchImage);
+
+// Lấy chữ ký upload trực tiếp lên Cloudinary (yêu cầu đăng nhập)
+router.get('/cloudinary-signature', JwtUtil.checkToken, utilController.getCloudinarySignature);
 
 module.exports = router;

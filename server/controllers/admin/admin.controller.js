@@ -1,61 +1,70 @@
-const express = require('express');
+const crypto = require('crypto');
 const OtpService = require('../../services/admin/otp.service');
 const AdminService = require('../../services/admin/admin.service');
-const ActivityLogService = require('../../services/admin/actlog.service')
+const ActivityLogService = require('../../services/admin/actlog.service');
 
 const JwtUtil = require('../../utils/JwtUtils');
 const BcryptUtil = require('../../utils/BcryptUtils');
 const EmailUtil = require('../../config/mail');
+const { resolveUploadedMediaPath, deleteMediaAsset } = require('../../config/cloudinary');
 
-//Đăng nhập
+// Đăng nhập
 const sigin = async (req, res) => {
-    const email = req.body.email;
+    const email = req.body.email?.trim();
     const password = req.body.password;
-    if (email && password) {
-        try {
-            const user = await AdminService.selectByEmail(email);
-            if (!user || !await BcryptUtil.compare(password, user.password)) {
-                return res.json({success: false, message: 'Xác thực thất bại. Email hoặc tài khoản không hợp lệ.'});
-            }
-            
-            const roleId = user.role._id;
-            if ( roleId !== 1 && roleId !== 2) {
-                return res.json({ success: false, message: 'Xác thực thất bại. Chỉ Admin hoặc Moder mới được đăng nhập'});
-            }
-            
-            const token = JwtUtil.genToken(user);
+    if (!email || !password) {
+        return res.json({
+            success: false,
+            message: 'Vui lòng nhập đầy đủ email và mật khẩu.'
+        });
+    }
 
-            ActivityLogService.createLog({
-                adminId: user._id,
-                adminName: user.username,
-                adminRole: user.role.roleName,
-                adminEmail: user.email,
-                action: "LOGIN",
-                targetCollection: 'User',
-                targetId: null,
-                targetName: null,
-                description: `${user.role.roleName} ${user.username} đã đăng nhập`,
-                req: req
-            });
+    try {
+        const user = await AdminService.selectByEmailWithPassword(email);
+        if (!user || !await BcryptUtil.compare(password, user.password)) {
+            return res.json({ success: false, message: 'Xác thực thất bại. Email hoặc mật khẩu không hợp lệ.' });
+        }
 
-            res.json({
-                success: true,
-                message: 'Authentication successful',
-                user: user,
-                token: token,
-            });
+        const roleId = typeof user.role === 'object' ? user.role._id : user.role;
+        if (roleId !== 1 && roleId !== 2) {
+            return res.json({ success: false, message: 'Xác thực thất bại. Chỉ Admin hoặc Moderator mới được đăng nhập.' });
+        }
 
-        } catch (error) {
-            res.status(500).json({
+        if (user.isBlocked) {
+            return res.json({
                 success: false,
-                message: 'Internal server error',
-                error: error.message
+                message: `Tài khoản của bạn đã bị khóa.${user.blockedReason ? ' Lý do: ' + user.blockedReason : ''}`
             });
         }
-    } else {
-        res.json({
+
+        const token = JwtUtil.genToken(user);
+        const safeUser = user.toObject();
+        delete safeUser.password;
+
+        ActivityLogService.createLog({
+            adminId: user._id,
+            adminName: user.username,
+            adminRole: user.role.roleName,
+            adminEmail: user.email,
+            action: "LOGIN",
+            targetCollection: 'User',
+            targetId: user._id,
+            targetName: user.username,
+            description: `${user.role.roleName} ${user.username} đã đăng nhập`,
+            req: req
+        });
+
+        return res.json({
+            success: true,
+            message: 'Authentication successful',
+            user: safeUser,
+            token: token,
+        });
+    } catch (error) {
+        return res.status(500).json({
             success: false,
-            message: 'Email and password are required.'
+            message: 'Internal server error',
+            error: error.message
         });
     }
 };
@@ -69,169 +78,202 @@ const checkToken = async (req, res) => {
     });
 };
 
-
-// Quên mật khẩu
+// Quên mật khẩu - Gửi OTP (Chỉ dành cho Admin / Moderator, KHÔNG trả OTP về response)
 const sentOtp = async (req, res) => {
-    const email = req.body.email;
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-
+    const email = req.body.email?.trim();
     if (!email) {
-        return res.json({success: false, message: "Vui lòng nhập email"});
+        return res.status(400).json({ success: false, message: "Vui lòng nhập email" });
     }
 
     try {
         const user = await AdminService.selectByEmail(email);
-        if (!user) {
-            return res.json({success: false, message: "Không tìm thấy tài khoản hoặc tài khoản không có quyền truy cập"});
+        const roleId = typeof user?.role === 'object' ? user.role._id : user?.role;
+        if (!user || (roleId !== 1 && roleId !== 2)) {
+            return res.status(404).json({
+                success: false,
+                message: "Không tìm thấy tài khoản hoặc tài khoản không có quyền truy cập quản trị"
+            });
         }
 
+        const otpCode = crypto.randomInt(100000, 1000000).toString();
         await OtpService.createOtp(email, otpCode);
-
         const sendResult = await EmailUtil.send(email, otpCode);
 
         if (sendResult) {
-            return res.json({success: true, message: "Mã Otp đã được gửi đến email của bạn", otp: otpCode});
+            return res.json({ success: true, message: "Mã OTP đã được gửi đến email của bạn" });
         } else {
-            return res.json({success: false, message: "Lỗi khi gửi mail"});
+            return res.status(500).json({ success: false, message: "Lỗi khi gửi email xác nhận" });
         }
     } catch (err) {
         console.error(err);
-        res.status(500).json({success: false, message: "Lỗi server", error: err});
+        return res.status(500).json({ success: false, message: "Lỗi server", error: err.message });
     }
 };
 
+// Xác thực OTP -> Cấp resetToken một lần
 const verifyOtp = async (req, res) => {
-    const email = req.body.email;
-    const otp = req.body.otp;
-    
+    const email = req.body.email?.trim();
+    const otp = req.body.otp?.toString().trim();
+
     if (!otp || !email) {
-        return res.json({success: false, message: "Vui lòng nhập đầy đủ thông tin."});
+        return res.status(400).json({ success: false, message: "Vui lòng nhập đầy đủ thông tin." });
     }
 
     try {
         const validOtp = await OtpService.findOtpByEmail(email, otp);
-        if (validOtp) {
-            await OtpService.deleteOtpByEmail(email);
-
-            res.json({success: true, message: "Xác thực Otp thành công."});
-        } else {
-            res.json({success: false, message: "Mã Otp không đúng hoặc đã hết hạn."});
+        if (!validOtp) {
+            return res.json({ success: false, message: "Mã OTP không đúng hoặc đã hết hạn." });
         }
+
+        const resetToken = crypto.randomBytes(32).toString('hex');
+        await OtpService.markOtpVerifiedAndIssueToken(email, resetToken);
+
+        return res.json({
+            success: true,
+            message: "Xác thực OTP thành công.",
+            resetToken
+        });
     } catch (err) {
         console.error(err);
-        res.status(500).json({success: false, message: "Lỗi server", error: err});
+        return res.status(500).json({ success: false, message: "Lỗi server", error: err.message });
     }
 };
 
+// Đặt lại mật khẩu - Bắt buộc phải có resetToken hợp lệ từ bước verifyOtp
 const resetPassword = async (req, res) => {
-    const email = req.body.email;
+    const email = req.body.email?.trim();
     const newPassword = req.body.password;
+    const resetToken = req.body.resetToken;
 
-    if (!email || !newPassword) {
-        return res.json({success: false, message: "Vui lòng điền đầy đủ."})
+    if (!email || !newPassword || !resetToken) {
+        return res.status(400).json({
+            success: false,
+            message: "Thiếu thông tin hoặc phiên xác thực OTP không hợp lệ."
+        });
+    }
+
+    if (newPassword.length < 6) {
+        return res.status(400).json({
+            success: false,
+            message: "Mật khẩu mới phải có ít nhất 6 ký tự."
+        });
     }
 
     try {
-        const admin = await AdminService.selectByEmail(email);
-        const result = await BcryptUtil.compare(newPassword, admin.password)
-        if (admin && !result) {
-            const newHashedPassword = await BcryptUtil.hash(newPassword);
-            await AdminService.updatePassByEmail(email, newHashedPassword);
-
-            return res.json({success: true, message: "Mật khẩu đã được cập nhật."})
-        } else {
-            return res.json({success: false, message: "Mật khẩu này đã tồn tại."})
+        const validSession = await OtpService.verifyResetToken(email, resetToken);
+        if (!validSession) {
+            return res.status(403).json({
+                success: false,
+                message: "Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng xác thực lại OTP."
+            });
         }
+
+        const admin = await AdminService.selectByEmailWithPassword(email);
+        const roleId = typeof admin?.role === 'object' ? admin.role._id : admin?.role;
+        if (!admin || (roleId !== 1 && roleId !== 2)) {
+            return res.status(404).json({ success: false, message: "Tài khoản quản trị không tồn tại." });
+        }
+
+        const isSamePassword = await BcryptUtil.compare(newPassword, admin.password);
+        if (isSamePassword) {
+            return res.json({ success: false, message: "Mật khẩu mới không được trùng với mật khẩu cũ." });
+        }
+
+        const newHashedPassword = await BcryptUtil.hash(newPassword);
+        await AdminService.updatePassByEmail(email, newHashedPassword);
+        await OtpService.deleteOtpByEmail(email);
+
+        return res.json({ success: true, message: "Mật khẩu đã được cập nhật." });
     } catch (err) {
         console.error(err);
-        res.status(500).json({success: false, message: "Lỗi server", error: err});
+        return res.status(500).json({ success: false, message: "Lỗi server", error: err.message });
     }
 };
 
-
-//User-Function
+// User-Function (Đã được requireStaff kiểm tra trước đó)
 const authMe = async (req, res) => {
-    try{
-        const user = await AdminService.selectById(req.decoded._id);
-        
+    try {
+        const user = req.adminUser || await AdminService.selectById(req.decoded._id);
         if (!user) {
-            return res.status(401);
-        } else if (user.role.roleName === 'User') {
-            return res.status(403).json({
-                success: false, 
-                message: "Bạn không có quyền thực hiện hành động này."
-            });
-        } else {
-            return res.json({success: true, user: user});
+            return res.status(401).json({ success: false, message: "Tài khoản không tồn tại." });
         }
+        return res.json({ success: true, user });
     } catch (err) {
-        return res.status(500).json({success: false, message: err.message});
+        return res.status(500).json({ success: false, message: err.message });
     }
 };
 
 const updateUser = async (req, res) => {
     const _id = req.decoded._id;
-    const username = req.body.username;
-    const phone = req.body.phone;
-    const userData = { username: username, phone: phone};
+    const username = req.body.username?.trim();
+    const phone = req.body.phone?.trim();
+    if (!username || !phone) {
+        return res.status(400).json({ success: false, message: "Họ tên và số điện thoại không được để trống." });
+    }
+
     try {
-        const user = await AdminService.updateUserById(_id, userData);
-        if(!user || user.role.roleName === 'User') {
-            return res.status(403).json({
-                success: false, 
-                message: "Bạn không có quyền thực hiện hành động này."
-            });
-        } else {
-            ActivityLogService.createLog({
-                adminId: user._id,
-                adminName: user.username,
-                adminRole: user.role.roleName,
-                adminEmail: user.email,
-                action: "UPDATE",
-                targetCollection: 'User',
-                targetId: null,
-                targetName: null,
-                description: `${user.role.roleName} ${user.username} đã thay đổi thông tin cá nhân`,
-                req: req
-            });
-            return res.json({success: true, message: "Cập nhật thành công", user: user});
+        const user = await AdminService.updateUserById(_id, { username, phone });
+        if (!user) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản." });
         }
+
+        ActivityLogService.createLog({
+            adminId: user._id,
+            adminName: user.username,
+            adminRole: user.role.roleName,
+            adminEmail: user.email,
+            action: "UPDATE",
+            targetCollection: 'User',
+            targetId: user._id,
+            targetName: user.username,
+            description: `${user.role.roleName} ${user.username} đã thay đổi thông tin cá nhân`,
+            req: req
+        });
+        return res.json({ success: true, message: "Cập nhật thành công", user });
     } catch (err) {
-        return res.status(500).json({success: false, message: err.message});
+        return res.status(500).json({ success: false, message: err.message });
     }
 };
 
-
-//xử lý hình ảnh
+// Xử lý hình ảnh đại diện
 const uploadAvatar = async (req, res) => {
     try {
-        const _id = req.decoded._id
-
-        const user = await AdminService.selectById(_id);
-        if (user.role.roleName === 'User') return res.status(403);
+        const _id = req.decoded._id;
+        const currentUser = req.adminUser || await AdminService.selectById(_id);
+        if (!currentUser) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản" });
+        }
 
         if (!req.file) {
-            return res.status(400).json({ success: false, message: 'Chưa chọn file'});
-        } else {
-            const newFileName = req.file.filename;
-
-            const webPath = 'uploads/' + newFileName;
-
-            const user = await AdminService.updatePictureById(_id, webPath); //Sửa để lưu lại dữ liệu vào database
-
-            if (!user) {
-                return res.json({success: false, message: "Không tìm thấy tài khoản"});
-            }
-            
-            return res.json({
-                success: true,
-                message: 'Upload thành công',
-                user: user,
-                filePath: webPath,
-            });
+            return res.status(400).json({ success: false, message: 'Chưa chọn file ảnh' });
         }
+
+        const oldImagePath = currentUser.image;
+        const webPath = await resolveUploadedMediaPath(req.file, {
+            folder: 'cooking-recipes/avatars',
+            resourceType: 'image'
+        });
+        const updatedUser = await AdminService.updatePictureById(_id, webPath);
+
+        if (!updatedUser) {
+            await deleteMediaAsset(webPath);
+            return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản" });
+        }
+
+        // Dọn dẹp ảnh đại diện cũ trên đĩa hoặc Cloudinary (nếu không phải ảnh mặc định)
+        if (oldImagePath && oldImagePath !== webPath) {
+            await deleteMediaAsset(oldImagePath);
+        }
+
+        return res.json({
+            success: true,
+            message: 'Upload thành công',
+            user: updatedUser,
+            filePath: webPath,
+        });
     } catch (err) {
-        console.error("Lỗi khi upload hình ảnh", err);
+        console.error("Lỗi khi upload hình ảnh:", err);
+        return res.status(500).json({ success: false, message: "Lỗi khi tải ảnh lên", error: err.message });
     }
 };
 

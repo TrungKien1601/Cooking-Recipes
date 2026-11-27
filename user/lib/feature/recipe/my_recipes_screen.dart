@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/shimmer_loading.dart';
 import '../services/recipe_service.dart';
 import '../recipe/blog_screen.dart';
 import 'add_recipe_screen.dart';
-import 'update_recipe_screen.dart'; 
-import '../home/homepage_screen.dart';
+import 'update_recipe_screen.dart';
 
 class MyRecipeScreen extends StatefulWidget {
-  const MyRecipeScreen({super.key});
+  final bool isTab;
+  const MyRecipeScreen({super.key, this.isTab = false});
 
   @override
   State<MyRecipeScreen> createState() => _MyRecipeScreenState();
@@ -18,7 +20,6 @@ class MyRecipeScreen extends StatefulWidget {
 class _MyRecipeScreenState extends State<MyRecipeScreen> {
   bool _isLoading = true;
   List<dynamic> _myRecipes = [];
-  String? _currentUserId;
 
   @override
   void initState() {
@@ -40,8 +41,6 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
           userId = data['_id'] ?? data['id'];
         }
       }
-
-      _currentUserId = userId;
 
       if (userId == null) {
         print("⚠️ Không tìm thấy User ID.");
@@ -80,17 +79,13 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () {
-            // Thay vì pop, ta chuyển hướng hẳn về HomePage để tránh lỗi stack
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (context) => const HomePage()),
-              (route) => false,
-            );
-          },
-        ),
+        automaticallyImplyLeading: !widget.isTab,
+        leading: widget.isTab
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back, color: Colors.black),
+                onPressed: () => Navigator.pop(context),
+              ),
         title: Text(
           'Công thức của tôi',
           style: GoogleFonts.inter(
@@ -119,47 +114,28 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: Color(0xFF568C4C)))
+          ? const SingleChildScrollView(
+              padding: EdgeInsets.only(top: 16),
+              physics: NeverScrollableScrollPhysics(),
+              child: RecipeListSkeleton(count: 3),
+            )
           : _myRecipes.isEmpty
-              ? _buildEmptyState()
+              ? AppEmptyState(
+                  icon: Icons.menu_book_rounded,
+                  title: "Bạn chưa có công thức nào",
+                  description:
+                      "Hãy chia sẻ công thức nấu ăn tâm đắc của bạn với cộng đồng nhé!",
+                  buttonText: "Tạo công thức ngay",
+                  onButtonPressed: () async {
+                    final result = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (context) => const AddRecipeScreen()),
+                    );
+                    if (result == true) _fetchMyRecipes();
+                  },
+                )
               : _buildList(),
-    );
-  }
-
-  // Giao diện khi chưa có bài nào
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.kitchen_outlined, size: 80, color: Colors.grey[400]),
-          const SizedBox(height: 16),
-          Text(
-            "Bạn chưa đăng công thức nào",
-            style: GoogleFonts.inter(fontSize: 16, color: Colors.grey[600]),
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton.icon(
-            onPressed: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const AddRecipeScreen()),
-              );
-              if (result == true) _fetchMyRecipes();
-            },
-            icon: const Icon(Icons.add),
-            label: const Text("Tạo công thức ngay"),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF568C4C),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
-            ),
-          )
-        ],
-      ),
     );
   }
 
@@ -223,7 +199,7 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),

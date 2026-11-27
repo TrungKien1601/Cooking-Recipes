@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { Dropdown } from "../ui/dropdown/Dropdown";
-import { Link, useNavigate } from "react-router";
 import { useAuth } from "../../hooks/AuthProvider";
 
 export default function UserDropdown() {
@@ -10,15 +9,20 @@ export default function UserDropdown() {
 
   function toggleDropdown() {
     setIsOpen(!isOpen);
-  };
+  }
 
   function closeDropdown() {
     setIsOpen(false);
-  };
+  }
 
   const handleLogout = () => {
+    closeDropdown();
     logoutAction();
   };
+
+  const avatarSrc = user?.image
+    ? (user.image.startsWith('http') || user.image.startsWith('/') ? user.image : `/${user.image}`)
+    : '/uploads/default.png';
 
   return (
     <div className="relative">
@@ -26,11 +30,16 @@ export default function UserDropdown() {
         onClick={toggleDropdown}
         className="flex items-center text-gray-700 dropdown-toggle dark:text-gray-400"
       >
-        <span className="mr-3 overflow-hidden rounded-full h-11 w-11">
-          <img src={`/${user.image}`} alt="User" className="w-full h-full object-cover"/>
+        <span className="mr-3 overflow-hidden rounded-full h-11 w-11 bg-gray-100 border border-gray-200 dark:border-gray-700">
+          <img
+            src={avatarSrc}
+            alt="User"
+            className="w-full h-full object-cover"
+            onError={(e) => { e.target.onerror = null; e.target.src = '/uploads/default.png'; }}
+          />
         </span>
 
-        <span className="block mr-1 font-medium text-theme-sm">{user.username}</span>
+        <span className="block mr-1 font-medium text-theme-sm">{user?.username || "Admin"}</span>
         <svg
           className={`stroke-gray-500 dark:stroke-gray-400 transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
@@ -58,10 +67,10 @@ export default function UserDropdown() {
       >
         <div>
           <span className="block font-medium text-gray-700 text-theme-sm dark:text-gray-400">
-            {user.username}
+            {user?.username || "Admin"}
           </span>
           <span className="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">
-            {user.email}
+            {user?.email || ""}
           </span>
         </div>
 
@@ -92,9 +101,10 @@ export default function UserDropdown() {
             </DropdownItem>
           </li>
         </ul>
-        <Link
+        <button
+          type="button"
           onClick={handleLogout}
-          className="flex items-center gap-3 px-3 py-2 mt-3 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+          className="flex w-full items-center gap-3 px-3 py-2 mt-3 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
         >
           <svg
             className="fill-gray-500 group-hover:fill-gray-700 dark:group-hover:fill-gray-300"
@@ -112,7 +122,7 @@ export default function UserDropdown() {
             />
           </svg>
           Đăng xuất
-        </Link>
+        </button>
       </Dropdown>
     </div>
   );

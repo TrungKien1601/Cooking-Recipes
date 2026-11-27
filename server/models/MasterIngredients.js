@@ -25,4 +25,7 @@ const masterIngredientSchema = new mongoose.Schema({
 
 }, { timestamps: true });
 
+// Index hỗ trợ tìm kiếm theo từ đồng nghĩa
+masterIngredientSchema.index({ synonyms: 1 });
+
 module.exports = mongoose.model('MasterIngredient', masterIngredientSchema);

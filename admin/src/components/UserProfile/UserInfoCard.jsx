@@ -6,43 +6,41 @@ import Label from "../form/Label";
 import { useAuth } from "../../hooks/AuthProvider";
 import axios from "axios";
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function UserInfoCard() {
-  const location = useLocation();
-
   const { isOpen, openModal, closeModal } = useModal();
   const { user, reloadUser } = useAuth();
 
-  const [ username, setUsername ] = useState("");
-  const [ email, setEmail ] = useState("");
-  const [ phone, setPhone ] = useState("");
-  const [ role, setRole ] = useState("");
-  
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [role, setRole] = useState("");
+
   useEffect(() => {
     if (user) {
-      setUsername(user.username);
-      setEmail(user.email);
-      setPhone(user.phone);
-      setRole(user.role.roleName);
+      setUsername(user.username || "");
+      setEmail(user.email || "");
+      setPhone(user.phone || "");
+      setRole(user.role?.roleName || "");
     }
   }, [user, isOpen]);
 
-  //TODO: Có thể xem xét thêm chức năng giới hạn thay đổi tên
   const handleSave = async (e) => {
     e.preventDefault();
 
-    const updateData = {username: username, phone: phone};
-    if(!username || !phone) {
-      alert("Vui lòng không để trống");
+    const updateData = { username: username.trim(), phone: phone.trim() };
+    if (!updateData.username || !updateData.phone) {
+      alert("Vui lòng không để trống họ tên hoặc số điện thoại");
       return;
     }
-    if (!email.endsWith("@gmail.com")) {
+    if (!EMAIL_REGEX.test(email)) {
       alert("Email không hợp lệ");
       return;
     }
     const token = localStorage.getItem("admin_token") || sessionStorage.getItem("admin_token");
-    
+
     try {
       const res = await axios.put('/api/admin/update-user', updateData, {
         headers: {
@@ -56,15 +54,13 @@ export default function UserInfoCard() {
         closeModal();
       } else {
         alert(result.message);
-        return;
       }
     } catch (err) {
       console.error("Có lỗi trong quá trình cập nhật", err);
-      alert("Có lỗi xảy ra trong quá trình cập nhật");
+      alert(err.response?.data?.message || "Có lỗi xảy ra trong quá trình cập nhật");
     }
   };
 
-  
   return (
     <div className="p-5 border border-gray-200 rounded-2xl dark:border-gray-800 lg:p-6">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -97,7 +93,7 @@ export default function UserInfoCard() {
                 Số điện thoại
               </p>
               <p className="text-sm font-medium text-gray-800 dark:text-white/90">
-                {phone}
+                {phone || "--"}
               </p>
             </div>
 
@@ -146,8 +142,8 @@ export default function UserInfoCard() {
             </p>
           </div>
           <form className="flex flex-col">
-            <div className="custom-scrollbar h-[400px] overflow-y-auto px-2 pb-3">
-              <div className="mt-7">
+            <div className="custom-scrollbar h-[360px] overflow-y-auto px-2 pb-3">
+              <div className="mt-4">
                 <h5 className="mb-5 text-lg font-medium text-gray-800 dark:text-white/90 lg:mb-6">
                   Thông tin chi tiết
                 </h5>
@@ -155,17 +151,17 @@ export default function UserInfoCard() {
                 <div className="grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2">
                   <div className="col-span-2 lg:col-span-1">
                     <Label>Họ và tên</Label>
-                    <Input type="text" value={username} onChange={(e) =>  setUsername(e.target.value)} />
+                    <Input type="text" value={username} onChange={(e) => setUsername(e.target.value)} />
                   </div>
 
                   <div className="col-span-2 lg:col-span-1">
                     <Label>Email</Label>
-                    <Input disabled type="text" value={email} onChange={(e) =>  setEmail(e.target.value)} />
+                    <Input disabled type="text" value={email} onChange={(e) => setEmail(e.target.value)} />
                   </div>
 
                   <div className="col-span-2 lg:col-span-1">
                     <Label>Số điện thoại</Label>
-                    <Input type="text" value={phone} onChange={(e) =>  setPhone(e.target.value)} />
+                    <Input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} />
                   </div>
 
                   <div className="col-span-2 lg:col-span-1">

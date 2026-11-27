@@ -7,6 +7,7 @@ const authController = require('../../controllers/user/auth.controller');
 const surveyController = require('../../controllers/user/survey.controller'); 
 const { uploadImage } = require('../../config/multer'); 
 const JwtUtil = require('../../utils/JwtUtils'); 
+const { authLimiter, aiLimiter } = require('../../middlewares/rateLimiter');
 
 // --- MIDDLEWARE ---
 const protect = JwtUtil.checkToken; 
@@ -15,14 +16,14 @@ const protect = JwtUtil.checkToken;
 // A. PUBLIC ROUTES (Không cần Token)
 // ============================================================
 
-// 1. Auth & Registration
+// 1. Auth & Registration (Bảo vệ chống Brute-Force)
 router.post('/google-login', authController.googleLogin);
-router.post('/login', authController.loginUser);
-router.post('/register', authController.verifyAndRegister); 
+router.post('/login', authLimiter, authController.loginUser);
+router.post('/register', authLimiter, authController.verifyAndRegister); 
 
 // 2. OTP & Password Recovery
-router.post('/send-otp', authController.sendOtp);
-router.post('/reset-password', authController.resetPasswordWithOTP); 
+router.post('/send-otp', authLimiter, authController.sendOtp);
+router.post('/reset-password', authLimiter, authController.resetPasswordWithOTP); 
 
 // 3. Static Data (Lấy danh sách tags cho form khảo sát)
 // Route này khớp với hàm getSurveyOptions bên controller
@@ -36,9 +37,8 @@ router.get('/survey-options', surveyController.getSurveyOptions);
 router.get('/profile', protect, authController.getProfile);     
 router.put('/profile', protect, authController.updateProfile);  
 
-// 2. Features - SURVEY & MEAL PLAN
-// Route này khớp với hàm submitSurvey bên controller (trả về kết quả lọc + nutrition)
-router.post('/survey', protect, surveyController.submitSurvey);         
+// 2. Features - SURVEY & MEAL PLAN (Gọi AI tạo kế hoạch dinh dưỡng)
+router.post('/survey', protect, aiLimiter, surveyController.submitSurvey);         
 
 // Lưu ý: Hàm getMealSuggestions này đang nằm ở authController (theo code cũ của bạn). 
 // Nếu bạn muốn chuyển nó sang surveyController thì sửa lại tham chiếu nhé.

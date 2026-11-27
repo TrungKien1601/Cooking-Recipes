@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const recipeController = require('../../controllers/user/recipe.controller'); 
 // Import đúng các config multer tương ứng
 const { uploadVideo, uploadImage, uploadMixed } = require('../../config/multer'); 
+const { aiLimiter } = require('../../middlewares/rateLimiter'); 
 
 const JwtUtil = require('../../utils/JwtUtils'); 
 require("dotenv").config();
@@ -64,7 +65,7 @@ router.post('/toggle-save', JWT, recipeController.toggleSave);
 // ==============================================
 router.get('/init-create', JWT, recipeController.getRecipeTags); 
 router.get('/ingredients/search', JWT, recipeController.searchIngredients);
-router.post('/analyze', JWT, recipeController.analyzeNutrition); 
+router.post('/analyze', JWT, aiLimiter, recipeController.analyzeNutrition); 
 
 // ==============================================
 // 5. NHÓM RECIPE CRUD

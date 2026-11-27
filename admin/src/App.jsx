@@ -15,9 +15,11 @@ import IngreTables from "./pages/Tables/Ingredients";
 import TagTables from "./pages/Tables/Tags";
 import PantryTables from "./pages/Tables/Pantries";
 import UserTables from "./pages/Tables/Users";
-import ActivityLog from "./pages/Tables/ActivityLog"
+import ActivityLog from "./pages/Tables/ActivityLog";
+import ProductCacheTables from "./pages/Tables/ProductCache";
 import FormElements from "./pages/Forms/FormElements";
 import Blank from "./pages/Blank";
+import Notifications from "./pages/Notifications";
 import AppLayout from "./layout/AppLayout";
 import { ScrollToTop } from "./components/common/ScrollToTop";
 import Home from "./pages/Dashboard/Home";
@@ -47,6 +49,7 @@ export default function App() {
 
               {/* Others Page */}
               <Route path="profile" element={<UserProfiles />} />
+              <Route path="notifications" element={<Notifications />} />
               <Route path="blank" element={<Blank />} />
 
               {/* Tables */}
@@ -56,6 +59,7 @@ export default function App() {
               <Route path="pantry-tables" element={<PantryTables />} />
               <Route path="user-tables" element={<UserTables />} />
               <Route path="activity-log" element={<ActivityLog />} />
+              <Route path="product-cache-tables" element={<ProductCacheTables />} />
 
               {/* Ui Elements */}
               <Route path="alerts" element={<Alerts />} />

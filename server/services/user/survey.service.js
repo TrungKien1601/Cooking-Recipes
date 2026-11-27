@@ -3,15 +3,19 @@ const User = require('../../models/User');
 const UserProfile = require('../../models/UserProfile');
 const tagsData = require('../../models/Tag'); 
 const Recipe = require('../../models/Recipe'); 
-const { generateMealPlanPrompt } = require('../../utils/SurveyPrompt');
+const { generateMealPlanPrompt, mealPlanSchema } = require('../../utils/SurveyPrompt');
 
 require("dotenv").config();
 
 // --- CONFIG & HELPERS ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ 
+const mealPlanModel = genAI.getGenerativeModel({ 
     model: "gemini-2.5-flash", 
-    generationConfig: { responseMimeType: "application/json" }
+    generationConfig: { 
+        responseMimeType: "application/json",
+        temperature: 0.3,
+        responseSchema: mealPlanSchema
+    }
 });
 
 const parseNumber = (value) => {
@@ -100,11 +104,15 @@ const SurveyService = {
 
         let aiData;
         try {
-            const result = await model.generateContent(prompt);
+            const result = await mealPlanModel.generateContent(prompt);
             const text = result.response.text();
-            aiData = JSON.parse(cleanJsonString(text));
+            try {
+                aiData = JSON.parse(text);
+            } catch (parseErr) {
+                aiData = JSON.parse(cleanJsonString(text));
+            }
         } catch (e) {
-            console.error("AI Generation Error:", e);
+            console.error("AI Generation Error:", e.message);
             // Fallback data
             aiData = { 
                 nutritionTargets: { calories: targetCalories },

@@ -3,6 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:video_player/video_player.dart';
+import '../../core/utils/cooking_time_helper.dart';
+import '../../core/widgets/cooking_timer_sheet.dart';
+import '../../core/services/shopping_list_service.dart';
+import 'cooking_mode_screen.dart';
+import 'shopping_list_screen.dart';
 import '../services/util_service.dart';
 import '../services/recipe_service.dart';
 
@@ -65,6 +70,7 @@ class _BlogScreenState extends State<BlogScreen> {
 
   List<Map<String, String>> _ingredients = [];
   List<String> _instructions = [];
+  final Set<int> _checkedIngredients = {};
 
   // Controllers
   YoutubePlayerController? _youtubeController;
@@ -345,6 +351,56 @@ class _BlogScreenState extends State<BlogScreen> {
             )
         ],
       ),
+      bottomNavigationBar: _instructions.isNotEmpty
+          ? SafeArea(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 10,
+                      offset: const Offset(0, -3),
+                    ),
+                  ],
+                ),
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CookingModeScreen(
+                          recipeTitle: _name,
+                          instructions: _instructions,
+                          ingredients: _ingredients,
+                          imageUrl: _passedImageUrl,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.soup_kitchen_rounded, size: 22),
+                  label: Text(
+                    "Bắt đầu nấu ngay",
+                    style: GoogleFonts.interTight(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kColorPrimary,
+                    foregroundColor: Colors.white,
+                    elevation: 3,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
   Widget _buildBackgroundImage() {
@@ -454,10 +510,10 @@ class _BlogScreenState extends State<BlogScreen> {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.9),
+          color: Colors.white.withValues(alpha: 0.9),
           shape: BoxShape.circle,
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10)
+            BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 10)
           ]),
       child: IconButton(
           icon: Icon(icon, color: color, size: 24), onPressed: onPressed),
@@ -516,7 +572,7 @@ class _BlogScreenState extends State<BlogScreen> {
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
+                                color: Colors.black.withValues(alpha: 0.05),
                                 blurRadius: 10)
                           ]),
                       child: Text(_description,
@@ -535,7 +591,7 @@ class _BlogScreenState extends State<BlogScreen> {
                 _buildInstructionsSection(),
                 const SizedBox(height: 32),
                 _buildNutritionSection(),
-                const SizedBox(height: 50),
+                const SizedBox(height: 100),
               ],
             ),
           ),
@@ -582,7 +638,7 @@ class _BlogScreenState extends State<BlogScreen> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 10,
                     offset: const Offset(0, 4))
               ]),
@@ -598,9 +654,9 @@ class _BlogScreenState extends State<BlogScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-          color: Colors.orange.withOpacity(0.1),
+          color: Colors.orange.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.orange.withOpacity(0.3))),
+          border: Border.all(color: Colors.orange.withValues(alpha: 0.3))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Icon(Icons.lightbulb, color: Colors.amber, size: 18),
@@ -651,7 +707,7 @@ class _BlogScreenState extends State<BlogScreen> {
                             ? Icons.pause
                             : Icons.play_arrow,
                         size: 50,
-                        color: Colors.white.withOpacity(0.7))),
+                        color: Colors.white.withValues(alpha: 0.7))),
               )
             ]),
           ),
@@ -682,7 +738,7 @@ class _BlogScreenState extends State<BlogScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(20)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, color: color, size: 16),
@@ -704,62 +760,222 @@ class _BlogScreenState extends State<BlogScreen> {
 
   Widget _buildIngredientsSection() {
     if (_ingredients.isEmpty) return const SizedBox.shrink();
+    final bool allChecked =
+        _checkedIngredients.length == _ingredients.length &&
+            _ingredients.isNotEmpty;
+    final double prepProgress = _ingredients.isNotEmpty
+        ? _checkedIngredients.length / _ingredients.length
+        : 0.0;
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Nguyên Liệu',
-          style: GoogleFonts.inter(
-              color: kColorPrimaryText,
-              fontSize: 20,
-              fontWeight: FontWeight.bold)),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              Text('Nguyên Liệu',
+                  style: GoogleFonts.inter(
+                      color: kColorPrimaryText,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold)),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: kColorPrimary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  "${_checkedIngredients.length}/${_ingredients.length}",
+                  style: GoogleFonts.inter(
+                    color: kColorPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: "Thêm vào giỏ đi chợ",
+                icon: const Icon(Icons.add_shopping_cart,
+                    color: kColorPrimary, size: 20),
+                onPressed: () async {
+                  final added = await ShoppingListService()
+                      .addRecipeIngredients(_name, _ingredients);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(added > 0
+                            ? "Đã thêm $added nguyên liệu vào Giỏ đi chợ!"
+                            : "Các nguyên liệu đã có sẵn trong Giỏ đi chợ!"),
+                        action: SnackBarAction(
+                          label: "Xem giỏ",
+                          textColor: Colors.amber,
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ShoppingListScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  }
+                },
+              ),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    if (allChecked) {
+                      _checkedIngredients.clear();
+                    } else {
+                      _checkedIngredients.addAll(
+                          List.generate(_ingredients.length, (i) => i));
+                    }
+                  });
+                },
+                child: Text(
+                  allChecked ? "Bỏ chọn tất cả" : "Chọn tất cả",
+                  style: GoogleFonts.inter(
+                    color: kColorPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      if (_ingredients.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: prepProgress,
+            backgroundColor: kColorAlternate,
+            valueColor: const AlwaysStoppedAnimation<Color>(kColorPrimary),
+            minHeight: 4,
+          ),
+        ),
+      ],
       const SizedBox(height: 16),
       Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
             color: kColorCard,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   blurRadius: 15,
                   offset: const Offset(0, 5))
             ]),
         child: Column(
           children: _ingredients.asMap().entries.map((entry) {
+            final int index = entry.key;
             final item = entry.value;
-            final isLast = entry.key == _ingredients.length - 1;
-            return Container(
-              margin: EdgeInsets.only(bottom: isLast ? 0 : 12),
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
-              decoration: BoxDecoration(
-                  border: isLast
-                      ? null
-                      : Border(
-                          bottom: BorderSide(
-                              color: kColorAlternate.withOpacity(0.5)))),
-              child:
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Icon(Icons.circle, color: kColorPrimary, size: 8)),
-                const SizedBox(width: 12),
-                Expanded(
-                    child: RichText(
+            final isLast = index == _ingredients.length - 1;
+            final isChecked = _checkedIngredients.contains(index);
+
+            return InkWell(
+              onTap: () {
+                setState(() {
+                  if (isChecked) {
+                    _checkedIngredients.remove(index);
+                  } else {
+                    _checkedIngredients.add(index);
+                  }
+                });
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                margin: EdgeInsets.only(bottom: isLast ? 0 : 6),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                decoration: BoxDecoration(
+                    border: isLast
+                        ? null
+                        : Border(
+                            bottom: BorderSide(
+                                color: kColorAlternate
+                                    .withValues(alpha: 0.5)))),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: Checkbox(
+                        value: isChecked,
+                        activeColor: kColorPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        onChanged: (val) {
+                          setState(() {
+                            if (val == true) {
+                              _checkedIngredients.add(index);
+                            } else {
+                              _checkedIngredients.remove(index);
+                            }
+                          });
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: RichText(
                         text: TextSpan(
-                            style: GoogleFonts.inter(
-                                fontSize: 15,
-                                height: 1.4,
-                                color: kColorPrimaryText),
-                            children: [
-                      if (item['amount']!.isNotEmpty)
-                        TextSpan(
-                            text: '${item['amount']} ',
-                            style: const TextStyle(
-                                color: kColorSecondaryText,
-                                fontWeight: FontWeight.w500)),
-                      TextSpan(
-                          text: item['name'],
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ])))
-              ]),
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            height: 1.4,
+                            decoration: isChecked
+                                ? TextDecoration.lineThrough
+                                : TextDecoration.none,
+                            color: isChecked
+                                ? kColorSecondaryText
+                                    .withValues(alpha: 0.6)
+                                : kColorPrimaryText,
+                          ),
+                          children: [
+                            if (item['amount'] != null &&
+                                item['amount']!.isNotEmpty)
+                              TextSpan(
+                                text: '${item['amount']} ',
+                                style: TextStyle(
+                                  color: isChecked
+                                      ? kColorSecondaryText
+                                          .withValues(alpha: 0.5)
+                                      : kColorSecondaryText,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            TextSpan(
+                              text: item['name'] ?? '',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: isChecked
+                                    ? kColorSecondaryText
+                                        .withValues(alpha: 0.6)
+                                    : kColorPrimaryText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           }).toList(),
         ),
@@ -775,45 +991,102 @@ class _BlogScreenState extends State<BlogScreen> {
               fontSize: 20,
               fontWeight: FontWeight.bold)),
       const SizedBox(height: 16),
-      ..._instructions.asMap().entries.map((e) => Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                      color: kColorPrimary,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                            color: kColorPrimary.withOpacity(0.4),
-                            blurRadius: 8,
-                            offset: const Offset(0, 4))
-                      ]),
-                  child: Center(
-                      child: Text("${e.key + 1}",
-                          style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold)))),
-              const SizedBox(width: 16),
-              Expanded(
-                  child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                          color: kColorCard,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
-                                blurRadius: 5)
-                          ]),
-                      child: Text(e.value,
-                          style: GoogleFonts.inter(
-                              color: kColorPrimaryText,
-                              fontSize: 15,
-                              height: 1.5)))),
-            ]),
-          )),
+      ..._instructions.asMap().entries.map((e) {
+        final int? timerSeconds =
+            CookingTimeHelper.extractDurationInSeconds(e.value);
+        final String? timeLabel =
+            CookingTimeHelper.extractTimeLabel(e.value);
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                    color: kColorPrimary,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                          color: kColorPrimary.withValues(alpha: 0.4),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4))
+                    ]),
+                child: Center(
+                    child: Text("${e.key + 1}",
+                        style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold)))),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                    color: kColorCard,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 6)
+                    ]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      e.value,
+                      style: GoogleFonts.inter(
+                        color: kColorPrimaryText,
+                        fontSize: 15,
+                        height: 1.5,
+                      ),
+                    ),
+                    if (timerSeconds != null) ...[
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: () => CookingTimerSheet.show(
+                          context,
+                          initialSeconds: timerSeconds,
+                          title: "Bước ${e.key + 1}: $timeLabel",
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: kColorPrimary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: kColorPrimary.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.timer_outlined,
+                                  color: kColorPrimary, size: 16),
+                              const SizedBox(width: 6),
+                              Text(
+                                "Hẹn giờ: $timeLabel",
+                                style: GoogleFonts.inter(
+                                  color: kColorPrimary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.play_circle_outline,
+                                  color: kColorPrimary, size: 16),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ]),
+        );
+      }),
     ]);
   }
 
@@ -855,7 +1128,7 @@ class _BlogScreenState extends State<BlogScreen> {
                       sections: isDataEmpty
                           ? [
                               PieChartSectionData(
-                                  color: Colors.grey.withOpacity(0.1),
+                                  color: Colors.grey.withValues(alpha: 0.1),
                                   value: 1,
                                   title: '',
                                   radius: 30)

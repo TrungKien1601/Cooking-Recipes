@@ -1,25 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/shimmer_loading.dart';
 import '../services/scan_service.dart';
 import '../scan/qr_scanner_screen.dart';
 import '../scan/ingredient_scanner_screen.dart';
 import '../recipe/blog_screen.dart';
+import '../recipe/shopping_list_screen.dart';
 import '../auth/login_screen.dart';
-import '../home/homepage_screen.dart';
-import '../services/util_service.dart';
-
-// --- MÀU SẮC CHỦ ĐẠO ---
-class PantryColors {
-  static const Color kPrimaryColor = Color(0xFF568C4C);
-  static const Color kColorSecondaryText = Color(0xFF57636C);
-  static const Color kCardColor = Color(0xFF222232);
-  static const Color kBgColor = Color(0xFFF5F7FA);
-  static const Color errorColor = const Color(0xFFFF5963);
-}
+import '../../features/scan/presentation/widgets/pantry_helpers.dart';
+import '../../features/scan/presentation/widgets/pantry_item_tile.dart';
 
 class PantryScreen extends StatefulWidget {
-  const PantryScreen({super.key});
+  final bool isTab;
+  const PantryScreen({super.key, this.isTab = false});
 
   @override
   State<PantryScreen> createState() => _PantryScreenState();
@@ -29,11 +24,51 @@ class _PantryScreenState extends State<PantryScreen> {
   List<dynamic> _pantryItems = [];
   bool _isLoading = true;
   bool _isSuggesting = false;
+  String _currentCategory = 'all'; // 'all', 'freezer', 'cooler', 'expiring'
 
   // Variables cho lịch sử
   List<dynamic> _historyList = [];
   Set<String> _selectedIds = {};
   bool _isSelectionMode = false;
+
+  List<dynamic> get _filteredPantryItems {
+    if (_currentCategory == 'all') return _pantryItems;
+
+    return _pantryItems.where((item) {
+      final storage = (item['storage'] ?? '').toString().toLowerCase();
+      final isFrozen = storage.contains('đông') || storage.contains('frozen');
+
+      if (_currentCategory == 'freezer') return isFrozen;
+      if (_currentCategory == 'cooler') return !isFrozen;
+
+      if (_currentCategory == 'expiring') {
+        final expiryStr = item['expiryDate'];
+        if (expiryStr == null) return false;
+        final expiry = DateTime.tryParse(expiryStr);
+        if (expiry == null) return false;
+        final daysLeft = expiry.difference(DateTime.now()).inDays;
+        return daysLeft <= 3;
+      }
+      return true;
+    }).toList();
+  }
+
+  int get _freezerCount => _pantryItems.where((it) {
+        final s = (it['storage'] ?? '').toString().toLowerCase();
+        return s.contains('đông') || s.contains('frozen');
+      }).length;
+
+  int get _coolerCount => _pantryItems.where((it) {
+        final s = (it['storage'] ?? '').toString().toLowerCase();
+        return !s.contains('đông') && !s.contains('frozen');
+      }).length;
+
+  int get _expiringCount => _pantryItems.where((it) {
+        final exp = it['expiryDate'];
+        if (exp == null) return false;
+        final d = DateTime.tryParse(exp);
+        return d != null && d.difference(DateTime.now()).inDays <= 3;
+      }).length;
 
   @override
   void initState() {
@@ -67,15 +102,17 @@ class _PantryScreenState extends State<PantryScreen> {
     }
   }
 
-  Future<void> _deleteItem(String id, int index) async {
-    final deletedItem = _pantryItems[index];
-    setState(() => _pantryItems.removeAt(index));
+  Future<void> _deleteItem(String id) async {
+    final originalIndex = _pantryItems.indexWhere((it) => it['_id'] == id);
+    if (originalIndex == -1) return;
+    final deletedItem = _pantryItems[originalIndex];
+    setState(() => _pantryItems.removeAt(originalIndex));
 
     final result = await ScanService.deleteItem(id);
 
     if (!mounted) return;
     if (result['success'] != true) {
-      setState(() => _pantryItems.insert(index, deletedItem));
+      setState(() => _pantryItems.insert(originalIndex, deletedItem));
       _showSnackBar("Lỗi xóa món ăn: ${result['message']}", isError: true);
     } else {
       _showSnackBar("Đã xóa thành công");
@@ -83,8 +120,7 @@ class _PantryScreenState extends State<PantryScreen> {
   }
 
   // --- SỬA MÓN ---
-  void _showEditPantryItem(int index) {
-    final item = _pantryItems[index];
+  void _showEditPantryItem(dynamic item) {
 
     final TextEditingController nameCtrl =
         TextEditingController(text: item['name']);
@@ -531,7 +567,7 @@ class _PantryScreenState extends State<PantryScreen> {
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                   color: _isSelectionMode && isSelected
-                      ? Colors.red.withOpacity(0.1)
+                      ? Colors.red.withValues(alpha: 0.1)
                       : const Color(0xFF222232),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
@@ -721,7 +757,7 @@ class _PantryScreenState extends State<PantryScreen> {
         leading: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-                color: color.withOpacity(0.1), shape: BoxShape.circle),
+                color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
             child: Icon(icon, color: color)),
         title: Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
         trailing:
@@ -735,6 +771,123 @@ class _PantryScreenState extends State<PantryScreen> {
         backgroundColor: isError ? Colors.red : PantryColors.kPrimaryColor));
   }
 
+  Widget _buildCategorySelector() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            _buildCategoryChip(
+              key: 'all',
+              label: 'Tất cả',
+              icon: Icons.kitchen_outlined,
+              count: _pantryItems.length,
+            ),
+            const SizedBox(width: 8),
+            _buildCategoryChip(
+              key: 'freezer',
+              label: 'Ngăn đông',
+              icon: Icons.ac_unit,
+              count: _freezerCount,
+            ),
+            const SizedBox(width: 8),
+            _buildCategoryChip(
+              key: 'cooler',
+              label: 'Ngăn mát',
+              icon: Icons.eco_outlined,
+              count: _coolerCount,
+            ),
+            const SizedBox(width: 8),
+            _buildCategoryChip(
+              key: 'expiring',
+              label: 'Sắp hết hạn',
+              icon: Icons.warning_amber_rounded,
+              count: _expiringCount,
+              accentColor: Colors.deepOrange,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryChip({
+    required String key,
+    required String label,
+    required IconData icon,
+    required int count,
+    Color? accentColor,
+  }) {
+    final bool isSelected = _currentCategory == key;
+    final color = accentColor ?? PantryColors.kPrimaryColor;
+
+    return InkWell(
+      onTap: () => setState(() => _currentCategory = key),
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? color : const Color(0xFFF1F4F8),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? color : Colors.transparent,
+            width: 1,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.3),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? Colors.white : Colors.grey.shade700,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected ? Colors.white : Colors.grey.shade800,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                "$count",
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: isSelected ? Colors.white : Colors.grey.shade700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -745,13 +898,23 @@ class _PantryScreenState extends State<PantryScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
-            onPressed: () => Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const HomePage()),
-                (route) => false)),
+        automaticallyImplyLeading: !widget.isTab,
+        leading: widget.isTab
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black),
+                onPressed: () => Navigator.pop(context)),
         actions: [
+          IconButton(
+              tooltip: "Danh sách đi chợ",
+              icon: const Icon(Icons.shopping_bag_outlined, color: Colors.black),
+              onPressed: () async {
+                await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const ShoppingListScreen()));
+                _loadPantryData();
+              }),
           IconButton(
               icon: const Icon(Icons.history, color: Colors.black),
               onPressed: _showHistorySheet),
@@ -782,29 +945,47 @@ class _PantryScreenState extends State<PantryScreen> {
                         borderRadius: BorderRadius.circular(12))),
               ),
             ),
+            _buildCategorySelector(),
             Expanded(
               child: _isLoading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: PantryColors.kPrimaryColor))
-                  : _pantryItems.isEmpty
-                      ? const Center(
-                          child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                              Icon(Icons.kitchen,
-                                  size: 100, color: Colors.grey),
-                              SizedBox(height: 20),
-                              Text("Tủ lạnh trống trơn!",
-                                  style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.grey))
-                            ]))
+                  ? ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: 5,
+                      itemBuilder: (_, __) => const PantryItemSkeleton(),
+                    )
+                  : _filteredPantryItems.isEmpty
+                      ? (_pantryItems.isEmpty
+                          ? AppEmptyState(
+                              icon: Icons.kitchen_rounded,
+                              title: "Tủ lạnh đang trống trơn!",
+                              description:
+                                  "Hãy quét mã vạch hoặc chụp ảnh các nguyên liệu bạn có để nhận gợi ý món ngon nhé.",
+                              buttonText: "Thêm nguyên liệu",
+                              onButtonPressed: () => _showAddMenu(context),
+                            )
+                          : AppEmptyState(
+                              icon: _currentCategory == 'expiring'
+                                  ? Icons.verified_rounded
+                                  : (_currentCategory == 'freezer'
+                                      ? Icons.ac_unit
+                                      : Icons.eco_outlined),
+                              title: _currentCategory == 'expiring'
+                                  ? "Không có đồ sắp hết hạn"
+                                  : (_currentCategory == 'freezer'
+                                      ? "Ngăn đông đang trống"
+                                      : "Ngăn mát đang trống"),
+                              description: _currentCategory == 'expiring'
+                                  ? "Tuyệt vời! Thực phẩm của bạn đều đang còn hạn sử dụng an toàn."
+                                  : "Bạn chưa có thực phẩm nào trong danh mục này.",
+                              buttonText: "Xem tất cả",
+                              onButtonPressed: () =>
+                                  setState(() => _currentCategory = 'all'),
+                            ))
                       : ListView.builder(
                           padding: const EdgeInsets.all(16),
-                          itemCount: _pantryItems.length,
+                          itemCount: _filteredPantryItems.length,
                           itemBuilder: (context, index) {
-                            final item = _pantryItems[index];
+                            final item = _filteredPantryItems[index];
                             final itemKey = Key(item['_id'] ?? "$index");
 
                             // VUỐT ĐỂ XÓA (Dismissible)
@@ -852,14 +1033,13 @@ class _PantryScreenState extends State<PantryScreen> {
                                 );
                               },
                               onDismissed: (direction) {
-                                _deleteItem(item['_id'], index);
+                                _deleteItem(item['_id']);
                               },
                               child: PantryItemTile(
                                 item: item,
                                 baseUrl: ScanService.baseUrl,
-                                onDelete: () =>
-                                    _deleteItem(item['_id'], index),
-                                onEdit: () => _showEditPantryItem(index),
+                                onDelete: () => _deleteItem(item['_id']),
+                                onEdit: () => _showEditPantryItem(item),
                               ),
                             );
                           },
@@ -876,298 +1056,5 @@ class _PantryScreenState extends State<PantryScreen> {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
     );
-  }
-}
-
-class PantryItemTile extends StatelessWidget {
-  final Map<String, dynamic> item;
-  final String baseUrl;
-  final VoidCallback onDelete;
-  final VoidCallback onEdit;
-
-  const PantryItemTile({
-    super.key,
-    required this.item,
-    required this.baseUrl,
-    required this.onDelete,
-    required this.onEdit,
-  });
-
-  String _fmt(dynamic num) {
-    if (num == null) return "0";
-    double val = double.tryParse(num.toString()) ?? 0;
-    if (val == val.roundToDouble()) return val.toInt().toString();
-    return val.toString();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final DateTime expDate = PantryHelper.parseDate(item['expiryDate']);
-    final Color cardColor = PantryHelper.getExpirationColor(expDate);
-    final Color statusColor = PantryHelper.getTextColor(expDate);
-
-    String name = item['name'] ?? "Món không tên";
-    double weight = double.tryParse(item['weight'].toString()) ?? 0;
-    double quantity = double.tryParse(item['quantity'].toString()) ?? 0;
-    String unit = item['unit'] ?? "cái";
-
-    // --- LOGIC HIỂN THỊ ĐƠN VỊ THÔNG MINH ---
-    bool isLiquid = [
-      'nước',
-      'sữa',
-      'dầu',
-      'mắm',
-      'bia',
-      'rượu',
-      'canh',
-      'súp',
-      'lít',
-      'ml',
-      'l'
-    ].any((k) => name.toLowerCase().contains(k));
-    String subUnit = isLiquid ? "ml" : "g";
-
-    bool isStandardUnit =
-        ['kg', 'g', 'gram', 'ml', 'l', 'lít', 'lit'].contains(unit.toLowerCase());
-
-    String mainQuantityText = "${_fmt(quantity)} $unit";
-    String subWeightText = "";
-
-    if (weight > 1 && !isStandardUnit) {
-      subWeightText = "≈ ${_fmt(weight)} $subUnit";
-    }
-
-    String storageRaw = item['storage']?.toString().toUpperCase() ?? "FRIDGE";
-    bool isFrozen =
-        storageRaw.contains("ĐÔNG") || storageRaw.contains("FREEZER");
-
-    String storageLabel = "Tủ bếp";
-    Color storageColor = Colors.brown;
-    IconData storageIcon = Icons.inventory_2;
-
-    if (isFrozen) {
-      storageLabel = "Ngăn đông";
-      storageColor = Colors.blue;
-      storageIcon = Icons.ac_unit;
-    } else if (storageRaw.contains("MÁT") || storageRaw.contains("FRIDGE")) {
-      storageLabel = "Ngăn mát";
-      storageColor = Colors.green;
-      storageIcon = Icons.kitchen;
-    }
-
-    String? serverImage = item['image_url']?.toString();
-    bool hasServerImage = serverImage != null && serverImage.isNotEmpty;
-    bool isExpired = expDate.difference(DateTime.now()).inDays < 0;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4))
-          ],
-          border: Border.all(
-              color: isExpired ? Colors.red : statusColor.withOpacity(0.3),
-              width: isExpired ? 1.5 : 1)),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        color: Colors.grey[200]),
-                    child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: hasServerImage
-                            ? _buildServerImage(serverImage)
-                            : _buildGoogleImage(name))),
-                Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                            color: storageColor, shape: BoxShape.circle),
-                        child: Icon(storageIcon, color: Colors.white, size: 14))),
-              ],
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(name,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    const Icon(Icons.receipt_long_rounded,
-                        size: 14,
-                        color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(mainQuantityText,
-                        style: TextStyle(
-                            color: Colors.grey[800],
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500))
-                  ]),
-                  if (subWeightText.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      const Icon(Icons.scale_rounded,
-                          size: 14, color: Colors.grey),
-                      const SizedBox(width: 4),
-                      Text(subWeightText,
-                          style: TextStyle(
-                              color: Colors.grey[600],
-                              fontSize: 13,
-                              fontStyle: FontStyle.italic))
-                    ]),
-                  ],
-                  const SizedBox(height: 8),
-                  Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                          color: isExpired
-                              ? Colors.red.withOpacity(0.1)
-                              : statusColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.access_time_filled,
-                            size: 14,
-                            color: isExpired ? Colors.red : statusColor),
-                        const SizedBox(width: 4),
-                        Text(PantryHelper.getStatusText(expDate),
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: isExpired ? Colors.red : statusColor))
-                      ]))
-                ])),
-            Column(
-              children: [
-                IconButton(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_rounded, color: Colors.blueGrey),
-                    constraints: const BoxConstraints(),
-                    padding: EdgeInsets.zero),
-                const SizedBox(height: 15),
-                IconButton(
-                    onPressed: onDelete,
-                    icon: Icon(Icons.delete_outline_rounded,
-                        color: Colors.red.shade400),
-                    constraints: const BoxConstraints(),
-                    padding: EdgeInsets.zero)
-              ],
-            )
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildServerImage(String path) {
-    String finalUrl = PantryHelper.getValidImageUrl(path, baseUrl);
-    return Image.network(finalUrl,
-        fit: BoxFit.cover,
-        headers: const {"ngrok-skip-browser-warning": "true"},
-        errorBuilder: (c, e, s) =>
-            const Icon(Icons.fastfood, color: Colors.grey));
-  }
-
-  Widget _buildGoogleImage(String query) {
-    return FutureBuilder<String>(
-      future: ImageSearchHelper.findImage(query),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData)
-          return const SizedBox(
-              width: 40,
-              height: 40,
-              child: CircularProgressIndicator(strokeWidth: 2));
-        return Image.network(snapshot.data!,
-            fit: BoxFit.cover,
-            errorBuilder: (c, e, s) =>
-                const Icon(Icons.restaurant, color: Colors.grey));
-      },
-    );
-  }
-}
-
-class ImageSearchHelper {
-  static final Map<String, String> _cache = {};
-
-  static Future<String> findImage(String query) async {
-    if (_cache.containsKey(query)) return _cache[query]!;
-
-    String? serverImage;
-    try {
-      serverImage = await UtilService.searchImage("$query món ăn");
-    } catch (e) {}
-
-    if (serverImage != null && serverImage.isNotEmpty) {
-      _cache[query] = serverImage;
-      return serverImage;
-    }
-
-    String prompt =
-        "delicious $query cooked dish, professional food photography, cinematic lighting, 8k";
-    String fallback =
-        "https://image.pollinations.ai/prompt/${Uri.encodeComponent(prompt)}";
-
-    _cache[query] = fallback;
-    return fallback;
-  }
-}
-
-class PantryHelper {
-  static String getValidImageUrl(String? path, String baseUrl) {
-    if (path == null || path.isEmpty) return "";
-    if (path.startsWith("http")) return path;
-
-    String cleanPath = path.replaceAll(r'\\', '/');
-    if (!cleanPath.startsWith("/")) cleanPath = "/$cleanPath";
-
-    String rootUrl = baseUrl;
-    if (rootUrl.endsWith("/"))
-      rootUrl = rootUrl.substring(0, rootUrl.length - 1);
-    if (rootUrl.endsWith("/api"))
-      rootUrl = rootUrl.substring(0, rootUrl.length - 4);
-
-    return "$rootUrl$cleanPath";
-  }
-
-  static DateTime parseDate(String? dateStr) {
-    if (dateStr == null) return DateTime.now().add(const Duration(days: 365));
-    return DateTime.tryParse(dateStr) ?? DateTime.now();
-  }
-
-  static Color getExpirationColor(DateTime date) =>
-      date.difference(DateTime.now()).inDays < 0
-          ? Colors.red.shade100
-          : Colors.white;
-
-  static Color getTextColor(DateTime date) =>
-      date.difference(DateTime.now()).inDays < 0
-          ? Colors.red.shade700
-          : Colors.green.shade700;
-
-  static String getStatusText(DateTime date) {
-    final diff = date.difference(DateTime.now()).inDays;
-    return diff < 0
-        ? "Đã hết hạn"
-        : (diff == 0 ? "Hết hạn hôm nay" : "Còn $diff ngày");
   }
 }

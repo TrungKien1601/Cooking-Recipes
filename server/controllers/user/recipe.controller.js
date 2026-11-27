@@ -1,6 +1,7 @@
 const recipeService = require('../../services/user/recipe.service');
 const NotificationService = require('../../services/admin/notification.service');
 const AdminService = require('../../services/admin/admin.service');
+const { resolveUploadedMediaPath } = require('../../config/cloudinary');
 
 // --- Helpers Utilities ---
 const getUserId = (req) => req.decoded?._id || req.user?._id;
@@ -34,7 +35,10 @@ const recipeController = {
                     message: "Vui lòng chọn video hợp lệ (MP4, MOV...)" 
                 });
             }
-            const clientPath = normalizeFilePath(req.file);
+            const clientPath = await resolveUploadedMediaPath(req.file, {
+                folder: 'cooking-recipes/videos',
+                resourceType: 'video'
+            });
             return res.status(200).json({ success: true, data: clientPath });
         } catch (error) {
             return res.status(500).json({ success: false, message: error.message });
@@ -53,7 +57,10 @@ const recipeController = {
 
             // Xử lý ảnh
             if (req.file) {
-                recipeData.image = normalizeFilePath(req.file);
+                recipeData.image = await resolveUploadedMediaPath(req.file, {
+                    folder: 'cooking-recipes/recipes',
+                    resourceType: 'image'
+                });
             }
 
             // Parse JSON fields với fallback an toàn
@@ -168,7 +175,10 @@ const recipeController = {
             const updateData = { ...req.body };
             
             if (req.file) {
-                updateData.image = normalizeFilePath(req.file);
+                updateData.image = await resolveUploadedMediaPath(req.file, {
+                    folder: 'cooking-recipes/recipes',
+                    resourceType: 'image'
+                });
             }
 
             const fieldsToParse = ['ingredients', 'steps', 'mealTimeTags', 'dietTags', 'regionTags', 'dishtypeTags'];

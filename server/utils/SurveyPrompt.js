@@ -1,4 +1,68 @@
-// Hàm này nhận vào một object chứa data và trả về chuỗi Prompt hoàn chỉnh
+const { SchemaType } = require("@google/generative-ai");
+
+const mealPlanSchema = {
+  type: SchemaType.OBJECT,
+  description: "Kế hoạch thực đơn và dinh dưỡng 1 ngày cho người dùng",
+  properties: {
+    nutritionTargets: {
+      type: SchemaType.OBJECT,
+      properties: {
+        calories: { type: SchemaType.NUMBER, description: "kcal" },
+        carbs: { type: SchemaType.NUMBER, description: "grams" },
+        protein: { type: SchemaType.NUMBER, description: "grams" },
+        fat: { type: SchemaType.NUMBER, description: "grams" },
+        water: { type: SchemaType.STRING, description: "Ví dụ: 2.0 - 2.5 lít" }
+      },
+      required: ["calories", "carbs", "protein", "fat"]
+    },
+    recommendations: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
+      description: "Các lời khuyên dinh dưỡng hữu ích và súc tích"
+    },
+    foodsToAvoid: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
+      description: "Thực phẩm cần tránh hoặc gây dị ứng"
+    },
+    mealSuggestions: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          session: { type: SchemaType.STRING, description: "Bữa Sáng, Bữa Trưa, Bữa Phụ (Chiều), Bữa Tối" },
+          name: { type: SchemaType.STRING, description: "Tên món ăn tiếng Việt" },
+          difficulty: { type: SchemaType.STRING, description: "Dễ, Trung bình, Khó" },
+          calories: { type: SchemaType.NUMBER, description: "kcal" },
+          time: { type: SchemaType.STRING, description: "Thời gian nấu (VD: 25 phút)" },
+          description: { type: SchemaType.STRING, description: "Mô tả ngắn gọn hương vị" },
+          ingredients: { 
+            type: SchemaType.ARRAY, 
+            items: { type: SchemaType.STRING },
+            description: "Danh sách nguyên liệu có định lượng (VD: 150g Ức gà, 1 quả trứng)"
+          },
+          instructions: { 
+            type: SchemaType.ARRAY, 
+            items: { type: SchemaType.STRING },
+            description: "Các bước nấu"
+          },
+          macros: {
+            type: SchemaType.OBJECT,
+            properties: {
+              carbs: { type: SchemaType.NUMBER },
+              fat: { type: SchemaType.NUMBER },
+              protein: { type: SchemaType.NUMBER }
+            },
+            required: ["carbs", "fat", "protein"]
+          }
+        },
+        required: ["session", "name", "difficulty", "calories", "time", "ingredients", "instructions", "macros"]
+      }
+    }
+  },
+  required: ["nutritionTargets", "recommendations", "foodsToAvoid", "mealSuggestions"]
+};
+
 const generateMealPlanPrompt = ({ 
     gender, 
     age, 
@@ -8,110 +72,49 @@ const generateMealPlanPrompt = ({
     targetCalories, 
     healthConditions, 
     habits, 
-    diets,
+    diets, 
     exclusions,       
     otherRestrictions 
 }) => {
-    // 1. Xử lý logic format chuỗi
-    const healthStr = Array.isArray(healthConditions) && healthConditions.length > 0 ? healthConditions.join(', ') : 'None';
-    const habitStr = Array.isArray(habits) && habits.length > 0 ? habits.join(', ') : 'None';
-    const dietStr = Array.isArray(diets) && diets.length > 0 ? diets.join(', ') : 'Normal';
+    const healthStr = Array.isArray(healthConditions) && healthConditions.length > 0 ? healthConditions.join(', ') : 'Không có';
+    const habitStr = Array.isArray(habits) && habits.length > 0 ? habits.join(', ') : 'Bình thường';
+    const dietStr = Array.isArray(diets) && diets.length > 0 ? diets.join(', ') : 'Ăn đa dạng';
 
-    // 2. Xử lý chuỗi Dị ứng/Kiêng kị
     let restrictionList = [];
     if (Array.isArray(exclusions) && exclusions.length > 0) {
         restrictionList = [...exclusions];
     }
     if (otherRestrictions && otherRestrictions.trim() !== '') {
-        restrictionList.push(otherRestrictions);
+        restrictionList.push(otherRestrictions.trim());
     }
-    const restrictionStr = restrictionList.length > 0 ? restrictionList.join(', ') : 'None';
+    const restrictionStr = restrictionList.length > 0 ? restrictionList.join(', ') : 'Không có';
 
-    // 3. Trả về Prompt (Đã tối ưu thêm Snack và Định lượng)
     return `
-    Act as a professional Vietnamese Nutritionist and Chef.
-    Create a detailed 1-day meal plan (Vietnamese cuisine) based on the following profile:
+VAI TRÒ: Chuyên gia dinh dưỡng và Bếp trưởng ẩm thực gia đình Việt Nam.
+NHIỆM VỤ: Xây dựng thực đơn dinh dưỡng chi tiết 1 ngày (gồm 4 bữa: Sáng, Trưa, Phụ chiều, Tối) chuẩn món Việt dựa trên hồ sơ thể trạng người dùng.
 
-    - Gender: ${gender}
-    - Age: ${age}
-    - BMI: ${bmi} (${bmiStatus})
-    - Goal: ${goal}
-    - Target Calories: ${targetCalories} kcal
-    - Health Conditions: ${healthStr}
-    - Eating Habits: ${habitStr}
-    - Diet Type: ${dietStr}
-    - ⚠️ RESTRICTIONS/ALLERGIES (MUST AVOID): ${restrictionStr}
+<user_profile>
+- Giới tính: ${gender}
+- Tuổi: ${age}
+- Chỉ số BMI: ${bmi} (${bmiStatus})
+- Mục tiêu: ${goal}
+- Calo mục tiêu / ngày: ${targetCalories} kcal
+- Tình trạng sức khỏe: ${healthStr}
+- Thói quen ăn uống: ${habitStr}
+- Chế độ ăn kiêng: ${dietStr}
+- ⚠️ DỊ ỨNG & THỰC PHẨM KIÊNG KỴ: ${restrictionStr}
+</user_profile>
 
-    IMPORTANT REQUIREMENTS:
-    1. **Cuisine:** Must be Vietnamese dishes, easy to cook, ingredients available in Vietnam.
-    2. **Safety First:** CHECK THE INGREDIENTS TWICE. Do NOT use any item listed in "RESTRICTIONS/ALLERGIES". 
-       - If a traditional dish usually contains a restricted item, SUBSTITUTE it with a safe alternative.
-    3. **Macros:** Calculate Protein, Carbs, Fat (in grams) ensuring they align with the User's Goal.
-    4. **Quantities:** Ingredients MUST have estimated quantities (e.g., "100g Thịt bò", "1 quả trứng").
-    5. **Data Format:** ALL NUMERIC VALUES MUST BE RAW NUMBERS (Integers or Floats). DO NOT ADD UNITS like 'g', 'kcal', 'mg'.
-    6. **Language:** JSON Keys MUST be in English. Content values (Name, Description, Instructions) MUST be in Vietnamese.
-    7. **Output Format:** Return ONLY raw JSON. No Markdown formatting (\`\`\`json). No introductory text.
-
-    RESPONSE JSON STRUCTURE:
-    {
-        "nutritionTargets": { 
-            "calories": ${targetCalories}, 
-            "carbs": 150,  // Number only (grams)
-            "protein": 100, // Number only (grams)
-            "fat": 50,      // Number only (grams)
-            "water": "2 - 6 lít" // String is ok here
-        },
-        "recommendations": ["Lời khuyên dinh dưỡng 1 ngắn gọn", "Lời khuyên 2"],
-        "foodsToAvoid": ["Tên thực phẩm kỵ 1", "Tên thực phẩm kỵ 2"],
-        "mealSuggestions": [
-            {
-                "session": "Bữa Sáng",
-                "name": "Tên món ăn (Tiếng Việt)",
-                "difficulty": "Dễ","Trung bình","Khó",
-                "calories": 500, // Number only
-                "time": "30 phút",
-                "description": "Mô tả ngắn gọn hương vị",
-                "ingredients": ["100g Phở tươi", "50g Thịt bò tái", "Hành tây, gừng nướng"],
-                "instructions": ["Bước 1: Chần phở...", "Bước 2: Nấu nước dùng..."],
-                "macros": { "carbs": 40, "fat": 10, "protein": 25 }
-            },
-            { 
-                "session": "Bữa Trưa", 
-                "name": "...", 
-                "difficulty": "...",
-                "calories": 700, 
-                "time": "...", 
-                "description": "...", 
-                "ingredients": [], 
-                "instructions": [], 
-                "macros": { "carbs": 60, "fat": 20, "protein": 30 } 
-            },
-            { 
-                "session": "Bữa Phụ (Chiều)", // Thêm bữa phụ để chia nhỏ calories
-                "name": "...", 
-                "difficulty": "...",
-                "calories": 200, 
-                "time": "5 phút", 
-                "description": "...", 
-                "ingredients": [], 
-                "instructions": [], 
-                "macros": { "carbs": 20, "fat": 5, "protein": 10 } 
-            },
-            { 
-                "session": "Bữa Tối", 
-                "name": "...", 
-                "difficulty": "...",
-                "calories": 400, 
-                "time": "...", 
-                "description": "...", 
-                "ingredients": [], 
-                "instructions": [], 
-                "macros": { "carbs": 30, "fat": 10, "protein": 20 } 
-            }
-        ]
-    }`;
+QUY TẮC BẮT BUỘC:
+1. ẨM THỰC VIỆT NAM: Các món ăn quen thuộc, nguyên liệu dễ mua tại chợ hoặc siêu thị Việt Nam.
+2. AN TOÀN TUYỆT ĐỐI: TUYỆT ĐỐI KHÔNG dùng bất kỳ nguyên liệu nào thuộc danh sách DỊ ỨNG & KIÊNG KỴ. Nếu món truyền thống có nguyên liệu kỵ, hãy thay thế bằng nguyên liệu an toàn.
+3. CÂN ĐỐI MACRO: Phân bổ hợp lý đạm (protein), tinh bột (carbs), chất béo tốt (fat) phù hợp với mục tiêu ${goal}.
+4. ĐỊNH LƯỢNG RÕ RÀNG: Mỗi nguyên liệu phải có khối lượng hoặc số lượng ước lượng cụ thể (VD: 150g Cá lóc, 1 bìa Đậu phụ, 1 quả Trứng).
+5. CHỈ SỐ LÀ SỐ NGUYÊN HOẶC SỐ THẬP PHÂN: Không thêm hậu tố đơn vị vào trường số.
+`;
 };
 
 module.exports = {
+    mealPlanSchema,
     generateMealPlanPrompt
 };

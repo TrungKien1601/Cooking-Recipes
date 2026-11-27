@@ -1,19 +1,13 @@
 const express = require('express');
 const router = express.Router();
-const TagController = require('../../controllers/admin/tag.controller')
+const TagController = require('../../controllers/admin/tag.controller');
 
 const JwtUtil = require('../../utils/JwtUtils');
+const { requireStaff, requireAdminOnly } = require('../../middlewares/adminAuth');
 
-//lấy toàn bộ dữ liệu, lọc dữ liệu
-router.get('/', JwtUtil.checkToken, TagController.getTags);
-
-//tạo mới thẻ
-router.post('/', JwtUtil.checkToken, TagController.addNewTag);
-
-//Cập nhật theo id
-router.put('/:id', JwtUtil.checkToken, TagController.updateTagById);
-
-//Xoá theo id
-router.delete('/:id', JwtUtil.checkToken, TagController.deleteTagById);
+router.get('/', JwtUtil.checkToken, requireStaff, TagController.getTags);
+router.post('/', JwtUtil.checkToken, requireStaff, TagController.addNewTag);
+router.put('/:id', JwtUtil.checkToken, requireStaff, TagController.updateTagById);
+router.delete('/:id', JwtUtil.checkToken, requireStaff, requireAdminOnly, TagController.deleteTagById);
 
 module.exports = router;

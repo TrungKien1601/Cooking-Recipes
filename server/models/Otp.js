@@ -1,19 +1,24 @@
 const mongoose = require('mongoose');
-const { create } = require('./MasterIngredients');
 
 const OtpSchema = new mongoose.Schema({
     email: {
         type: String,
-        require: true,
+        required: true,
+        lowercase: true,
+        trim: true,
     },
     otp: {
         type: String,
-        require: true,
+        default: null,
     },
-    createAt: {
+    resetToken: {
+        type: String,
+        default: null,
+    },
+    createdAt: {
         type: Date,
         default: Date.now,
-        expires: 120,
+        expires: 300, // Tự động xóa sau 5 phút
     }
 });
 

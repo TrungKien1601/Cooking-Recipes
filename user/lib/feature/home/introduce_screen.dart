@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:provider/provider.dart';
+import '../../core/localization/language_provider.dart';
+import '../../l10n/app_localizations.dart';
 import '../auth/login_screen.dart';
 
 // --- Định nghĩa màu sắc ---
@@ -89,11 +92,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // --- HÀM XÂY DỰNG CÁC PHẦN CỦA TRANG ---
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
+    final languageProvider = context.watch<LanguageProvider>();
+    final isVi = languageProvider.isVietnamese;
+
     return AppBar(
       backgroundColor: kOnboardingBackground,
       elevation: 0,
       title: Text(
-        'CookingRecipes', // Tên App thường giữ nguyên tiếng Anh
+        'CookingRecipes',
         style: GoogleFonts.interTight(
           color: kOnboardingPrimaryText,
           fontWeight: FontWeight.bold,
@@ -101,36 +107,139 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ),
       centerTitle: true,
-      // actions: [
-      //   Padding(
-      //     padding: const EdgeInsets.only(right: 8.0),
-      //     child: IconButton(
-      //       onPressed: () {
-      //         // Placeholder: language switching is disabled in this build
-      //         showDialog(
-      //           context: context,
-      //           builder: (_) => AlertDialog(
-      //             title: const Text('Language'),
-      //             content: const Text('Language switching is disabled in this build.'),
-      //             actions: [
-      //               TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
-      //             ],
-      //           ),
-      //         );
-      //       },
-      //       icon: const Icon(Icons.language, color: Colors.black),
-      //       tooltip: 'Language',
-      //     ),
-      //   ),
-      // ],
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12.0),
+          child: InkWell(
+            onTap: () => _showLanguageModal(context),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: kOnboardingIconBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: kOnboardingButtonBorder),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isVi ? '🇻🇳' : '🇬🇧',
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    isVi ? 'VI' : 'EN',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: kOnboardingPrimaryText,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(
+                    Icons.arrow_drop_down,
+                    size: 18,
+                    color: kOnboardingSecondaryText,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showLanguageModal(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final languageProvider = context.read<LanguageProvider>();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
+      ),
+      builder: (modalContext) {
+        final isVi = languageProvider.isVietnamese;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                  child: Text(
+                    l10n?.selectLanguage ?? 'Chọn ngôn ngữ / Select Language',
+                    style: GoogleFonts.interTight(
+                      fontSize: 18.0,
+                      fontWeight: FontWeight.w600,
+                      color: kOnboardingPrimaryText,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12.0),
+                ListTile(
+                  leading: const Text('🇻🇳', style: TextStyle(fontSize: 26.0)),
+                  title: Text(
+                    l10n?.vietnamese ?? 'Tiếng Việt',
+                    style: GoogleFonts.inter(
+                      fontSize: 16.0,
+                      fontWeight: isVi ? FontWeight.w600 : FontWeight.w400,
+                      color: isVi ? kOnboardingButtonRed : kOnboardingPrimaryText,
+                    ),
+                  ),
+                  trailing: isVi
+                      ? const Icon(Icons.check_circle, color: kOnboardingButtonRed)
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                  tileColor: isVi ? const Color(0xFFE8F5E9) : Colors.transparent,
+                  onTap: () {
+                    languageProvider.setLocale(const Locale('vi'));
+                    Navigator.pop(modalContext);
+                  },
+                ),
+                const SizedBox(height: 8.0),
+                ListTile(
+                  leading: const Text('🇬🇧', style: TextStyle(fontSize: 26.0)),
+                  title: Text(
+                    l10n?.english ?? 'English',
+                    style: GoogleFonts.inter(
+                      fontSize: 16.0,
+                      fontWeight: !isVi ? FontWeight.w600 : FontWeight.w400,
+                      color: !isVi ? kOnboardingButtonRed : kOnboardingPrimaryText,
+                    ),
+                  ),
+                  trailing: !isVi
+                      ? const Icon(Icons.check_circle, color: kOnboardingButtonRed)
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                  tileColor: !isVi ? const Color(0xFFE8F5E9) : Colors.transparent,
+                  onTap: () {
+                    languageProvider.setLocale(const Locale('en'));
+                    Navigator.pop(modalContext);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
   // Trang 1
   Widget _buildPage1(BuildContext context) {
-    // Local fallback strings (AppLocalizations not available)
-    const String onboardingTitle1 = 'Khám phá ẩm thực Việt Nam khắp các vùng miền';
-    const String onboardingDesc1 = 'Tìm, Lưu những công thức ngon dành cho riêng bạn. '
+    final l10n = AppLocalizations.of(context);
+    final String onboardingTitle1 = l10n?.onboardingTitle1 ?? 'Khám phá ẩm thực Việt Nam khắp các vùng miền';
+    final String onboardingDesc1 = l10n?.onboardingDesc1 ?? 'Tìm, Lưu những công thức ngon dành cho riêng bạn. '
         'Chia sẻ món ăn yêu thích với cộng đồng CookBook.';
 
     return SingleChildScrollView(
@@ -165,9 +274,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   // Trang 2
   Widget _buildPage2(BuildContext context) {
-    // Local fallback strings
-    const String onboardingTitle2 = 'Gợi ý những món ăn phù hợp với bạn';
-    const String onboardingDesc2 = 'Hay đổi khẩu vị mỗi ngày với các đề xuất món ăn '
+    final l10n = AppLocalizations.of(context);
+    final String onboardingTitle2 = l10n?.onboardingTitle2 ?? 'Gợi ý những món ăn phù hợp với bạn';
+    final String onboardingDesc2 = l10n?.onboardingDesc2 ?? 'Hay đổi khẩu vị mỗi ngày với các đề xuất món ăn '
         'được cá nhân hóa dựa trên sở thích và thói quen của bạn.';
 
     return SingleChildScrollView(
@@ -175,9 +284,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Column(
         children: [
           _buildPage2Grid(),
+          const SizedBox(height: 32.0),
           Text(
             onboardingTitle2,
-            
             textAlign: TextAlign.center,
             style: GoogleFonts.interTight(
               color: kOnboardingPrimaryText,
@@ -185,6 +294,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(height: 12.0),
           Text(
             onboardingDesc2,
             textAlign: TextAlign.center,
@@ -201,8 +311,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   // Thanh điều hướng dưới cùng
   Widget _buildBottomControls(BuildContext context) {
-    const String loginLabel = 'Đăng nhập';
-    const String nextLabel = 'Tiếp tục';
+    final l10n = AppLocalizations.of(context);
+    final String loginLabel = l10n?.login ?? 'Đăng nhập';
+    final String nextLabel = l10n?.next ?? 'Tiếp tục';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24.0, 16.0, 24.0, 24.0),
@@ -220,7 +331,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const EdgeInsets.symmetric(horizontal: 48.0, vertical: 16.0),
             ),
             child: Text(
-              loginLabel, // local fallback
+              loginLabel,
               style: GoogleFonts.inter(
                 fontSize: 16.0,
                 fontWeight: FontWeight.w600,
@@ -252,31 +363,50 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  // --- HÀM TRỢ GIÚP TẠO LƯỚI (GRID) - GIỮ NGUYÊN ---
+  // --- HÀM TRỢ GIÚP TẠO LƯỚI (GRID) ---
+
+  Widget _buildImage(String pathOrUrl, {double height = 120.0}) {
+    final bool isAsset = pathOrUrl.startsWith('assets/');
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12.0),
+      child: isAsset
+          ? Image.asset(
+              pathOrUrl,
+              height: height,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Container(
+                height: height,
+                color: kOnboardingIconBg,
+                child: const Icon(Icons.broken_image,
+                    color: kOnboardingSecondaryText),
+              ),
+            )
+          : Image.network(
+              pathOrUrl,
+              height: height,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Container(
+                height: height,
+                color: kOnboardingIconBg,
+                child: const Icon(Icons.broken_image,
+                    color: kOnboardingSecondaryText),
+              ),
+            ),
+    );
+  }
   
   Widget _buildPage1Grid() {
-    Widget buildImage(String url, {double height = 120.0}) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12.0),
-        child: Image.network(
-          url, height: height, width: double.infinity, fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => Container(
-            height: height, color: kOnboardingIconBg,
-            child: const Icon(Icons.broken_image, color: kOnboardingSecondaryText),
-          ),
-        ),
-      );
-    }
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
             children: [
-              buildImage('https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=120&h=180&fit=crop'),
+              _buildImage('assets/images/pho.jpg', height: 180),
               const SizedBox(height: 11),
-              buildImage('https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=120&h=120&fit=crop'),
+              _buildImage('assets/images/goicuon.jpg', height: 120),
             ],
           ),
         ),
@@ -284,9 +414,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: Column(
             children: [
-              buildImage('https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=120&h=180&fit=crop'),
+              _buildImage('assets/images/bunbo.jpg', height: 120),
               const SizedBox(height: 11),
-              buildImage('https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=120&h=180&fit=crop'),
+              _buildImage('assets/images/nemnuong.jpg', height: 180),
             ],
           ),
         ),
@@ -294,9 +424,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: Column(
             children: [
-              buildImage('https://images.unsplash.com/photo-1484723091739-30a097e8f929?w=120&h=180&fit=crop'),
+              _buildImage('assets/images/bundau.jpg', height: 180),
               const SizedBox(height: 11),
-              buildImage('https://images.unsplash.com/photo-1473093226795-af9932fe5856?w=120&h=120&fit=crop'),
+              _buildImage('assets/images/pizza.jpg', height: 120),
             ],
           ),
         ),
@@ -305,23 +435,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildPage2Grid() {
-    Widget buildImage(String url, {double height = 120.0}) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12.0),
-        child: Image.network(
-          url, height: height, width: double.infinity, fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => Container(
-            height: height, color: kOnboardingIconBg,
-            child: const Icon(Icons.broken_image, color: kOnboardingSecondaryText),
-          ),
-        ),
-      );
-    }
-
     Widget buildIcon(IconData icon, Color color, {double height = 120.0}) {
       return Container(
-        height: height, width: double.infinity,
-        decoration: BoxDecoration(color: kOnboardingIconBg, borderRadius: BorderRadius.circular(12.0)),
+        height: height,
+        width: double.infinity,
+        decoration: BoxDecoration(
+            color: kOnboardingIconBg,
+            borderRadius: BorderRadius.circular(12.0)),
         child: Center(child: FaIcon(icon, color: color, size: 48.0)),
       );
     }
@@ -332,11 +452,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: Column(
             children: [
-              buildImage('https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=120&h=120&fit=crop'),
+              _buildImage('assets/images/bunbo.jpg', height: 120),
               const SizedBox(height: 11),
               buildIcon(FontAwesomeIcons.tiktok, Colors.black),
               const SizedBox(height: 11),
-              buildImage('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=120&h=120&fit=crop'),
+              _buildImage('assets/images/goicuon.jpg', height: 120),
             ],
           ),
         ),
@@ -346,7 +466,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               buildIcon(FontAwesomeIcons.instagram, Colors.purple),
               const SizedBox(height: 11),
-              buildImage('https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=120&h=180&fit=crop'),
+              _buildImage('assets/images/pho.jpg', height: 180),
               const SizedBox(height: 11),
               buildIcon(FontAwesomeIcons.pinterest, Colors.red),
             ],
@@ -356,7 +476,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: Column(
             children: [
-              buildImage('https://images.unsplash.com/photo-1482049016688-2d3e1b311543?w=120&h=180&fit=crop'),
+              _buildImage('assets/images/bundau.jpg', height: 180),
               const SizedBox(height: 11),
               buildIcon(FontAwesomeIcons.facebook, Colors.blue),
             ],

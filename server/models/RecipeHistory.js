@@ -26,4 +26,7 @@ const RecipeHistorySchema = new mongoose.Schema({
   ]
 }, { timestamps: true }); // Tự động tạo createdAt và updatedAt
 
+// Compound Index giúp truy vấn lịch sử gợi ý theo user và sắp xếp ngày tạo siêu tốc
+RecipeHistorySchema.index({ user: 1, createdAt: -1 });
+
 module.exports = mongoose.model('RecipeHistory', RecipeHistorySchema);

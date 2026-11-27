@@ -3,16 +3,10 @@ const router = express.Router();
 const PantryController = require('../../controllers/admin/pantry.controller');
 
 const JwtUtil = require('../../utils/JwtUtils');
+const { requireStaff, requireAdminOnly } = require('../../middlewares/adminAuth');
 
-// 1. Route lấy danh sách thống kê (User | Email | Tổng số món)
-// Dùng cho bảng chính bên ngoài
-router.get('/', JwtUtil.checkToken, PantryController.getPantryStats);
-
-// 2. Route xem chi tiết các món của 1 user cụ thể
-// Frontend gọi API này khi bấm vào một dòng user
-router.get('/user/:userId', JwtUtil.checkToken, PantryController.getPantryDetailsByUser);
-
-// 3. Route xoá 1 món đồ cụ thể theo ID món
-router.delete('/:id', JwtUtil.checkToken, PantryController.deletePantryItem);
+router.get('/', JwtUtil.checkToken, requireStaff, PantryController.getPantryStats);
+router.get('/user/:userId', JwtUtil.checkToken, requireStaff, PantryController.getPantryDetailsByUser);
+router.delete('/:id', JwtUtil.checkToken, requireStaff, requireAdminOnly, PantryController.deletePantryItem);
 
 module.exports = router;

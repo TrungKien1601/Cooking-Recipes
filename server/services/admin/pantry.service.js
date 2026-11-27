@@ -29,7 +29,7 @@ const PantryService = {
                     _id: 1, // Đây là User ID
                     username: "$userInfo.username",
                     email: "$userInfo.email",
-                    avatar: "$userInfo.avatar", // Nếu User có avatar
+                    avatar: "$userInfo.image", // Trường ảnh trong User schema là 'image'
                     totalProducts: 1,
                     lastUpdated: 1
                 }

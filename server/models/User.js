@@ -36,6 +36,14 @@ const userSchema = new mongoose.Schema({
   isSurveyDone: {
     type: Boolean,
     default: false
+  },
+  isBlocked: {
+    type: Boolean,
+    default: false
+  },
+  blockedReason: {
+    type: String,
+    default: ''
   }
 }, { timestamps: true });
 

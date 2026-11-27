@@ -1,47 +1,57 @@
 const Users = require('../../models/User');
 
 const AdminService = {
-    //select
-    async selectByEmail(email) {
-        const query = { email: email};
-        const admin = await Users.findOne(query).populate('role').exec();
-        return admin;
+    // Chỉ dùng nội bộ cho Login / Reset Password để so sánh hash mật khẩu
+    async selectByEmailWithPassword(email) {
+        return await Users.findOne({ email: email.toLowerCase().trim() }).populate('role').exec();
     },
+
+    // Các hàm truy vấn công khai luôn ẩn password
+    async selectByEmail(email) {
+        return await Users.findOne({ email: email.toLowerCase().trim() }).select('-password').populate('role').exec();
+    },
+
     async selectById(_id) {
-        const admin = await Users.findById(_id).populate('role').exec();
-        return admin;
+        return await Users.findById(_id).select('-password').populate('role').exec();
     },
 
     //update
     async updatePictureById(_id, image) {
-        const update = { image: image};
+        const update = { image: image };
         const config = { new: true, runValidators: true };
-        const adminUpdate = await Users.findByIdAndUpdate(_id, update, config).populate('role').exec();
-        return adminUpdate;
+        return await Users.findByIdAndUpdate(_id, update, config).select('-password').populate('role').exec();
     },
+
     async updatePassByEmail(email, newHashedPassword) {
-        const filter = { email: email};
+        const filter = { email: email.toLowerCase().trim() };
         const update = { password: newHashedPassword };
         const config = { new: true, runValidators: true };
-        const adminUpdate = await Users.findOneAndUpdate(filter, update, config).populate('role').exec();
-        return adminUpdate;
+        return await Users.findOneAndUpdate(filter, update, config).select('-password').populate('role').exec();
     },
+
     async updateUserById(_id, user) {
-        const config = { new: true, runValidators: true }
-        const admin = await Users.findByIdAndUpdate(_id, user, config).populate('role').exec();
-        return admin;
+        const config = { new: true, runValidators: true };
+        return await Users.findByIdAndUpdate(_id, user, config).select('-password').populate('role').exec();
     },
+
     async changeRoleById(_id, newRole) {
         const update = { role: newRole };
         const config = { new: true, runValidators: true };
-        const newAdmin = await Users.findByIdAndUpdate(_id, update, config).exec();
-        return newAdmin;
+        return await Users.findByIdAndUpdate(_id, update, config).select('-password').exec();
+    },
+
+    async toggleBlockById(_id, isBlocked, blockedReason = '') {
+        const update = {
+            isBlocked: Boolean(isBlocked),
+            blockedReason: isBlocked ? (blockedReason || '') : ''
+        };
+        const config = { new: true, runValidators: true };
+        return await Users.findByIdAndUpdate(_id, update, config).select('-password').exec();
     },
 
     //delete
     async deleteUserById(_id) {
-        const deletedUser = await Users.findByIdAndDelete(_id).exec();
-        return deletedUser;
+        return await Users.findByIdAndDelete(_id).select('-password').exec();
     }
 };
 

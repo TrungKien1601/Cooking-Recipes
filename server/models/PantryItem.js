@@ -61,4 +61,7 @@ const pantryItemSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
+// Compound Index giúp tối ưu truy vấn lấy danh sách thực phẩm theo user & sắp xếp theo hạn dùng
+pantryItemSchema.index({ user: 1, expiryDate: 1, createdAt: -1 });
+
 module.exports = mongoose.model('PantryItem', pantryItemSchema);

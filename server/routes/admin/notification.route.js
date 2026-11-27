@@ -2,11 +2,10 @@ const express = require('express');
 const router = express.Router();
 const NotiController = require('../../controllers/admin/notification.controller');
 const JwtUtil = require('../../utils/JwtUtils');
+const { requireStaff } = require('../../middlewares/adminAuth');
 
-// API lấy danh sách: GET /api/admin/notification
-router.get('/', JwtUtil.checkToken, NotiController.getList);
-
-// API đánh dấu đã đọc: PUT /api/admin/notification/read
-router.put('/read', JwtUtil.checkToken, NotiController.markRead);
+router.get('/', JwtUtil.checkToken, requireStaff, NotiController.getList);
+router.put('/read', JwtUtil.checkToken, requireStaff, NotiController.markRead);
+router.put('/:id/read', JwtUtil.checkToken, requireStaff, NotiController.markOneRead);
 
 module.exports = router;

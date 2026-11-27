@@ -31,7 +31,7 @@ export default function Tags() {
   const [ isLoading, setIsLoading ] = useState(false);
   
   const inputRef = useRef(null);
-  const isAdmin = user.role._id === 1; //Logic kiểm tra quyền Admin
+  const isAdmin = user?.role?._id === 1; //Logic kiểm tra quyền Admin
   const [ searchTerm, setSearchTerm ] = useState('');
   const [ tagData, setTagData ] = useState([]);
   
@@ -153,44 +153,47 @@ export default function Tags() {
 
   const apiCreateTag = async() => {
     try {
-      const tag = { name: nameTag, type: typeTag }
+      const tag = { name: nameTag.trim(), type: typeTag };
       const config = { headers: { "x-access-token" : token }};
       const res = await axios.post('/api/admin/tag', tag, config);
       const result = res.data;
-      if (!result) return alert(result.message);
+      if (!result.success) return alert(result.message || 'Thêm thất bại');
 
-      apiLoadTags(); 
+      await apiLoadTags();
+      closeModalAndReset();
       return alert('Thêm thành công');
     } catch (err) {
       console.error("Có lỗi trong quá trình tạo mới dữ liệu", err);
+      alert(err.response?.data?.message || "Lỗi khi thêm thẻ mới");
     }
   };
 
   const handleCreate = async(e) => {
     e.preventDefault();
-    if (!nameTag || !typeTag) {
-      return alert('Vui lòng nhập đầy đủ tên và chọn loại tên');
+    if (!nameTag.trim() || !typeTag) {
+      return alert('Vui lòng nhập đầy đủ tên và chọn loại thẻ');
     } else {
-      apiCreateTag();
-      closeModalAndReset();
+      await apiCreateTag();
     }
   }
 
   const apiUpdateTag = async(e) => {
     e.preventDefault();
     if (!idTag) return alert("Không tìm thấy ID thẻ!");
+    if (!nameTag.trim() || !typeTag) return alert("Vui lòng nhập đầy đủ tên và loại thẻ!");
     try {
-      const tag = { name: nameTag, type: typeTag };
+      const tag = { name: nameTag.trim(), type: typeTag };
       const config = { headers: { "x-access-token" : token }};
       const res = await axios.put('/api/admin/tag/' + idTag, tag, config);
       const result = res.data;
 
-      if (!result.success) return res.json(result.message);
-      apiLoadTags();
-      closeModalAndReset()
-      alert('Cập nhật thành công')
+      if (!result.success) return alert(result.message || 'Cập nhật thất bại');
+      await apiLoadTags();
+      closeModalAndReset();
+      alert('Cập nhật thành công');
     } catch (err) {
       console.error("Lỗi cập nhật:", err);
+      alert(err.response?.data?.message || "Lỗi khi cập nhật thẻ");
     }
   }
 
@@ -254,7 +257,7 @@ export default function Tags() {
 
         {/* ACTIONS & FILTER */}
         <div className="flex items-center gap-3">
-          <button onClick={openModal} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 hover:text-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-200">
+          <button onClick={() => { closeModalAndReset(); openModal(); }} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs hover:bg-brand-600 hover:text-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-200">
             <PlusIcon />
             Thêm thẻ
           </button>

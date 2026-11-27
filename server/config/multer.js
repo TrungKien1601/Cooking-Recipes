@@ -124,10 +124,22 @@ const uploadMixed = multer({
 });
 
 // ==========================================
-// EXPORT CẢ 2
+// CẤU HÌNH UPLOAD TẠM VÀO MEMORY CHO SCAN AI (Không tốn I/O ổ đĩa)
+// ==========================================
+const uploadScanMemory = multer({
+    storage: multer.memoryStorage(),
+    fileFilter: imageFileFilter,
+    limits: {
+        fileSize: 15 * 1024 * 1024 // 15MB cho ảnh scan
+    }
+});
+
+// ==========================================
+// EXPORT
 // ==========================================
 module.exports = {
     uploadImage,
     uploadVideo,
-    uploadMixed
+    uploadMixed,
+    uploadScanMemory
 };

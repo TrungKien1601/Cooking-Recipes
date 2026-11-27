@@ -12,7 +12,8 @@ const recipeSchema = new mongoose.Schema({
   servings: { type: Number, default: 1 },
   cookTimeMinutes: { type: Number, default: 30 },
   difficulty: { type: String, enum: ['Dễ', 'Trung bình', 'Khó'], default: 'Trung bình' },
-  status: { type: String, enum: ['Chờ duyệt', 'Đã duyệt', 'Từ chối'], default: 'Chờ duyệt' }, // AI tạo thì cho duyệt luôn
+  status: { type: String, enum: ['Chờ duyệt', 'Đã duyệt', 'Từ chối'], default: 'Chờ duyệt' },
+  rejectionReason: { type: String, default: '' },
   ingredients: [{
     name: { type: String, required: true }, 
     quantity: { type: Number, required: true, default: 0 }, // Default 0 để AI không lỗi

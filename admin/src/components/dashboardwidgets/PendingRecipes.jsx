@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { Link } from "react-router";
 import {
   Table,
   TableBody,
@@ -8,54 +9,105 @@ import {
   TableRow,
 } from "../ui/table";
 import Badge from "../ui/badge/Badge";
+import { Modal } from "../ui/modal";
+import Button from "../ui/button/Button";
 
-export default function PendingRecipes() {
-  const [recipes, setRecipes] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+const REJECT_PRESETS = [
+  "Thiếu hình ảnh hoặc thông tin nguyên liệu rõ ràng",
+  "Nội dung hoặc hình ảnh không phù hợp tiêu chuẩn cộng đồng",
+  "Công thức bị trùng lặp với món ăn đã có sẵn",
+];
 
-  // Lấy token giống cách làm bên file Recipes.jsx
-  const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+export default function PendingRecipes({
+  pendingRecipes: propRecipes,
+  pendingCount,
+  loading: propLoading,
+  onRefresh,
+}) {
+  const [localRecipes, setLocalRecipes] = useState([]);
+  const [localLoading, setLocalLoading] = useState(true);
+  const [processingId, setProcessingId] = useState(null);
+
+  // State modal nhập lý do từ chối
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState("");
+
+  const isControlled = propRecipes !== undefined;
+  const recipes = (isControlled ? propRecipes : localRecipes) || [];
+  const isLoading = isControlled ? Boolean(propLoading) : localLoading;
+
+  const getToken = () => localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
 
   useEffect(() => {
+    if (isControlled) return;
     const fetchPendingRecipes = async () => {
+      const token = getToken();
+      if (!token) {
+        setLocalLoading(false);
+        return;
+      }
       try {
-        const config = { headers: { "x-access-token": token } };
-        // Gọi API lấy danh sách công thức
-        const res = await axios.get('/api/admin/recipe', config);
-        
+        const res = await axios.get('/api/admin/dashboard/stats', {
+          headers: { "x-access-token": token }
+        });
         if (res.data.success) {
-          // Lọc lấy các món đang "Chờ duyệt" và lấy 5 món mới nhất
-          // (Giả sử danh sách trả về đã sắp xếp theo thời gian, nếu chưa bạn có thể sort thêm)
-          const pendingList = (res.data.recipes || [])
-            .filter(r => r.status === "Chờ duyệt")
-            .slice(0, 5); // Giới hạn 5 dòng để bảng không quá dài
-            
-          setRecipes(pendingList);
+          setLocalRecipes(res.data.data?.pendingRecipes || []);
         }
       } catch (err) {
         console.error("Lỗi lấy dữ liệu dashboard:", err);
       } finally {
-        setIsLoading(false);
+        setLocalLoading(false);
       }
     };
 
     fetchPendingRecipes();
-  }, [token]);
+  }, [isControlled]);
+
+  const handleModerate = async (recipeId, status, reason = "") => {
+    const token = getToken();
+    setProcessingId(recipeId);
+    try {
+      const res = await axios.patch(
+        `/api/admin/recipe/${recipeId}/status`,
+        { status, reason },
+        { headers: { "x-access-token": token } }
+      );
+      if (res.data.success) {
+        if (!isControlled) {
+          setLocalRecipes(prev => prev.filter(r => r._id !== recipeId));
+        }
+        if (onRefresh) await onRefresh();
+        setRejectTarget(null);
+        setRejectReason("");
+      } else {
+        alert(res.data.message);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || "Lỗi cập nhật trạng thái");
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pb-3 pt-4 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6">
+    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pb-3 pt-4 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6 h-full flex flex-col">
       <div className="flex flex-col gap-2 mb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-            Công thức chờ duyệt
+            Công thức chờ duyệt {typeof pendingCount === 'number' && pendingCount > 0 ? `(${pendingCount})` : ""}
           </h3>
-          <p className="text-xs text-gray-500 mt-1">Danh sách các món ăn đang đợi xét duyệt</p>
+          <p className="text-xs text-gray-500 mt-1">Duyệt nhanh bài đóng góp và tự động báo về cho người dùng</p>
         </div>
+        <Link
+          to="/admin/recipe-tables"
+          className="text-xs font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
+        >
+          Xem tất cả →
+        </Link>
       </div>
-      
-      <div className="max-w-full overflow-x-auto max-h-[400px] overflow-y-auto custom-scrollbar">
+
+      <div className="max-w-full overflow-x-auto max-h-[360px] overflow-y-auto custom-scrollbar flex-1">
         <Table>
-          {/* Table Header */}
           <TableHeader className="border-gray-100 dark:border-gray-800 border-y sticky top-0 z-10 bg-white dark:bg-gray-900">
             <TableRow>
               <TableCell isHeader className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
@@ -64,47 +116,47 @@ export default function PendingRecipes() {
               <TableCell isHeader className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
                 Người tạo
               </TableCell>
-              <TableCell isHeader className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
-                Thời gian nấu
-              </TableCell>
-              <TableCell isHeader className="py-3 font-medium text-gray-500 text-start text-theme-xs dark:text-gray-400">
+              <TableCell isHeader className="py-3 font-medium text-gray-500 text-center text-theme-xs dark:text-gray-400">
                 Tình trạng
+              </TableCell>
+              <TableCell isHeader className="py-3 font-medium text-gray-500 text-end text-theme-xs dark:text-gray-400">
+                Duyệt nhanh
               </TableCell>
             </TableRow>
           </TableHeader>
 
-          {/* Table Body */}
           <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
             {isLoading ? (
-               <TableRow>
-                 <TableCell colSpan={4} className="py-4 text-center text-gray-500 text-sm">Đang tải dữ liệu...</TableCell>
-               </TableRow>
+              <TableRow>
+                <TableCell colSpan={4} className="py-6 text-center text-gray-500 text-sm">Đang tải dữ liệu...</TableCell>
+              </TableRow>
             ) : recipes.length === 0 ? (
-               <TableRow>
-                 <TableCell colSpan={4} className="py-4 text-center text-gray-500 text-sm">Không có công thức nào đang chờ duyệt.</TableCell>
-               </TableRow>
+              <TableRow>
+                <TableCell colSpan={4} className="py-6 text-center text-gray-500 text-sm">Không có công thức nào đang chờ duyệt.</TableCell>
+              </TableRow>
             ) : (
               recipes.map((product) => (
-                <TableRow key={product._id} className="">
+                <TableRow key={product._id}>
                   <TableCell className="py-3">
                     <div className="flex items-center gap-3">
-                      <div className="h-[50px] w-[50px] overflow-hidden rounded-md border border-gray-100 dark:border-gray-700">
+                      <div className="h-[46px] w-[46px] overflow-hidden rounded-md border border-gray-100 dark:border-gray-700 shrink-0">
                         {product.image ? (
-                            <img
-                              src={`/${product.image}`} // Logic đường dẫn ảnh từ Recipes.jsx
-                              className="h-full w-full object-cover"
-                              alt={product.name}
-                            />
+                          <img
+                            src={product.image.startsWith('http') || product.image.startsWith('/') ? product.image : `/${product.image}`}
+                            className="h-full w-full object-cover"
+                            alt={product.name}
+                            onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }}
+                          />
                         ) : (
-                            <div className="h-full w-full bg-gray-100 flex items-center justify-center text-xs text-gray-400">No img</div>
+                          <div className="h-full w-full bg-gray-100 flex items-center justify-center text-xs text-gray-400">No img</div>
                         )}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-medium text-gray-800 text-theme-sm dark:text-white/90 line-clamp-1">
                           {product.name}
                         </p>
                         <span className="text-gray-500 text-theme-xs dark:text-gray-400">
-                          {product.servings} người ăn
+                          {product.cookTimeMinutes}p • {product.servings} người
                         </span>
                       </div>
                     </div>
@@ -112,16 +164,35 @@ export default function PendingRecipes() {
                   <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
                     {product.author?.username || "Ẩn danh"}
                   </TableCell>
-                  <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
-                    {product.cookTimeMinutes} phút
-                  </TableCell>
-                  <TableCell className="py-3 text-gray-500 text-theme-sm dark:text-gray-400">
-                    <Badge
-                      size="sm"
-                      color="warning" // Vì đang lọc 'Chờ duyệt' nên mặc định là warning
-                    >
+                  <TableCell className="py-3 text-center">
+                    <Badge size="sm" color="warning">
                       {product.status}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="py-3 text-end">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={processingId === product._id}
+                        onClick={() => handleModerate(product._id, 'Đã duyệt')}
+                        title="Duyệt món ăn"
+                        className="px-2.5 py-1 text-xs font-medium rounded-lg bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 disabled:opacity-50"
+                      >
+                        Duyệt
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processingId === product._id}
+                        onClick={() => {
+                          setRejectTarget(product);
+                          setRejectReason("");
+                        }}
+                        title="Từ chối món ăn"
+                        className="px-2.5 py-1 text-xs font-medium rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 disabled:opacity-50"
+                      >
+                        Từ chối
+                      </button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))
@@ -129,6 +200,53 @@ export default function PendingRecipes() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Modal Lý do từ chối */}
+      <Modal isOpen={Boolean(rejectTarget)} onClose={() => setRejectTarget(null)} className="max-w-md m-4">
+        <div className="p-6 bg-white dark:bg-gray-900 rounded-2xl">
+          <h4 className="text-lg font-bold text-gray-800 dark:text-white mb-1">
+            Từ chối công thức
+          </h4>
+          <p className="text-xs text-gray-500 mb-4">
+            Món: <span className="font-semibold text-gray-700 dark:text-gray-300">{rejectTarget?.name}</span>
+          </p>
+
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {REJECT_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setRejectReason(preset)}
+                className="text-left text-xs px-2.5 py-1 rounded-full border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300"
+              >
+                + {preset}
+              </button>
+            ))}
+          </div>
+
+          <textarea
+            rows={3}
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Nhập lý do từ chối để gửi thông báo cho tác giả..."
+            className="w-full p-2.5 text-sm border rounded-xl bg-transparent dark:border-gray-700 dark:text-white outline-none focus:border-brand-500"
+          />
+
+          <div className="flex justify-end gap-2 mt-4">
+            <Button size="sm" variant="outline" onClick={() => setRejectTarget(null)}>
+              Hủy
+            </Button>
+            <Button
+              size="sm"
+              className="bg-red-600 hover:bg-red-700 text-white"
+              disabled={!rejectReason.trim() || processingId === rejectTarget?._id}
+              onClick={() => handleModerate(rejectTarget._id, 'Từ chối', rejectReason)}
+            >
+              {processingId === rejectTarget?._id ? "Đang xử lý..." : "Xác nhận từ chối"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

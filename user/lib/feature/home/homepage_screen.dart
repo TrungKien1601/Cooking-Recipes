@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 // --- IMPORTS ---
+import '../../core/widgets/app_empty_state.dart';
+import '../../core/widgets/shimmer_loading.dart';
 import '../services/auth_service.dart';
 import '../services/recipe_service.dart';
 import '../services/util_service.dart';
@@ -13,6 +14,7 @@ import '../recipe/add_recipe_screen.dart';
 import '../recipe/markdown_recipe_screen.dart';
 import '../recipe/my_recipes_screen.dart';
 import '../recipe/blog_screen.dart';
+import '../recipe/shopping_list_screen.dart';
 import '../scan/pantry_screen.dart';
 import 'settings_screen.dart';
 import 'filter_screen.dart';
@@ -198,8 +200,45 @@ class _HomePageState extends State<HomePage> {
   // UI BUILDERS
   // ============================================================
 
+  int get _currentStackIndex {
+    switch (_selectedIndex) {
+      case 1:
+        return 1;
+      case 3:
+        return 2;
+      case 4:
+        return 3;
+      case 0:
+      default:
+        return 0;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          setState(() => _selectedIndex = 0);
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentStackIndex,
+          children: [
+            _buildHomeTab(),
+            const MyRecipeScreen(isTab: true),
+            const PantryScreen(isTab: true),
+            const SettingsScreen(isTab: true),
+          ],
+        ),
+        bottomNavigationBar: _buildBottomNav(),
+      ),
+    );
+  }
+
+  Widget _buildHomeTab() {
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
@@ -207,9 +246,25 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: primaryBackground,
         appBar: _buildAppBar(),
         endDrawer: _buildAppDrawer(),
-        bottomNavigationBar: _buildBottomNav(),
         body: _isLoadingInitial
-            ? Center(child: CircularProgressIndicator(color: primaryColor))
+            ? const SingleChildScrollView(
+                physics: NeverScrollableScrollPhysics(),
+                child: Column(
+                  children: [
+                    SizedBox(height: 16),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: ShimmerBox(
+                        width: double.infinity,
+                        height: 180,
+                        borderRadius: 20,
+                      ),
+                    ),
+                    SizedBox(height: 24),
+                    RecipeListSkeleton(count: 3),
+                  ],
+                ),
+              )
             : RefreshIndicator(
                 onRefresh: _handleRefresh,
                 color: primaryColor,
@@ -389,7 +444,7 @@ class _HomePageState extends State<HomePage> {
               ),
               boxShadow: [
                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 10,
                     offset: const Offset(0, 5)
                  )
@@ -406,7 +461,7 @@ class _HomePageState extends State<HomePage> {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withOpacity(0.7)
+                          Colors.black.withValues(alpha: 0.7)
                         ]),
                   ),
                 ),
@@ -432,7 +487,7 @@ class _HomePageState extends State<HomePage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: primaryColor.withOpacity(0.9),
+                      color: primaryColor.withValues(alpha: 0.9),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: const [
                          BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
@@ -496,12 +551,16 @@ class _HomePageState extends State<HomePage> {
                       'https://images.unsplash.com/photo-1522075793577-0e6b86be585b?q=80&w=100'),
             ),
           ),
-          _buildDrawerItem(Icons.settings_outlined, "Cài đặt", () async {
-            await Navigator.push(
+          _buildDrawerItem(Icons.shopping_bag_outlined, "Giỏ đi chợ", () {
+            Navigator.pop(context);
+            Navigator.push(
                 context,
                 MaterialPageRoute(
-                    builder: (context) => const SettingsScreen()));
-            _loadUserProfile();
+                    builder: (context) => const ShoppingListScreen()));
+          }),
+          _buildDrawerItem(Icons.settings_outlined, "Cài đặt", () {
+            Navigator.pop(context); // Đóng Drawer
+            setState(() => _selectedIndex = 4); // Chuyển sang Tab Cài đặt
           }),
           _buildDrawerItem(
               Icons.info_outline,
@@ -526,47 +585,86 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildBottomNav() {
-    return BottomNavigationBar(
-      currentIndex: _selectedIndex,
-      type: BottomNavigationBarType.fixed,
-      selectedItemColor: primaryColor,
-      showUnselectedLabels: true,
-      onTap: (i) {
-        if (i == 0) return;
-
-        Widget nextScreen;
-        switch (i) {
-          case 1:
-            nextScreen = const MyRecipeScreen();
-            break;
-          case 2:
-            nextScreen = const AddRecipeScreen();
-            break;
-          case 3:
-            nextScreen = const PantryScreen();
-            break;
-          case 4:
-            nextScreen = const SettingsScreen();
-            break;
-          default:
+    return Container(
+      decoration: BoxDecoration(
+        color: secondaryBackground,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: secondaryBackground,
+        selectedItemColor: primaryColor,
+        unselectedItemColor: secondaryText,
+        selectedLabelStyle:
+            GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12),
+        unselectedLabelStyle: GoogleFonts.inter(fontSize: 11),
+        showUnselectedLabels: true,
+        elevation: 0,
+        onTap: (i) {
+          if (i == 2) {
+            // Nút [+] Thêm công thức mở modal độc lập
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AddRecipeScreen()),
+            ).then((res) {
+              if (res == true) {
+                _fetchAllRecipes();
+              }
+            });
             return;
-        }
-
-        Navigator.push(context,
-                MaterialPageRoute(builder: (context) => nextScreen))
-            .then((_) {
-          if (i == 2 || i == 4) _handleRefresh();
-        });
-      },
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Trang chủ'),
-        BottomNavigationBarItem(icon: Icon(Icons.book), label: 'Của tôi'),
-        BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle, size: 40, color: Color(0xFF568C4C)),
-            label: ''),
-        BottomNavigationBarItem(icon: Icon(Icons.kitchen), label: 'Tủ lạnh'),
-        BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Cài đặt'),
-      ],
+          }
+          if (_selectedIndex != i) {
+            setState(() => _selectedIndex = i);
+          }
+        },
+        items: [
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home_rounded),
+            label: 'Trang chủ',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.book_outlined),
+            activeIcon: Icon(Icons.menu_book_rounded),
+            label: 'Của tôi',
+          ),
+          BottomNavigationBarItem(
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: primaryColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryColor.withValues(alpha: 0.35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.add, size: 26, color: Colors.white),
+            ),
+            label: '',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.kitchen_outlined),
+            activeIcon: Icon(Icons.kitchen_rounded),
+            label: 'Tủ lạnh',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.settings_outlined),
+            activeIcon: Icon(Icons.settings_rounded),
+            label: 'Cài đặt',
+          ),
+        ],
+      ),
     );
   }
 
@@ -641,11 +739,34 @@ class _HomePageState extends State<HomePage> {
         .toList();
 
     if (filtered.isEmpty) {
-      return Padding(
-          padding: const EdgeInsets.all(40),
-          child: Center(
-              child: Text("Không tìm thấy món ăn",
-                  style: GoogleFonts.inter(color: secondaryText))));
+      if (_searchQuery.isNotEmpty) {
+        return AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: "Không tìm thấy món ăn",
+          description:
+              "Không có công thức nào phù hợp với \"$_searchQuery\". Hãy thử tìm món khác nhé!",
+          buttonText: "Xóa tìm kiếm",
+          onButtonPressed: () {
+            _searchController.clear();
+            setState(() => _searchQuery = "");
+          },
+        );
+      }
+      final bool isFilterActive = _currentFilters.values.any((l) => l.isNotEmpty);
+      return AppEmptyState(
+        icon: Icons.restaurant_menu_rounded,
+        title: "Chưa có công thức nào",
+        description: isFilterActive
+            ? "Không có công thức nào phù hợp với bộ lọc đã chọn."
+            : "Hiện chưa có công thức nấu ăn nào được chia sẻ.",
+        buttonText: isFilterActive ? "Đặt lại bộ lọc" : "Tải lại danh sách",
+        onButtonPressed: () {
+          if (isFilterActive) {
+            setState(() => _currentFilters = {});
+          }
+          _fetchAllRecipes();
+        },
+      );
     }
 
     return ListView.builder(

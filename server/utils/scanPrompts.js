@@ -1,149 +1,231 @@
 // utils/scanPrompts.js
+const { SchemaType } = require("@google/generative-ai");
 
 const getTodayDate = () => new Date().toISOString().split('T')[0];
 
-// 1. BARCODE PROMPT
-const getBarcodePrompt = (barcode, productName = null) => {
-  if (productName) {
-    return `
-    Sản phẩm: "${productName}" (Barcode: ${barcode}).
-    VAI TRÒ: Chuyên gia dinh dưỡng và quản lý kho.
-    NHIỆM VỤ: Phân tích sản phẩm này để lưu vào kho.
-    
-    OUTPUT JSON (Chỉ trả về JSON):
-    { 
-      "found": true, 
-      "is_food": true, 
-      "name": "${productName}", 
-      "category": "Hãy tự chọn 1 trong: [Thịt, Hải sản, Rau củ, Trái cây, Trứng/Sữa, Gia vị/Đồ khô, Đồ uống, Khác]", 
-      "image_url": "", 
-      "unit": "gói/chai/hộp", 
-      "storage": "Tủ bếp/Ngăn mát", 
-      "nutrients": { "calories": 0, "fat": 0, "carbs": 0, "protein": 0 }, 
-      "description": "Mô tả ngắn gọn về sản phẩm" 
-    }`;
-  }
-  return `Barcode "${barcode}". Return { "found": false } if unknown.`;
+// =================================================================
+// 1. GEMINI STRUCTURED OUTPUT SCHEMAS
+// =================================================================
+
+const barcodeSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    found: { type: SchemaType.BOOLEAN },
+    is_food: { type: SchemaType.BOOLEAN },
+    name: { type: SchemaType.STRING },
+    category: { 
+      type: SchemaType.STRING,
+      description: "Chọn 1 trong: Thịt, Hải sản, Rau củ, Trái cây, Trứng/Sữa, Gia vị/Đồ khô, Đồ uống, Khác"
+    },
+    image_url: { type: SchemaType.STRING },
+    unit: { type: SchemaType.STRING, description: "hộp, gói, chai, lon, cái, kg" },
+    storage: { 
+      type: SchemaType.STRING,
+      description: "Ngăn mát, Ngăn đông, hoặc Tủ bếp"
+    },
+    nutrients: {
+      type: SchemaType.OBJECT,
+      properties: {
+        calories: { type: SchemaType.NUMBER, description: "kcal" },
+        fat: { type: SchemaType.NUMBER, description: "g" },
+        carbs: { type: SchemaType.NUMBER, description: "g" },
+        protein: { type: SchemaType.NUMBER, description: "g" }
+      },
+      required: ["calories", "fat", "carbs", "protein"]
+    },
+    description: { type: SchemaType.STRING }
+  },
+  required: ["found", "is_food", "name", "category", "unit", "storage", "nutrients"]
 };
 
-// 2. IMAGE SCAN PROMPT
+const imageScanSchema = {
+  type: SchemaType.ARRAY,
+  description: "Danh sách nguyên liệu thực phẩm nhận diện được trong ảnh",
+  items: {
+    type: SchemaType.OBJECT,
+    properties: {
+      name: { 
+        type: SchemaType.STRING,
+        description: "Tên nguyên liệu tiếng Việt chuẩn, viết hoa chữ cái đầu (VD: Cà chua, Thịt ba chỉ)"
+      },
+      category: { 
+        type: SchemaType.STRING,
+        description: "Thịt, Hải sản, Rau củ, Trái cây, Trứng/Sữa, Gia vị, hoặc Khác"
+      },
+      quantity: { 
+        type: SchemaType.NUMBER,
+        description: "Số lượng ước lượng (VD: 2)"
+      },
+      unit: { 
+        type: SchemaType.STRING,
+        description: "Đơn vị tự nhiên: củ, quả, trái, con, bó, kg, g, cái, hộp"
+      },
+      weight: { 
+        type: SchemaType.NUMBER,
+        description: "Khối lượng ước tính tính theo gram (g)"
+      },
+      calories: { 
+        type: SchemaType.NUMBER,
+        description: "Năng lượng ước tính tính theo kcal"
+      },
+      expiryDate: { 
+        type: SchemaType.STRING,
+        description: "Hạn sử dụng định dạng YYYY-MM-DD"
+      },
+      storage: { 
+        type: SchemaType.STRING,
+        description: "Ngăn mát, Ngăn đông, hoặc Tủ bếp"
+      },
+      image_url: { type: SchemaType.STRING },
+      note: { 
+        type: SchemaType.STRING,
+        description: "Mẹo bảo quản nhanh"
+      }
+    },
+    required: ["name", "category", "quantity", "unit", "weight", "calories", "expiryDate", "storage"]
+  }
+};
+
+const recipeSuggestionSchema = {
+  type: SchemaType.ARRAY,
+  description: "Danh sách các món ăn gợi ý",
+  items: {
+    type: SchemaType.OBJECT,
+    properties: {
+      name: { type: SchemaType.STRING, description: "Tên món ăn tiếng Việt đậm chất gia đình" },
+      description: { type: SchemaType.STRING, description: "Mô tả hương vị món ăn ngắn gọn (20-30 từ)" },
+      cooking_time: { type: SchemaType.STRING, description: "Thời gian nấu ước tính (VD: 15 phút, 30 phút)" },
+      difficulty: { type: SchemaType.STRING, description: "Dễ, Trung bình, hoặc Khó" },
+      calories: { type: SchemaType.NUMBER, description: "Tổng calo ước tính cho 1 khẩu phần (kcal)" },
+      macros: {
+        type: SchemaType.OBJECT,
+        properties: {
+          protein: { type: SchemaType.NUMBER, description: "Grams protein" },
+          carbs: { type: SchemaType.NUMBER, description: "Grams carbs" },
+          fat: { type: SchemaType.NUMBER, description: "Grams fat" }
+        },
+        required: ["protein", "carbs", "fat"]
+      },
+      all_ingredients: { 
+        type: SchemaType.ARRAY, 
+        items: { type: SchemaType.STRING },
+        description: "Tất cả nguyên liệu cần thiết bao gồm cả gia vị"
+      },
+      ingredients_used: { 
+        type: SchemaType.ARRAY, 
+        items: { type: SchemaType.STRING },
+        description: "Nguyên liệu đã dùng từ danh sách người dùng đang có"
+      },
+      ingredients_missing: { 
+        type: SchemaType.ARRAY, 
+        items: { type: SchemaType.STRING },
+        description: "Gia vị hoặc nguyên liệu phụ còn thiếu cần mua thêm"
+      },
+      steps: { 
+        type: SchemaType.ARRAY, 
+        items: { type: SchemaType.STRING },
+        description: "Các bước nấu chi tiết theo thứ tự"
+      },
+      chef_tips: { 
+        type: SchemaType.STRING,
+        description: "Mẹo nhỏ của đầu bếp giúp món ăn thơm ngon và dậy mùi hơn"
+      }
+    },
+    required: ["name", "description", "cooking_time", "difficulty", "calories", "macros", "all_ingredients", "ingredients_used", "steps"]
+  }
+};
+
+// =================================================================
+// 2. PROMPT BUILDERS (WITH INPUT DELIMITERS & NO ROLE CONFLICTS)
+// =================================================================
+
+const getBarcodePrompt = (barcode, productName = null) => {
+  return `
+VAI TRÒ: Chuyên gia dinh dưỡng và quản lý thực phẩm gia đình.
+NHIỆM VỤ: Phân tích thông tin sản phẩm từ mã vạch để lưu trữ thông minh vào kho thực phẩm.
+
+<barcode>${barcode}</barcode>
+<product_name>${productName || "Chưa rõ tên"}</product_name>
+
+QUY TẮC:
+1. Nếu tên sản phẩm rõ ràng, hãy ước tính danh mục, đơn vị lưu kho, vị trí bảo quản (Ngăn mát/Ngăn đông/Tủ bếp) và bảng giá trị dinh dưỡng cơ bản.
+2. Nếu không xác định được hoặc sản phẩm không phải thực phẩm ăn uống, đặt found: false, is_food: false.
+`;
+};
+
 const getImageScanPrompt = (detectedHints = []) => {
   const today = getTodayDate();
   const hintsText = detectedHints.length > 0 
-    ? `THÔNG TIN THAM KHẢO TỪ HỆ THỐNG KHÁC (CÓ THỂ SAI): "${detectedHints.join(", ")}".`
-    : "";
+    ? detectedHints.join(", ")
+    : "Không có gợi ý phụ trợ";
 
   return `
-  VAI TRÒ: Chuyên gia thực phẩm và đi chợ người Việt Nam.
-  NHIỆM VỤ: Nhìn ảnh và xác định chính xác các nguyên liệu.
-  
-  ${hintsText}
-  
-  CHIẾN THUẬT NHẬN DIỆN (CHAIN OF THOUGHT):
-  1. Nhìn kỹ ảnh thật: Đừng tin hoàn toàn vào "THÔNG TIN THAM KHẢO". Nếu ảnh là "Con mực" mà tham khảo bảo là "Bí đao" -> Hãy chọn "Con mực".
-  2. Xác định đơn vị tự nhiên:
-     - Rau củ tròn (Hành, Tỏi, Khoai...): Dùng đơn vị "củ".
-     - Trái cây/Rau quả (Bí, Cà, Chanh...): Dùng đơn vị "trái" hoặc "quả".
-     - Hải sản nguyên con (Mực, Cá, Tôm...): Dùng đơn vị "con".
-     - Rau lá (Cải, Muống...): Dùng đơn vị "bó".
-     - Thịt tảng: Dùng đơn vị "kg".
-     -> Ưu tiên đơn vị đếm được (củ/trái/con) trước, bí quá mới dùng "kg" hoặc "cái".
+VAI TRÒ: Chuyên gia thẩm định thực phẩm và đi chợ truyền thống Việt Nam.
+NHIỆM VỤ: Quan sát ảnh thực tế và trích xuất danh sách tất cả các nguyên liệu thực phẩm có trong ảnh.
 
-  QUY TẮC HẠN SỬ DỤNG (TÍNH TỪ ${today}):
-  - Thịt/Cá tươi: +2 ngày.
-  - Rau lá: +4 ngày.
-  - Củ/Quả: +10 ngày.
-  - Đồ khô: +6 tháng.
+<reference_hints>
+${hintsText}
+</reference_hints>
 
-  OUTPUT JSON ARRAY:
-  [{ 
-    "name": "Tên tiếng Việt (Viết hoa chữ cái đầu)", 
-    "category": "Thịt/Hải sản/Rau củ/Trái cây/Gia vị...", 
-    "quantity": 1, 
-    "unit": "củ/trái/con/bó/kg/hộp", 
-    "weight": 0, 
-    "calories": 100, 
-    "expiryDate": "YYYY-MM-DD", 
-    "storage": "Ngăn mát/Ngăn đông/Tủ bếp", 
-    "image_url": "",
-    "note": "Gợi ý bảo quản nhanh"
-  }]
-  `;
+CHIẾN THUẬT NHẬN DIỆN (CHAIN OF THOUGHT):
+1. QUAN SÁT THỰC TẾ: Ưu tiên nhận diện trực quan từ ảnh. Chỉ dùng gợi ý phụ trợ làm tham chiếu, không bị chi phối nếu gợi ý sai lệch so với ảnh thật.
+2. ĐƠN VỊ TỰ NHIÊN:
+   - Củ (Hành, Tỏi, Khoai, Gừng...): Dùng đơn vị "củ".
+   - Quả/Trái (Cà chua, Dưa leo, Chanh, Bí, Ớt...): Dùng đơn vị "trái" hoặc "quả".
+   - Động vật nguyên con (Cá, Tôm, Mực, Cua...): Dùng đơn vị "con".
+   - Rau lá xanh (Rau muống, Cải, Mồng tơi...): Dùng đơn vị "bó".
+   - Thịt tươi cắt miếng: Dùng đơn vị "g" hoặc "kg".
+3. HẠN BẢO QUẢN ƯỚC TÍNH (Tính từ ngày hôm nay ${today}):
+   - Thịt, cá, hải sản tươi: +2 ngày.
+   - Rau lá: +4 ngày.
+   - Củ/Quả vỏ dày: +10 ngày.
+   - Đồ khô, đồ hộp: +180 ngày.
+4. NƠI BẢO QUẢN TỐI ƯU:
+   - Thịt/cá sống: "Ngăn đông" hoặc "Ngăn mát"
+   - Rau tươi, trứng, sữa: "Ngăn mát"
+   - Gia vị, đồ khô, hành tỏi: "Tủ bếp"
+`;
 };
 
-// 3. RECIPE SUGGESTION PROMPT (Đã Fix JSON Example để tránh lỗi)
-const getRecipeSuggestionPrompt = (ingredients, userContext = "", excludedRecipes = [], count = 5) => {
-  const listStr = Array.isArray(ingredients) ? ingredients.join(", ") : ingredients;
+const getRecipeSuggestionPrompt = (ingredients, userContext = "", excludedRecipes = [], count = 4) => {
+  const listStr = Array.isArray(ingredients) ? ingredients.join(", ") : (ingredients || "Thực phẩm có sẵn");
   
   const avoidStr = excludedRecipes.length > 0 
-      ? `⛔️ TRÁNH TRÙNG: Không gợi ý các món: "${excludedRecipes.join(", ")}".` 
+      ? `\n<avoid_recipes>${excludedRecipes.join(", ")}</avoid_recipes>\n` 
       : "";
 
   return `
-  NGUYÊN LIỆU HIỆN CÓ: "${listStr}".
-  CONTEXT: "${userContext}".
-  
-  VAI TRÒ: Bếp trưởng nhà hàng Cơm Niêu Việt Nam lâu năm.
-  NHIỆM VỤ: Gợi ý ${count} món ăn ĐẬM CHẤT CƠM NHÀ, DÂN DÃ, HỢP KHẨU VỊ NGƯỜI VIỆT từ nguyên liệu trên.
+VAI TRÒ: Bếp trưởng món Việt am hiểu ẩm thực gia đình dân dã, thực tế và lành mạnh.
+NHIỆM VỤ: Gợi ý đúng ${count} món ăn Việt Nam thơm ngon, dễ nấu, tối ưu hóa nguyên liệu đang có sẵn.
 
-  ${avoidStr}
-  VAI TRÒ: Tổng quản bếp trưởng thực tế & thông minh.
-  NHIỆM VỤ: Xây dựng thực đơn 4 món ngon, tối ưu hóa nguyên liệu đang có.
+<available_ingredients>
+${listStr}
+</available_ingredients>
 
-  🧠 CHIẾN THUẬT TƯ DUY (CHAIN OF THOUGHT):
-  1. SÀNG LỌC (Filtering):
-     - Nếu danh sách quá dài (>5 món): Hãy ưu tiên dùng Đồ tươi sống (Thịt/Cá/Rau) trước vì dễ hỏng. Đồ khô/Snack để lại sau.
-     - Tìm "Cặp đôi hoàn hảo": Ghép Đạm + Rau có sẵn (VD: Có Sườn & Bầu -> Canh sườn bầu).
-  
-  2. PHÂN BỔ (Distribution):
-     - Đừng dồn hết vào 1 món. Hãy chia ra: 1 Món Mặn chủ lực, 1 Món Canh/Xào, 1 Món phụ.
-     - Nếu có nhiều loại Đạm (VD: Cá & Thịt), hãy chia ra mỗi món dùng 1 loại.
+<user_context>
+${userContext || "Bữa cơm gia đình hàng ngày"}
+</user_context>
+${avoidStr}
 
-  ⛔️ QUY TẮC CẤM TUYỆT ĐỐI (STRICT RULES):
-  1. KHÔNG BỊA NGUYÊN LIỆU CHÍNH (NO Ghost Ingredients):
-     - Không thấy "Bò" -> CẤM gợi ý món Bò.
-     - Không thấy "Gà" -> CẤM gợi ý món Gà.
-     - Chỉ được dùng: Nguyên liệu trong list + Gia vị cơ bản (Mắm, Muối, Đường, Dầu, Hành, Tỏi, Tiêu, Ớt).
-  
-  2. XỬ LÝ KHI THIẾU:
-     - Nếu thiếu rau gia vị (Hành lá, Ngò...) -> Cứ gợi ý món và ghi vào "ingredients_missing".
-     - Đừng vì thiếu hành lá mà đổi sang làm món khác không liên quan.
-
-  ⚠️ YÊU CẦU BẮT BUỘC VỀ SỐ LIỆU (QUAN TRỌNG):
-  1. THỜI GIAN NẤU: Phải ước lượng chính xác (VD: Trứng chiên 10 phút, Kho thịt 45 phút). KHÔNG mặc định 30 phút.
-  2. DINH DƯỠNG: Phải ước tính con số cụ thể cho 1 khẩu phần ăn trung bình. TUYỆT ĐỐI KHÔNG ĐỂ 0. Nếu không rõ, hãy ước lượng dựa trên dữ liệu khoa học.
-  3. ĐỘ KHÓ: Dễ / Trung bình / Khó.
-
-  OUTPUT FORMAT (JSON ARRAY ONLY ):
-  [
-    {
-      "name": "Tên món ăn (Tiếng Việt)",
-      "description": "Mô tả ngắn hấp dẫn khoảng 20 từ.",
-      "cooking_time": "15 phút", 
-      "difficulty": "Dễ",
-      "calories": 350, Lưu ý: phải tính kcalo ra
-      "macros": { 
-          "protein": 15, 
-          "carbs": 40, 
-          "fat": 10 
-      },
-      "all_ingredients": ["Nguyên liệu A", "Nguyên liệu B", "Gia vị cơ bản"],
-      "ingredients_used": ["${listStr}"], 
-      "ingredients_missing": ["Các loại rau thơm hoặc gia vị còn thiếu"], 
-      "steps": [
-        "Bước 1: Sơ chế nguyên liệu...", 
-        "Bước 2: Chế biến...",
-        "Bước 3: Hoàn thiện..."
-      ],
-      "chef_tips": "Mẹo nhỏ để món này ngon hơn (VD: Khử tanh bằng rượu...)"
-    }
-  ]
-  `;
+🧠 CHIẾN THUẬT NẤU NƯỚNG & NGUYÊN TẮC BẮT BUỘC:
+1. ƯU TIÊN TIÊU THỤ: Ưu tiên dùng các nguyên liệu tươi sống dễ hỏng (thịt, cá, rau lá) trước, đồ khô và gia vị dùng sau.
+2. PHỐI HỢP HỢP VỊ: Ghép đạm + rau/củ sẵn có theo văn hóa ẩm thực Việt (VD: Canh sườn nấu bí, Thịt kho trứng, Trứng chiên cà chua).
+3. CÂN BỐ THỰC ĐƠN: Chia đều các món thành món chính đậm vị, món canh thanh nhiệt hoặc món xào nhanh.
+4. KHÔNG BỊA NGUYÊN LIỆU CHÍNH (NO Ghost Ingredients):
+   - Không thấy thịt bò thì KHÔNG gợi ý món bò.
+   - Không thấy cá thì KHÔNG gợi ý món cá.
+   - Chỉ được dùng nguyên liệu có sẵn + gia vị cơ bản gia đình (dầu ăn, mắm, muối, đường, tiêu, hành tỏi).
+5. DINH DƯỠNG & THỜI GIAN:
+   - Ước lượng thời gian nấu thực tế (VD: Trứng chiên 10-15 phút, Thịt kho 35-45 phút).
+   - Tính toán chỉ số calo (kcal) và macro (protein, carbs, fat) cụ thể cho 1 khẩu phần ăn, không để số 0.
+`;
 };
 
-
 module.exports = { 
-    getBarcodePrompt, 
-    getImageScanPrompt, 
-    getRecipeSuggestionPrompt
+  barcodeSchema,
+  imageScanSchema,
+  recipeSuggestionSchema,
+  getBarcodePrompt, 
+  getImageScanPrompt, 
+  getRecipeSuggestionPrompt
 };

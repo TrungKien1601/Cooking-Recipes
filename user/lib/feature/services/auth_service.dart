@@ -1,40 +1,33 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:http_parser/http_parser.dart'; // Cần cho upload ảnh
 
+import '../../core/constants/api_endpoints.dart';
+import '../../core/network/api_client.dart';
+import '../../core/services/storage_service.dart';
+
+/// Adapter cho AuthService cũ để tương thích 100% với các màn hình hiện hữu
+/// trong khi chuyển dịch hoàn toàn sang tầng Network Dio & StorageService mới.
 class AuthService {
-  // Singleton pattern
   static final AuthService _instance = AuthService._internal();
   factory AuthService() => _instance;
   AuthService._internal();
 
-  // ⚠️ QUAN TRỌNG: Kiểm tra lại server.js xem bạn mount route là gì?
-  // Nếu server.js: app.use('/api/users', userRoute) -> thì url là .../api/users
-  final String baseUrl = "https://erythroblastotic-tonya-affrontedly.ngrok-free.dev/api/auth";
-
+  final ApiClient _apiClient = ApiClient();
+  final StorageService _storage = StorageService.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email']);
 
-  // --- HELPER: LẤY TOKEN ---
-  Future<String?> _getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
-  }
+  String get baseUrl => ApiEndpoints.baseUrl.replaceAll('/api', '');
+  String get domain => ApiEndpoints.baseUrl.replaceAll('/api', '');
 
   // --- HELPER: LƯU SESSION ---
   Future<void> _saveSession(String token, String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token', token);
-    await prefs.setString('userId', userId);
+    await _storage.saveSession(token: token, userId: userId);
     print("✅ Session Saved: $userId");
   }
 
-  // --- HELPER: CLEAR SESSION (LOGOUT) ---
+  // --- HELPER: LOGOUT ---
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.clear();
+    await _storage.clearSession();
     try {
       await _googleSignIn.signOut();
     } catch (e) {
@@ -43,106 +36,93 @@ class AuthService {
     print("👋 Logged out");
   }
 
-  // 🔥 CORE: HÀM GỌI API CHUNG
-  Future<Map<String, dynamic>> _request(
-    String method,
-    String endpoint, {
-    Map<String, dynamic>? body,
-    bool requiresAuth = false,
-  }) async {
-    try {
-      final uri = Uri.parse('$baseUrl$endpoint');
-      
-      // 1. Chuẩn bị Headers
-      Map<String, String> headers = {
-        'Content-Type': 'application/json',
-        "ngrok-skip-browser-warning": "true", // Chống màn hình warning của Ngrok
-      };
-
-      // 2. Tự động gắn Token
-      if (requiresAuth) {
-        final token = await _getToken();
-        if (token != null) {
-          headers['Authorization'] = 'Bearer $token';
-        } else {
-          // Nếu yêu cầu Auth mà không có Token -> Logout luôn
-          return {'success': false, 'message': 'Bạn chưa đăng nhập'};
-        }
-      }
-
-      // 3. Gọi API
-      http.Response response;
-      if (method == 'POST') {
-        response = await http.post(uri, headers: headers, body: jsonEncode(body));
-      } else if (method == 'PUT') {
-        response = await http.put(uri, headers: headers, body: jsonEncode(body));
-      } else {
-        response = await http.get(uri, headers: headers);
-      }
-
-      final data = jsonDecode(response.body);
-
-      // 4. Xử lý kết quả chung
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return {'success': true, ...data}; // Merge data server trả về vào
-      } else if (response.statusCode == 401) {
-        // Token hết hạn hoặc không hợp lệ
-        await logout();
-        return {'success': false, 'message': 'Phiên đăng nhập hết hạn'};
-      } else {
-        return {'success': false, 'message': data['message'] ?? 'Lỗi server'};
-      }
-    } catch (e) {
-      print("❌ API Error [$endpoint]: $e");
-      return {'success': false, 'message': 'Lỗi kết nối server'};
-    }
-  }
-
   // ==========================================================
   // 1. AUTHENTICATION
   // ==========================================================
 
   Future<Map<String, dynamic>> loginWithGoogle() async {
     try {
-      await _googleSignIn.signOut(); // Đảm bảo chọn tài khoản mới
+      await _googleSignIn.signOut();
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       if (googleUser == null) return {'success': false, 'message': 'Hủy đăng nhập'};
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       if (googleAuth.idToken == null) return {'success': false, 'message': 'Lỗi ID Token Google'};
 
-      // Backend route: POST /google-login
-      final result = await _request('POST', '/google-login', body: {"idToken": googleAuth.idToken});
+      final response = await _apiClient.post<dynamic>(
+        ApiEndpoints.googleLogin,
+        data: {"idToken": googleAuth.idToken},
+      );
 
-      if (result['success']) {
-        // Lưu ý: Backend trả về user._id nằm trong object data hoặc trực tiếp
-        String uId = result['userId'] ?? result['data']['_id'];
-        await _saveSession(result['token'], uId);
+      final rawData = response.data;
+      if (response.success && rawData != null) {
+        final Map<String, dynamic> result = rawData is Map<String, dynamic>
+            ? Map<String, dynamic>.from(rawData)
+            : {'data': rawData};
+
+        final String uId = (result['userId'] ?? (result['data'] is Map ? result['data']['_id'] : null) ?? '').toString();
+        final String token = (result['token'] ?? '').toString();
+        if (token.isNotEmpty) {
+          await _saveSession(token, uId);
+        }
+        return {'success': true, ...result};
       }
-      return result;
+      return {'success': false, 'message': response.message};
     } catch (e) {
       return {'success': false, 'message': 'Google Auth Error: $e'};
     }
   }
 
   Future<Map<String, dynamic>> signInWithEmail(String email, String password) async {
-    // Backend route: POST /login
-    final result = await _request('POST', '/login', body: {'email': email, 'password': password});
-    if (result['success']) {
-      String uId = result['userId'] ?? result['data']['_id'];
-      await _saveSession(result['token'], uId);
+    try {
+      final response = await _apiClient.post<dynamic>(
+        ApiEndpoints.login,
+        data: {'email': email.trim(), 'password': password},
+      );
+
+      final rawData = response.data;
+      if (response.success && rawData != null) {
+        final Map<String, dynamic> result = rawData is Map<String, dynamic>
+            ? Map<String, dynamic>.from(rawData)
+            : {'data': rawData};
+
+        final String uId = (result['userId'] ?? (result['data'] is Map ? result['data']['_id'] : null) ?? '').toString();
+        final String token = (result['token'] ?? '').toString();
+        if (token.isNotEmpty) {
+          await _saveSession(token, uId);
+        }
+        return {'success': true, ...result};
+      }
+      return {'success': false, 'message': response.message};
+    } catch (e) {
+      return {'success': false, 'message': e.toString().replaceFirst('Exception: ', '')};
     }
-    return result;
   }
 
   Future<Map<String, dynamic>> verifyAndRegister(Map<String, dynamic> data) async {
-    // Backend route: POST /register
-    final result = await _request('POST', '/register', body: data);
-    if (result['success']) {
-      String uId = result['userId'] ?? result['data']['_id'];
-      await _saveSession(result['token'], uId);
+    try {
+      final response = await _apiClient.post<dynamic>(
+        ApiEndpoints.register,
+        data: data,
+      );
+
+      final rawData = response.data;
+      if (response.success && rawData != null) {
+        final Map<String, dynamic> result = rawData is Map<String, dynamic>
+            ? Map<String, dynamic>.from(rawData)
+            : {'data': rawData};
+
+        final String uId = (result['userId'] ?? (result['data'] is Map ? result['data']['_id'] : null) ?? '').toString();
+        final String token = (result['token'] ?? '').toString();
+        if (token.isNotEmpty) {
+          await _saveSession(token, uId);
+        }
+        return {'success': true, ...result};
+      }
+      return {'success': false, 'message': response.message};
+    } catch (e) {
+      return {'success': false, 'message': e.toString().replaceFirst('Exception: ', '')};
     }
-    return result;
   }
 
   // ==========================================================
@@ -150,15 +130,27 @@ class AuthService {
   // ==========================================================
 
   Future<bool> sendOtp({String? email, String type = 'register'}) async {
-    final result = await _request('POST', '/send-otp', body: {'email': email, 'type': type});
-    return result['success'];
+    try {
+      final response = await _apiClient.post<dynamic>(
+        ApiEndpoints.sendOtp,
+        data: {'email': email?.trim(), 'type': type},
+      );
+      return response.success;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> resetPasswordWithOTP(String email, String otp, String newPassword) async {
-    final result = await _request('POST', '/reset-password', body: {
-      "email": email, "otp": otp, "newPassword": newPassword
-    });
-    return result['success'];
+    try {
+      final response = await _apiClient.post<dynamic>(
+        ApiEndpoints.resetPassword,
+        data: {"email": email.trim(), "otp": otp.trim(), "newPassword": newPassword},
+      );
+      return response.success;
+    } catch (_) {
+      return false;
+    }
   }
 
   // ==========================================================
@@ -166,45 +158,46 @@ class AuthService {
   // ==========================================================
 
   Future<Map<String, dynamic>?> getUserProfile() async {
-    // Backend route: GET /profile
-    final result = await _request('GET', '/profile', requiresAuth: true);
-    return result['success'] ? result['data'] : null;
+    try {
+      final response = await _apiClient.get<dynamic>(ApiEndpoints.getProfile);
+      if (response.success && response.data != null) {
+        if (response.data is Map<String, dynamic>) {
+          final data = response.data as Map<String, dynamic>;
+          return data['data'] is Map<String, dynamic> ? data['data'] as Map<String, dynamic> : data;
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> updateUserProfile(Map<String, dynamic> updateData) async {
-    // Backend route: PUT /profile
-    final result = await _request('PUT', '/profile', body: updateData, requiresAuth: true);
-    return result['success'];
+    try {
+      final response = await _apiClient.put<dynamic>(
+        ApiEndpoints.updateProfile,
+        data: updateData,
+      );
+      return response.success;
+    } catch (_) {
+      return false;
+    }
   }
 
-  // Upload Avatar dùng MultipartRequest riêng
   Future<String?> uploadAvatar(File imageFile) async {
     try {
-      // Backend route: POST /avatar
-      var uri = Uri.parse('$baseUrl/avatar');
-      var request = http.MultipartRequest('POST', uri);
-
-      final token = await _getToken();
-      if (token != null) request.headers['Authorization'] = 'Bearer $token';
-      request.headers['ngrok-skip-browser-warning'] = 'true';
-
-      String extension = imageFile.path.split('.').last.toLowerCase();
-      String subType = (extension == 'jpg' || extension == 'jpeg') ? 'jpeg' : 'png';
-      
-      var multipartFile = await http.MultipartFile.fromPath(
-        'image',
-        imageFile.path,
-        contentType: MediaType('image', subType),
+      final response = await _apiClient.uploadFile<dynamic>(
+        ApiEndpoints.uploadAvatar,
+        fileKey: 'avatar',
+        file: imageFile,
       );
-      request.files.add(multipartFile);
 
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode == 200 && data['success'] == true) {
-        // Backend trả về: { success: true, filePath: "..." } hoặc user object
-        return data['filePath'] ?? data['data']['image'];
+      if (response.success && response.data != null) {
+        final data = response.data;
+        if (data is Map<String, dynamic>) {
+          return (data['filePath'] ?? (data['data'] is Map ? data['data']['image'] : null) ?? data['image'])?.toString();
+        }
+        return data.toString();
       }
       return null;
     } catch (e) {
@@ -218,38 +211,57 @@ class AuthService {
   // ==========================================================
 
   Future<Map<String, List<String>>> getSurveyOptions() async {
-    // Backend route: GET /survey-options
-    final result = await _request('GET', '/survey-options', requiresAuth: true); // Nên để auth
-    
-    if (result['success'] && result['data'] != null) {
-      final data = result['data'];
-      return {
-        'healthConditions': List<String>.from(data['healthConditions'] ?? []),
-        'habits': List<String>.from(data['habits'] ?? []),
-        'goals': List<String>.from(data['goals'] ?? []),
-        'diets': List<String>.from(data['diets'] ?? []),
-        'exclusions': List<String>.from(data['exclusions'] ?? []),
-      };
+    try {
+      final response = await _apiClient.get<dynamic>('/auth/survey-options');
+      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
+        final rawData = response.data as Map<String, dynamic>;
+        final data = rawData['data'] is Map<String, dynamic> ? rawData['data'] as Map<String, dynamic> : rawData;
+        return {
+          'healthConditions': List<String>.from(data['healthConditions'] ?? []),
+          'habits': List<String>.from(data['habits'] ?? []),
+          'goals': List<String>.from(data['goals'] ?? []),
+          'diets': List<String>.from(data['diets'] ?? []),
+          'exclusions': List<String>.from(data['exclusions'] ?? []),
+        };
+      }
+      return _getFallbackOptions();
+    } catch (_) {
+      return _getFallbackOptions();
     }
-    return _getFallbackOptions();
   }
 
-  // Hàm này giờ trả về cả Nutrition + Filtered Recipes
   Future<Map<String, dynamic>?> submitSurvey(Map<String, dynamic> formData) async {
-    // Backend route: POST /survey
-    final result = await _request('POST', '/survey', body: formData, requiresAuth: true);
-    
-    // Result data bao gồm: { nutrition, recommendations, filteredRecipes, ... }
-    return result['success'] ? result['data'] : null;
-  }
-  
-  Future<Map<String, dynamic>?> getMealSuggestions() async {
-    // Backend route: GET /meal-suggestions
-    final result = await _request('GET', '/meal-suggestions', requiresAuth: true);
-    return result['success'] ? result['data'] : null;
+    try {
+      final response = await _apiClient.post<dynamic>(
+        ApiEndpoints.completeSurvey,
+        data: formData,
+      );
+      if (response.success && response.data != null) {
+        await _storage.setIsSurveyDone(true);
+        if (response.data is Map<String, dynamic>) {
+          final data = response.data as Map<String, dynamic>;
+          return data['data'] is Map<String, dynamic> ? data['data'] as Map<String, dynamic> : data;
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
-  // Fallback data khi server lỗi hoặc mất mạng
+  Future<Map<String, dynamic>?> getMealSuggestions() async {
+    try {
+      final response = await _apiClient.get<dynamic>('/auth/meal-suggestions');
+      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
+        final data = response.data as Map<String, dynamic>;
+        return data['data'] is Map<String, dynamic> ? data['data'] as Map<String, dynamic> : data;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Map<String, List<String>> _getFallbackOptions() {
     return {
       'healthConditions': ['Tiểu đường', 'Cao huyết áp', 'Dạ dày', 'Không có'],

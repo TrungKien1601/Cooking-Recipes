@@ -8,10 +8,14 @@ import '../home/contactus_screen.dart';
 import '../auth/user_profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../../core/localization/language_provider.dart';
+import '../../l10n/app_localizations.dart';
 
 // SỬA ĐỔI: Chuyển về StatelessWidget (không cần quản lý state ở đây)
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  final bool isTab;
+  const SettingsScreen({super.key, this.isTab = false});
 
   // Định nghĩa màu sắc (trích xuất từ theme và các file khác)
   static const Color primaryBackground = Color(0xFFE3ECE1);
@@ -40,26 +44,28 @@ class SettingsScreen extends StatelessWidget {
 
   // Hàm xây dựng AppBar
   PreferredSizeWidget _buildAppBar(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return AppBar(
       backgroundColor: appBarColor,
       automaticallyImplyLeading: false,
       elevation: 0.0,
       centerTitle: false,
-      // Nút Back chuẩn
-      leading: IconButton(
-        icon: const Icon(
-          Icons.arrow_back_rounded,
-          color: Colors.white, // Đổi thành màu trắng cho dễ đọc
-          size: 30.0,
-        ),
-        onPressed: () {
-          // Dùng Navigator.pop chuẩn
-          Navigator.of(context).pop();
-        },
-      ),
+      // Nút Back chuẩn (ẩn nếu là tab chính)
+      leading: isTab
+          ? null
+          : IconButton(
+              icon: const Icon(
+                Icons.arrow_back_rounded,
+                color: Colors.white,
+                size: 30.0,
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+            ),
       // Tiêu đề chuẩn
       title: Text(
-        'Cài đặt',
+        l10n?.settings ?? 'Cài đặt',
         style: GoogleFonts.interTight(
           color: Colors.white, // Đổi thành màu trắng
           fontSize: 22.0, // Ước tính từ 'titleLarge'
@@ -94,15 +100,18 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // SỬA ĐỔI: Mục "Account" (Chỉ chứa nút User Profile)
+  // SỬA ĐỔI: Mục "Account"
   Widget _buildAccountSection(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final languageProvider = context.watch<LanguageProvider>();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 8.0, bottom: 16.0),
           child: Text(
-            'Tài khoản',
+            l10n?.account ?? 'Tài khoản',
             style: GoogleFonts.interTight(
               color: secondaryText,
               fontSize: 18.0,
@@ -118,15 +127,13 @@ class SettingsScreen extends StatelessWidget {
           ),
           child: Column(
             children: [
-              // Đây là nút duy nhất trong mục này
               _buildSettingsItem(
                 context,
                 icon: Icons.person_outline,
-                title: "Thông tin cá nhân",
-                subtitle: "Edit your profile and survey data",
+                title: l10n?.profile ?? "Thông tin cá nhân",
+                subtitle: l10n?.profileSubtitle ?? "Edit your profile and survey data",
                 showArrow: true,
                 onTap: () {
-                  // SỬA ĐỔI: Điều hướng đến trang Profile mới
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -135,6 +142,17 @@ class SettingsScreen extends StatelessWidget {
                   );
                 },
               ),
+              _buildDivider(),
+              _buildSettingsItem(
+                context,
+                icon: Icons.language,
+                title: l10n?.language ?? "Ngôn ngữ",
+                subtitle: languageProvider.isVietnamese
+                    ? (l10n?.vietnamese ?? "Tiếng Việt")
+                    : (l10n?.english ?? "English"),
+                showArrow: true,
+                onTap: () => _showLanguageModal(context),
+              ),
             ],
           ),
         ),
@@ -142,15 +160,17 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  // SỬA ĐỔI: Mục "Information" (Không còn UID/Email)
+  // SỬA ĐỔI: Mục "Information"
   Widget _buildAppInfoSection(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 8.0, bottom: 16.0),
           child: Text(
-            'Thông tin ứng dụng',
+            l10n?.appInformation ?? 'Thông tin ứng dụng',
             style: GoogleFonts.interTight(
               color: secondaryText,
               fontSize: 18.0,
@@ -169,7 +189,7 @@ class SettingsScreen extends StatelessWidget {
               _buildSettingsItem(
                 context,
                 icon: Icons.add_circle_outline,
-                title: "Thêm công thức",
+                title: l10n?.addRecipe ?? "Thêm công thức",
                 showArrow: true,
                 onTap: () {
                   Navigator.push(
@@ -182,7 +202,7 @@ class SettingsScreen extends StatelessWidget {
               _buildSettingsItem(
                 context,
                 icon: Icons.bookmark_border,
-                title: "Bộ sưu tập",
+                title: l10n?.savedRecipes ?? "Bộ sưu tập",
                 showArrow: true,
                 onTap: () {
                   Navigator.push(
@@ -195,7 +215,7 @@ class SettingsScreen extends StatelessWidget {
               _buildSettingsItem(
                 context,
                 icon: Icons.privacy_tip_outlined,
-                title: "Chính sách và dieu khoản",
+                title: l10n?.privacyPolicy ?? "Chính sách và điều khoản",
                 showArrow: true,
                 onTap: () {
                   Navigator.push(
@@ -208,7 +228,7 @@ class SettingsScreen extends StatelessWidget {
               _buildSettingsItem(
                 context,
                 icon: Icons.info_outline,
-                title: "Về chúng tôi",
+                title: l10n?.aboutUs ?? "Về chúng tôi",
                 showArrow: true,
                 onTap: () {
                   Navigator.push(
@@ -221,7 +241,7 @@ class SettingsScreen extends StatelessWidget {
               _buildSettingsItem(
                 context,
                 icon: Icons.contact_mail_outlined,
-                title: "Liên hệ",
+                title: l10n?.contactUs ?? "Liên hệ",
                 showArrow: true,
                 onTap: () {
                   Navigator.push(
@@ -239,13 +259,15 @@ class SettingsScreen extends StatelessWidget {
 
   // Xây dựng phần "Account & Security"
   Widget _buildSecuritySection(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 8.0, bottom: 16.0),
           child: Text(
-            'Tài khoản và bảo mật',
+            l10n?.accountAndSecurity ?? 'Tài khoản và bảo mật',
             style: GoogleFonts.interTight(
               color: secondaryText,
               fontSize: 18.0,
@@ -261,21 +283,18 @@ class SettingsScreen extends StatelessWidget {
           ),
           child: Column(
             children: [
-              _buildDivider(),
               _buildSettingsItem(
                 context,
                 icon: Icons.logout,
-                title: "Đăng xuất tài khoản",
-                subtitle: "Sign out of your account",
+                title: l10n?.logout ?? "Đăng xuất tài khoản",
+                subtitle: l10n?.logoutSubtitle ?? "Sign out of your account",
                 iconColor: warningColor,
                 titleColor: warningColor,
                 onTap: () {
-                  print("Tapped Log Out");
-                  // Quay về trang Login và xóa hết các trang cũ
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(
                         builder: (context) => const LoginScreen()),
-                    (route) => false, // Xóa tất cả route
+                    (route) => false,
                   );
                 },
               ),
@@ -283,6 +302,90 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  void _showLanguageModal(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final languageProvider = context.read<LanguageProvider>();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.0)),
+      ),
+      builder: (modalContext) {
+        final isVi = languageProvider.isVietnamese;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 16.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+                  child: Text(
+                    l10n?.selectLanguage ?? 'Chọn ngôn ngữ',
+                    style: GoogleFonts.interTight(
+                      fontSize: 18.0,
+                      fontWeight: FontWeight.w600,
+                      color: primaryText,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12.0),
+                ListTile(
+                  leading: const Text('🇻🇳', style: TextStyle(fontSize: 26.0)),
+                  title: Text(
+                    l10n?.vietnamese ?? 'Tiếng Việt',
+                    style: GoogleFonts.inter(
+                      fontSize: 16.0,
+                      fontWeight: isVi ? FontWeight.w600 : FontWeight.w400,
+                      color: isVi ? primaryColor : primaryText,
+                    ),
+                  ),
+                  trailing: isVi
+                      ? const Icon(Icons.check_circle, color: primaryColor)
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                  tileColor: isVi ? primaryBackground : Colors.transparent,
+                  onTap: () {
+                    languageProvider.setLocale(const Locale('vi'));
+                    Navigator.pop(modalContext);
+                  },
+                ),
+                const SizedBox(height: 8.0),
+                ListTile(
+                  leading: const Text('🇬🇧', style: TextStyle(fontSize: 26.0)),
+                  title: Text(
+                    l10n?.english ?? 'English',
+                    style: GoogleFonts.inter(
+                      fontSize: 16.0,
+                      fontWeight: !isVi ? FontWeight.w600 : FontWeight.w400,
+                      color: !isVi ? primaryColor : primaryText,
+                    ),
+                  ),
+                  trailing: !isVi
+                      ? const Icon(Icons.check_circle, color: primaryColor)
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                  tileColor: !isVi ? primaryBackground : Colors.transparent,
+                  onTap: () {
+                    languageProvider.setLocale(const Locale('en'));
+                    Navigator.pop(modalContext);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

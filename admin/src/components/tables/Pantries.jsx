@@ -21,9 +21,6 @@ import Badge from "../ui/badge/Badge";
 import { Modal } from "../ui/modal";
 import Button from "../ui/button/Button";
 
-// Cấu hình đường dẫn ảnh
-const BASE_MEDIA_URL = "http://localhost:5000/";
-
 export default function Pantries() {
   const { user } = useAuth();
   const { isOpen: modalIsOpen, openModal, closeModal } = useModal();
@@ -39,7 +36,7 @@ export default function Pantries() {
   const [isDetailLoading, setIsDetailLoading] = useState(false);
 
   const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
-  const isAdmin = user.role && user.role._id === 1;
+  const isAdmin = user?.role?._id === 1;
 
   // ==========================================
   // 1. API: LẤY DANH SÁCH THỐNG KÊ (MAIN TABLE)
@@ -143,7 +140,10 @@ export default function Pantries() {
 
   const getMediaPath = (path) => {
     if (!path) return "";
-    return path.startsWith('blob') || path.startsWith('http') ? path : `${BASE_MEDIA_URL}${path}`;
+    if (path.startsWith('blob') || path.startsWith('http') || path.startsWith('/')) {
+      return path;
+    }
+    return `/${path}`;
   };
 
   // Helper check hạn sử dụng
@@ -203,7 +203,7 @@ export default function Pantries() {
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 border border-gray-200">
                         {userStats.avatar ? (
-                            <img src={getMediaPath(userStats.avatar)} alt="Avt" className="w-full h-full object-cover"/>
+                            <img src={getMediaPath(userStats.avatar)} alt="Avt" className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.src = '/uploads/default.png'; }}/>
                         ) : (
                             <div className="w-full h-full flex items-center justify-center bg-brand-100 text-brand-600 font-bold text-xs">
                                 {userStats.username?.charAt(0).toUpperCase()}
@@ -293,7 +293,7 @@ export default function Pantries() {
                                     <div className="flex items-center gap-3">
                                         <div className="w-12 h-12 rounded-lg border overflow-hidden bg-gray-100 shrink-0">
                                             {item.image_url ? (
-                                                <img src={getMediaPath(item.image_url)} alt={item.name} className="w-full h-full object-cover"/>
+                                                <img src={getMediaPath(item.image_url)} alt={item.name} className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }}/>
                                             ) : (
                                                 <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">No Img</div>
                                             )}

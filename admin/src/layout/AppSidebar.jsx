@@ -44,6 +44,11 @@ const navItems = [
     name: "Tủ lạnh",
     path: "pantry-tables"
   },
+  {
+    icon: <BoxCubeIcon />,
+    name: "Kho mã vạch AI",
+    path: "product-cache-tables"
+  },
 ];
 
 const othersItems = [

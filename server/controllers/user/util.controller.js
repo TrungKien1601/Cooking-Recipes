@@ -1,12 +1,12 @@
-// File: controllers/util.controller.js
-const utilService = require('../../services/user/util.service'); // Import Service
+// File: server/controllers/user/util.controller.js
+const utilService = require('../../services/user/util.service');
+const { generateUploadSignature } = require('../../config/cloudinary');
 
 const utilController = {
     searchImage: async (req, res) => {
         try {
             const { query } = req.query;
 
-            // 1. Validate đầu vào
             if (!query) {
                 return res.status(400).json({ 
                     success: false, 
@@ -14,10 +14,8 @@ const utilController = {
                 });
             }
 
-            // 2. Gọi Service để lấy dữ liệu
             const imageUrl = await utilService.findImageFromGoogle(query);
 
-            // 3. Trả về kết quả cho Flutter
             return res.status(200).json({
                 success: true,
                 data: imageUrl
@@ -28,6 +26,44 @@ const utilController = {
             return res.status(500).json({ 
                 success: false, 
                 message: "Lỗi Server nội bộ" 
+            });
+        }
+    },
+
+    /**
+     * Cấp chữ ký Upload trực tiếp lên Cloudinary (dành cho App Flutter / Web Admin khi upload video nặng)
+     * GET /api/utils/cloudinary-signature?folder=cooking-recipes/videos&resourceType=video
+     */
+    getCloudinarySignature: async (req, res) => {
+        try {
+            const allowedTypes = ['image', 'video', 'auto'];
+            const resourceType = allowedTypes.includes(req.query.resourceType)
+                ? req.query.resourceType
+                : 'video';
+
+            // Chỉ cho phép upload vào các thư mục con của cooking-recipes
+            const rawFolder = (req.query.folder || '').trim();
+            const folder = rawFolder.startsWith('cooking-recipes/')
+                ? rawFolder
+                : (resourceType === 'video' ? 'cooking-recipes/videos' : 'cooking-recipes/images');
+
+            const signatureData = generateUploadSignature({ folder, resourceType });
+            if (!signatureData) {
+                return res.status(503).json({
+                    success: false,
+                    message: "Cloudinary chưa được cấu hình trên server (.env)."
+                });
+            }
+
+            return res.status(200).json({
+                success: true,
+                data: signatureData
+            });
+        } catch (error) {
+            console.error("Cloudinary Signature Error:", error);
+            return res.status(500).json({
+                success: false,
+                message: "Không thể tạo chữ ký upload Cloudinary"
             });
         }
     }

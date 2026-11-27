@@ -1,18 +1,20 @@
 const mongoose = require('mongoose');
 
 const ProductCacheSchema = new mongoose.Schema({
-  barcode: { type: String, required: true, unique: true }, // Mã vạch làm khóa chính
-  name: { type: String, required: true },
-  category: String,
-  image_url: String,
-  unit: String,
+  barcode: { type: String, required: true, unique: true, trim: true }, // Mã vạch làm khóa chính
+  name: { type: String, required: true, trim: true },
+  category: { type: String, default: 'Khác' },
+  image_url: { type: String, default: '' },
+  unit: { type: String, default: 'cái' },
+  storage: { type: String, default: 'Tủ bếp' },
+  description: { type: String, default: '' },
   nutrients: {
-    calories: Number,
-    fat: Number,
-    carbs: Number,
-    protein: Number
+    calories: { type: Number, default: 0 },
+    fat: { type: Number, default: 0 },
+    carbs: { type: Number, default: 0 },
+    protein: { type: Number, default: 0 }
   },
-  source: String // Để biết là nguồn từ AI hay OFF
+  source: { type: String, default: 'Admin' } // OpenFoodFacts | Gemini AI | Admin
 }, { timestamps: true });
 
 module.exports = mongoose.model('ProductCache', ProductCacheSchema);
