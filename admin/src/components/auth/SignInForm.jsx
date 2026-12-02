@@ -7,8 +7,10 @@ import Input from "../form/input/InputField";
 import Checkbox from "../form/input/Checkbox";
 import Button from "../ui/button/Button";
 import { useAuth } from "../../hooks/AuthProvider";
+import { useLanguage } from "../../hooks/useLanguage";
 
 export default function SignInForm() {
+  const { t } = useLanguage();
   const [showPassword, setShowPassword] = useState(false);
   const [isChecked, setIsChecked] = useState(false);
   const [email, setEmail] = useState('');
@@ -40,11 +42,11 @@ export default function SignInForm() {
         const account = {email: email, password: password};
         await apiLogin(account);
       } else {
-        alert("Vui lòng nhập đầy đủ email và mật khẩu!");
+        alert(t("signInMissing"));
       }
     } catch(error) {
       console.error("Lỗi đăng nhập", error);
-      alert("Có lỗi xảy ra từ server");
+      alert(t("signInServerError"));
     }
   }
 
@@ -54,10 +56,10 @@ export default function SignInForm() {
         <div>
           <div className="mb-5 sm:mb-8">
             <h1 className="mb-2 font-semibold text-gray-800 text-title-sm dark:text-white/90 sm:text-title-md">
-              Đăng Nhập
+              {t("signInTitle")}
             </h1>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              Nhập đầy đủ email và password để truy cập
+              {t("signInSubtitle")}
             </p>
           </div>
           <div>
@@ -65,18 +67,18 @@ export default function SignInForm() {
               <div className="space-y-6">
                 <div>
                   <Label>
-                    Email <span className="text-error-500">*</span>{" "}
+                    {t("emailLabel")} <span className="text-error-500">*</span>{" "}
                   </Label>
                   <Input placeholder="info@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)}/>
                 </div>
                 <div>
                   <Label>
-                    Mật khẩu <span className="text-error-500">*</span>{" "}
+                    {t("passwordLabel")} <span className="text-error-500">*</span>{" "}
                   </Label>
                   <div className="relative">
                     <Input
                       type={showPassword ? "text" : "password"}
-                      placeholder="Enter your password" 
+                      placeholder={t("passwordPlaceholder")} 
                       onChange={(e) => setPassword(e.target.value)}
                     />
                     <span
@@ -95,19 +97,19 @@ export default function SignInForm() {
                   <div className="flex items-center gap-3">
                     <Checkbox id={"remember"} checked={isChecked} onChange={setIsChecked} />
                     <Label htmlFor={"remember"} className="block font-normal text-gray-700 text-theme-sm dark:text-gray-400 pt-2">
-                      Ghi nhớ đăng nhập
+                      {t("rememberMe")}
                     </Label>
                   </div>
                   <Link
                     to="/admin/reset_password"
                     className="text-sm text-brand-500 hover:text-brand-600 dark:text-brand-400"
                   >
-                    Quên mật khẩu?
+                    {t("forgotPassword")}
                   </Link>
                 </div>
                 <div>
                   <Button onClick={(e) => handleLogin(e)} className="w-full" size="sm">
-                    Đăng nhập
+                    {t("signInBtn")}
                   </Button>
                 </div>
               </div>

@@ -1,4 +1,5 @@
-const { SchemaType } = require("@google/generative-ai");
+const { Type: SchemaType } = require("../config/gemini");
+const { getDefaultLang } = require("./i18n");
 
 const nutritionAnalysisSchema = {
   type: SchemaType.OBJECT,
@@ -14,7 +15,7 @@ const nutritionAnalysisSchema = {
   required: ["calories", "protein", "carbs", "fat", "sodium", "sugars"]
 };
 
-const getNutritionAnalysisPrompt = (ingredients, servings = 1) => {
+const getNutritionAnalysisPrompt = (ingredients, servings = 1, lang = getDefaultLang()) => {
   const ingredientsText = (ingredients || []).map(i => {
     const weight = parseFloat(i.weight) || 0;
     const quantity = parseFloat(i.quantity) || 0;
@@ -29,6 +30,28 @@ const getNutritionAnalysisPrompt = (ingredients, servings = 1) => {
     }
     return `- ${i.name}`;
   }).join('\n');
+
+  if (lang === 'en') {
+    return `
+ROLE: Registered dietitian and nutrition analyst.
+TASK: Analyze the ingredients below and calculate nutrition FOR 1 SERVING (1 person) when the dish is prepared for ${servings} serving(s).
+
+<ingredients>
+${ingredientsText}
+</ingredients>
+
+<servings>
+${servings}
+</servings>
+
+RULES:
+1. Sum the total nutrition of all listed ingredients using standard food composition databases (e.g., USDA).
+2. If weight is specified in grams ('g' or 'gram'), compute accurately by weight.
+3. If qualitative units are used (piece, clove, tbsp, cup...), estimate standard real-world weights (e.g., 1 medium potato ~ 150g, 1 egg ~ 50g).
+4. DIVIDE the total by ${servings} to get nutrition per single serving.
+5. Return 0 if a metric cannot be determined.
+`;
+  }
 
   return `
 VAI TRÒ: Chuyên gia dinh dưỡng và phân tích khẩu phần ăn theo chuẩn khoa học.

@@ -1,4 +1,4 @@
-const { SchemaType } = require("@google/generative-ai");
+const { Type: SchemaType } = require("../config/gemini");
 
 const mealPlanSchema = {
   type: SchemaType.OBJECT,
@@ -63,6 +63,8 @@ const mealPlanSchema = {
   required: ["nutritionTargets", "recommendations", "foodsToAvoid", "mealSuggestions"]
 };
 
+const { getDefaultLang } = require("./i18n");
+
 const generateMealPlanPrompt = ({ 
     gender, 
     age, 
@@ -74,11 +76,13 @@ const generateMealPlanPrompt = ({
     habits, 
     diets, 
     exclusions,       
-    otherRestrictions 
+    otherRestrictions,
+    lang = getDefaultLang()
 }) => {
-    const healthStr = Array.isArray(healthConditions) && healthConditions.length > 0 ? healthConditions.join(', ') : 'Không có';
-    const habitStr = Array.isArray(habits) && habits.length > 0 ? habits.join(', ') : 'Bình thường';
-    const dietStr = Array.isArray(diets) && diets.length > 0 ? diets.join(', ') : 'Ăn đa dạng';
+    const isEn = lang === 'en';
+    const healthStr = Array.isArray(healthConditions) && healthConditions.length > 0 ? healthConditions.join(', ') : (isEn ? 'None' : 'Không có');
+    const habitStr = Array.isArray(habits) && habits.length > 0 ? habits.join(', ') : (isEn ? 'Normal' : 'Bình thường');
+    const dietStr = Array.isArray(diets) && diets.length > 0 ? diets.join(', ') : (isEn ? 'Balanced / No restriction' : 'Ăn đa dạng');
 
     let restrictionList = [];
     if (Array.isArray(exclusions) && exclusions.length > 0) {
@@ -87,7 +91,33 @@ const generateMealPlanPrompt = ({
     if (otherRestrictions && otherRestrictions.trim() !== '') {
         restrictionList.push(otherRestrictions.trim());
     }
-    const restrictionStr = restrictionList.length > 0 ? restrictionList.join(', ') : 'Không có';
+    const restrictionStr = restrictionList.length > 0 ? restrictionList.join(', ') : (isEn ? 'None' : 'Không có');
+
+    if (isEn) {
+        return `
+ROLE: Clinical Nutritionist & Culinary Meal Planner.
+TASK: Build a personalized 1-day meal plan (4 sessions: Breakfast, Lunch, Afternoon Snack, Dinner) in English tailored to the user profile below.
+
+<user_profile>
+- Gender: ${gender}
+- Age: ${age}
+- BMI: ${bmi} (${bmiStatus})
+- Goal: ${goal}
+- Target Calories / Day: ${targetCalories} kcal
+- Health Conditions: ${healthStr}
+- Eating Habits: ${habitStr}
+- Dietary Preferences: ${dietStr}
+- ALLERGIES & RESTRICTIONS: ${restrictionStr}
+</user_profile>
+
+RULES:
+1. Respond in clear, natural English for dish names, recommendations, foodsToAvoid, descriptions, ingredients, and instructions.
+2. STRICT SAFETY: NEVER include any ingredient from ALLERGIES & RESTRICTIONS.
+3. MACRO BALANCE: Balance protein, carbs, and healthy fats for the user's goal (${goal}).
+4. CLEAR QUANTITIES: Specify concrete measurements for every ingredient (e.g., "150g salmon fillet", "1 boiled egg").
+5. NUMERIC FIELDS ONLY: Do not include unit strings in numeric fields.
+`;
+    }
 
     return `
 VAI TRÒ: Chuyên gia dinh dưỡng và Bếp trưởng ẩm thực gia đình Việt Nam.

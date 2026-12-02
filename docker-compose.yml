@@ -1,0 +1,61 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: cooking_recipes_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cooking_net
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: cooking_recipes_server
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - ./server/.env
+    environment:
+      PORT: 3000
+      # To use the bundled Docker MongoDB container instead of MongoDB Atlas,
+      # set MONGODB_URI=mongodb://mongo:27017/cooking_recipes inside server/.env
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads_data:/app/public/uploads
+      - videos_data:/app/public/videos
+    networks:
+      - cooking_net
+
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: cooking_recipes_admin
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "4000:80"
+    networks:
+      - cooking_net
+
+volumes:
+  mongo_data:
+  uploads_data:
+  videos_data:
+
+networks:
+  cooking_net:
+    driver: bridge

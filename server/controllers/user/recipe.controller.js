@@ -2,6 +2,7 @@ const recipeService = require('../../services/user/recipe.service');
 const NotificationService = require('../../services/admin/notification.service');
 const AdminService = require('../../services/admin/admin.service');
 const { resolveUploadedMediaPath } = require('../../config/cloudinary');
+const { resolveLang } = require('../../utils/i18n');
 
 // --- Helpers Utilities ---
 const getUserId = (req) => req.decoded?._id || req.user?._id;
@@ -219,7 +220,7 @@ const recipeController = {
     analyzeNutrition: async (req, res) => {
         try {
             const { ingredients, servings } = req.body;
-            const analysis = await recipeService.analyzeNutrition(ingredients, servings);
+            const analysis = await recipeService.analyzeNutrition(ingredients, servings, resolveLang(req));
             return res.status(200).json({ success: true, data: analysis });
         } catch (error) {
             return res.status(500).json({ success: false, message: error.message });

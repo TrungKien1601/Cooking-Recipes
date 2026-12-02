@@ -1,5 +1,5 @@
 // utils/scanPrompts.js
-const { SchemaType } = require("@google/generative-ai");
+const { Type: SchemaType } = require("../config/gemini");
 
 const getTodayDate = () => new Date().toISOString().split('T')[0];
 
@@ -139,7 +139,24 @@ const recipeSuggestionSchema = {
 // 2. PROMPT BUILDERS (WITH INPUT DELIMITERS & NO ROLE CONFLICTS)
 // =================================================================
 
-const getBarcodePrompt = (barcode, productName = null) => {
+const { getDefaultLang } = require("./i18n");
+
+const getBarcodePrompt = (barcode, productName = null, lang = getDefaultLang()) => {
+  if (lang === 'en') {
+    return `
+ROLE: Nutrition and smart pantry inventory specialist.
+TASK: Analyze the scanned barcode product for smart kitchen inventory tracking.
+
+<barcode>${barcode}</barcode>
+<product_name>${productName || "Unknown product"}</product_name>
+
+RULES:
+1. Respond in English for product name and description.
+2. Estimate category, storage unit, optimal storage location ("Ngăn mát" for Fridge, "Ngăn đông" for Freezer, or "Tủ bếp" for Pantry), and baseline nutrition facts.
+3. If unrecognizable or non-food, set found: false and is_food: false.
+`;
+  }
+
   return `
 VAI TRÒ: Chuyên gia dinh dưỡng và quản lý thực phẩm gia đình.
 NHIỆM VỤ: Phân tích thông tin sản phẩm từ mã vạch để lưu trữ thông minh vào kho thực phẩm.
@@ -153,11 +170,32 @@ QUY TẮC:
 `;
 };
 
-const getImageScanPrompt = (detectedHints = []) => {
+const getImageScanPrompt = (detectedHints = [], lang = getDefaultLang()) => {
   const today = getTodayDate();
   const hintsText = detectedHints.length > 0 
     ? detectedHints.join(", ")
-    : "Không có gợi ý phụ trợ";
+    : (lang === 'en' ? "No auxiliary hints" : "Không có gợi ý phụ trợ");
+
+  if (lang === 'en') {
+    return `
+ROLE: Food recognition and smart kitchen inventory expert.
+TASK: Inspect the image and extract all visible food ingredients in English.
+
+<reference_hints>
+${hintsText}
+</reference_hints>
+
+RULES:
+1. VISUAL PRIORITY: Trust what is visibly present in the photo; use reference hints only as secondary context.
+2. NATURAL UNITS: Use practical units (piece, bunch, clove, egg, g, kg, bottle, pack).
+3. ESTIMATED EXPIRY (starting from today ${today}):
+   - Fresh meat/seafood: +2 days
+   - Leafy greens: +4 days
+   - Root vegetables/thick-skin fruits: +10 days
+   - Dry/canned goods: +180 days
+4. STORAGE VALUE: Return "Ngăn đông" (freezer), "Ngăn mát" (fridge), or "Tủ bếp" (pantry) in the storage field.
+`;
+  }
 
   return `
 VAI TRÒ: Chuyên gia thẩm định thực phẩm và đi chợ truyền thống Việt Nam.
@@ -187,12 +225,34 @@ CHIẾN THUẬT NHẬN DIỆN (CHAIN OF THOUGHT):
 `;
 };
 
-const getRecipeSuggestionPrompt = (ingredients, userContext = "", excludedRecipes = [], count = 4) => {
-  const listStr = Array.isArray(ingredients) ? ingredients.join(", ") : (ingredients || "Thực phẩm có sẵn");
+const getRecipeSuggestionPrompt = (ingredients, userContext = "", excludedRecipes = [], count = 4, lang = getDefaultLang()) => {
+  const listStr = Array.isArray(ingredients) ? ingredients.join(", ") : (ingredients || (lang === 'en' ? "Available ingredients" : "Thực phẩm có sẵn"));
   
   const avoidStr = excludedRecipes.length > 0 
       ? `\n<avoid_recipes>${excludedRecipes.join(", ")}</avoid_recipes>\n` 
       : "";
+
+  if (lang === 'en') {
+    return `
+ROLE: Practical home-cooking chef and nutrition advisor.
+TASK: Suggest exactly ${count} delicious, realistic recipes in English that make the best use of available ingredients.
+
+<available_ingredients>
+${listStr}
+</available_ingredients>
+
+<user_context>
+${userContext || "Everyday healthy home meal"}
+</user_context>
+${avoidStr}
+
+RULES:
+1. Prioritize perishable ingredients (meat, fish, fresh greens) before pantry staples.
+2. NO Ghost Ingredients: Do NOT invent main proteins or vegetables that are not listed (only basic pantry seasonings like oil, salt, pepper, soy/fish sauce, sugar, garlic are assumed).
+3. Provide realistic cooking times (e.g., "15 mins") and non-zero calories & macros per serving.
+4. For the difficulty field, use "Dễ", "Trung bình", or "Khó" to match database enum constraints.
+`;
+  }
 
   return `
 VAI TRÒ: Bếp trưởng món Việt am hiểu ẩm thực gia đình dân dã, thực tế và lành mạnh.

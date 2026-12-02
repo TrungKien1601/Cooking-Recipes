@@ -1,5 +1,4 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-const fs = require("fs").promises; 
+const fs = require("fs").promises;
 const axios = require('axios');
 const FormData = require('form-data');
 require("dotenv").config();
@@ -7,52 +6,20 @@ require("dotenv").config();
 // Models
 const Recipe = require("../../models/Recipe");
 const PantryItem = require("../../models/PantryItem");
-const ProductCache = require("../../models/ProductCache"); 
+const ProductCache = require("../../models/ProductCache");
 const RecipeHistory = require("../../models/RecipeHistory");
 const MasterIngredient = require("../../models/MasterIngredients");
 
 // Utils & Schemas
-const { 
+const { generateStructuredContent } = require("../../config/gemini");
+const {
     barcodeSchema,
     imageScanSchema,
     recipeSuggestionSchema,
-    getBarcodePrompt, 
-    getImageScanPrompt, 
-    getRecipeSuggestionPrompt 
+    getBarcodePrompt,
+    getImageScanPrompt,
+    getRecipeSuggestionPrompt
 } = require("../../utils/scanPrompts");
-
-// Config AI with Native Structured Output Models
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-
-// Model cho quét mã vạch (Deterministic: temp = 0.2)
-const barcodeModel = genAI.getGenerativeModel({ 
-    model: "gemini-2.5-flash", 
-    generationConfig: { 
-        responseMimeType: "application/json",
-        temperature: 0.2,
-        responseSchema: barcodeSchema
-    },
-});
-
-// Model cho quét ảnh nguyên liệu (Deterministic: temp = 0.2)
-const imageScanModel = genAI.getGenerativeModel({ 
-    model: "gemini-2.5-flash", 
-    generationConfig: { 
-        responseMimeType: "application/json",
-        temperature: 0.2,
-        responseSchema: imageScanSchema
-    },
-});
-
-// Model cho gợi ý món ăn (Creative balanced: temp = 0.4)
-const recipeModel = genAI.getGenerativeModel({ 
-    model: "gemini-2.5-flash", 
-    generationConfig: { 
-        responseMimeType: "application/json",
-        temperature: 0.4,
-        responseSchema: recipeSuggestionSchema
-    },
-});
 
 // --- HELPER FUNCTIONS ---
 const safeParseJSON = (text, fallback = null) => {
@@ -75,14 +42,14 @@ const safeParseJSON = (text, fallback = null) => {
 const parseNumber = (val) => {
     if (typeof val === 'number') return val;
     if (!val) return 0;
-    const match = val.toString().match(/(\d+(\.\d+)?)/); 
+    const match = val.toString().match(/(\d+(\.\d+)?)/);
     return match ? parseFloat(match[0]) : 0;
 };
 
 const parseCookingTime = (timeStr) => {
     if (!timeStr) return 30;
     const str = timeStr.toString().toLowerCase();
-    
+
     // Xử lý khoảng (15-20 phút)
     const rangeMatch = str.match(/(\d+)\s*-\s*(\d+)/);
     if (rangeMatch) return Math.round((parseInt(rangeMatch[1]) + parseInt(rangeMatch[2])) / 2);
@@ -96,26 +63,26 @@ const mapStorageToVietnamese = (storageInput) => {
     const s = storageInput.toString().toUpperCase().trim();
     if (s.includes('FREEZER') || s.includes('ĐÔNG')) return 'Ngăn đông';
     if (s.includes('PANTRY') || s.includes('BẾP') || s.includes('TỦ')) return 'Tủ bếp';
-    return 'Ngăn mát'; 
+    return 'Ngăn mát';
 };
 
 const ScanService = {
-    async processBarcodeScan(barcode) {
+    async processBarcodeScan(barcode, lang) {
         const cachedProduct = await ProductCache.findOne({ barcode });
         if (cachedProduct) {
             return { ...cachedProduct.toObject(), found: true, is_food: true, source: "Cache" };
         }
 
-        let aiData = null; 
-        let knownName = ""; 
+        let aiData = null;
+        let knownName = "";
 
         try {
             const apiResponse = await axios.get(
-                `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`, 
+                `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`,
                 { timeout: 3000 }
             );
             const data = apiResponse.data;
-            if (data.status === 1 && data.product) { 
+            if (data.status === 1 && data.product) {
                 const p = data.product;
                 knownName = p.product_name_vi || p.product_name || "";
                 aiData = {
@@ -123,41 +90,45 @@ const ScanService = {
                     image_url: p.image_url || "", unit: "cái", source: "OpenFoodFacts"
                 };
             }
-        } catch (e) { 
-            console.log("OpenFoodFacts API bypassed/failed, falling back to Gemini..."); 
+        } catch (e) {
+            console.log("OpenFoodFacts API bypassed/failed, falling back to Gemini...");
         }
 
         if (!aiData) {
-            const prompt = getBarcodePrompt(barcode, knownName); 
-            const result = await barcodeModel.generateContent(prompt);
-            aiData = safeParseJSON(result.response.text());
+            const prompt = getBarcodePrompt(barcode, knownName, lang);
+            const text = await generateStructuredContent({
+                contents: prompt,
+                responseSchema: barcodeSchema,
+                temperature: 0.2
+            });
+            aiData = safeParseJSON(text);
             if (aiData) aiData.source = "Gemini AI";
         }
 
         if (aiData && aiData.found !== false) {
-            ProductCache.updateOne({ barcode }, { $set: aiData }, { upsert: true }).catch(() => {});
+            ProductCache.updateOne({ barcode }, { $set: aiData }, { upsert: true }).catch(() => { });
         }
         return aiData;
     },
 
-    async processImageScan(fileInput, mimeType) {
+    async processImageScan(fileInput, mimeType, lang) {
         // Hỗ trợ cả fileBuffer (từ memoryStorage) lẫn filePath (từ diskStorage)
         const fileBuffer = Buffer.isBuffer(fileInput) ? fileInput : await fs.readFile(fileInput);
-    
+
         let detectedHints = [];
-        
+
         // Gọi Roboflow (Nếu có config)
         if (process.env.ROBOFLOW_API_KEY && process.env.ROBOFLOW_MODEL_ID) {
             try {
                 const formData = new FormData();
-                formData.append("file", fileBuffer, { 
-                    filename: 'image.jpg', 
-                    contentType: mimeType 
+                formData.append("file", fileBuffer, {
+                    filename: 'image.jpg',
+                    contentType: mimeType
                 });
-            
+
                 const roboflowUrl = `https://detect.roboflow.com/${process.env.ROBOFLOW_MODEL_ID}?api_key=${process.env.ROBOFLOW_API_KEY}&confidence=30`;
-            
-                const response = await axios.post(roboflowUrl, formData, { 
+
+                const response = await axios.post(roboflowUrl, formData, {
                     headers: { ...formData.getHeaders() },
                     timeout: 5000
                 });
@@ -170,14 +141,18 @@ const ScanService = {
         console.log("🧠 Sending Image to Gemini Structured Model...");
         try {
             const imageBase64 = fileBuffer.toString("base64");
-            const prompt = getImageScanPrompt(detectedHints); 
-        
-            const result = await imageScanModel.generateContent([
-                prompt, 
-                { inlineData: { data: imageBase64, mimeType: mimeType } }
-            ]);
-        
-            const ingredients = safeParseJSON(result.response.text());
+            const prompt = getImageScanPrompt(detectedHints, lang);
+
+            const text = await generateStructuredContent({
+                contents: [
+                    prompt,
+                    { inlineData: { data: imageBase64, mimeType: mimeType } }
+                ],
+                responseSchema: imageScanSchema,
+                temperature: 0.2
+            });
+
+            const ingredients = safeParseJSON(text);
             if (!ingredients || !Array.isArray(ingredients)) {
                 throw new Error("AI response format invalid");
             }
@@ -199,19 +174,19 @@ const ScanService = {
         } else if (name) {
             // Tìm theo tên hoặc từ đồng nghĩa (Case insensitive)
             const regexName = new RegExp(`^${name}$`, 'i');
-            masterItem = await MasterIngredient.findOne({ 
-                $or: [{ name: { $regex: regexName } }, { synonyms: { $regex: regexName } }] 
+            masterItem = await MasterIngredient.findOne({
+                $or: [{ name: { $regex: regexName } }, { synonyms: { $regex: regexName } }]
             });
         }
         if (!masterItem) {
             masterItem = await MasterIngredient.findOneAndUpdate(
                 { name: "Khác" },
-                { 
-                    $setOnInsert: { 
-                        name: "Khác", 
-                        category: "Khác", 
-                        nutritionPer100g: { calories: 100 } 
-                    } 
+                {
+                    $setOnInsert: {
+                        name: "Khác",
+                        category: "Khác",
+                        nutritionPer100g: { calories: 100 }
+                    }
                 },
                 { upsert: true, new: true } // Tạo mới nếu chưa có, trả về doc mới nhất
             );
@@ -221,24 +196,24 @@ const ScanService = {
             let totalGrams = weight > 0 ? weight : 100;
             calories = Math.round((totalGrams / 100) * masterItem.nutritionPer100g.calories);
         }
-    
+
         if (!expiryDate && masterItem.defaultStorage) {
             const days = (storage?.toUpperCase().includes('ĐÔNG')) ? (masterItem.defaultStorage.freezer || 30) : (masterItem.defaultStorage.fridge || 3);
             const date = new Date(); date.setDate(date.getDate() + days); expiryDate = date;
         }
 
         const newItem = new PantryItem({
-            user: userId, 
-            name: name || masterItem.name, 
+            user: userId,
+            name: name || masterItem.name,
             masterIngredient: masterItem._id,
-            quantity: Math.max(0, quantity || 1), 
+            quantity: Math.max(0, quantity || 1),
             weight: Math.max(0, weight || 0),
-            unit: unit || 'cái', 
+            unit: unit || 'cái',
             calories: Math.max(0, calories || 0),
             expiryDate: expiryDate ? new Date(expiryDate) : null,
-            storage: mapStorageToVietnamese(storage), 
+            storage: mapStorageToVietnamese(storage),
             addMethod: addMethod || 'MANUAL',
-            image_url: image_url || "", 
+            image_url: image_url || "",
             note: (note || "")
         });
         return await newItem.save();
@@ -258,13 +233,13 @@ const ScanService = {
                 daysLeft = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
             }
             let statusLabel = (daysLeft !== null && daysLeft < 0) ? "EXPIRED" : (daysLeft <= 2) ? "WARNING" : "GOOD";
-            return { 
-                ...item.toObject(), 
-                name: item.name || item.masterIngredient?.name || "Món không tên", 
-                image_url: item.image_url || item.masterIngredient?.image || "", 
-                category: item.masterIngredient?.category || "Khác", 
-                days_left: daysLeft, 
-                status_label: statusLabel 
+            return {
+                ...item.toObject(),
+                name: item.name || item.masterIngredient?.name || "Món không tên",
+                image_url: item.image_url || item.masterIngredient?.image || "",
+                category: item.masterIngredient?.category || "Khác",
+                days_left: daysLeft,
+                status_label: statusLabel
             };
         });
     },
@@ -278,36 +253,36 @@ const ScanService = {
         return item;
     },
 
-    async deletePantryItem(userId, itemId) { 
-        return await PantryItem.findOneAndDelete({ _id: itemId, user: userId }); 
+    async deletePantryItem(userId, itemId) {
+        return await PantryItem.findOneAndDelete({ _id: itemId, user: userId });
     },
-    
+
     // --- 3. GET RECIPE SUGGESTIONS ---
-    async getUserSuggestions(userId, ingredientsInput) {
+    async getUserSuggestions(userId, ingredientsInput, lang) {
         let ingredientsListForAI = [];
         let masterIngredientIds = [];
-        
+
         // 3.1. Chuẩn bị dữ liệu nguyên liệu
         if (!ingredientsInput || ingredientsInput.length === 0) {
             const items = await PantryItem.find({ user: userId, quantity: { $gt: 0 } })
                 .populate('masterIngredient', 'name synonyms');
-            
+
             masterIngredientIds = items
                 .map(item => item.masterIngredient?._id)
-                .filter(id => id); 
-            
+                .filter(id => id);
+
             ingredientsListForAI = items.map(item => {
                 const finalName = item.name || item.masterIngredient?.name || "";
                 const synonyms = item.masterIngredient?.synonyms || [];
                 if (item.masterIngredient?.name === "Other") {
-                    return finalName; 
+                    return finalName;
                 }
                 return finalName + (synonyms.length ? ` (${synonyms.join(', ')})` : "");
             });
         } else {
             ingredientsListForAI = ingredientsInput;
         }
-        
+
         console.log("🔍 Checking ingredients:", ingredientsListForAI);
         let localRecipes = [];
         if (masterIngredientIds.length > 0) {
@@ -316,8 +291,8 @@ const ScanService = {
                 status: 'Đã duyệt',
                 isPublic: true
             })
-            .limit(5)
-            .lean();
+                .limit(5)
+                .lean();
         }
 
         // Nếu tìm thấy món trong DB, trả về luôn để tiết kiệm token
@@ -332,7 +307,7 @@ const ScanService = {
                 difficulty: r.difficulty,
                 chef_tips: r.chef_tips,
                 image_url: r.image || "",
-                ingredients_used: r.ingredients.filter(i => 
+                ingredients_used: r.ingredients.filter(i =>
                     masterIngredientIds.some(mid => String(mid) === String(i.masterIngredient))
                 ),
                 all_ingredients: r.ingredients,
@@ -345,37 +320,41 @@ const ScanService = {
 
         // 3.3. Gọi AI với Structured Output Schema
         console.log("🤖 DB not enough. Calling Gemini Structured Model for suggestions...");
-        const prompt = getRecipeSuggestionPrompt(ingredientsListForAI, "", [], 4);
-        const result = await recipeModel.generateContent(prompt);
-        const rawRecipes = safeParseJSON(result.response.text());
+        const prompt = getRecipeSuggestionPrompt(ingredientsListForAI, "", [], 4, lang);
+        const text = await generateStructuredContent({
+            contents: prompt,
+            responseSchema: recipeSuggestionSchema,
+            temperature: 0.4
+        });
+        const rawRecipes = safeParseJSON(text);
 
         if (!rawRecipes || !Array.isArray(rawRecipes)) {
             throw new Error("AI không trả về danh sách công thức hợp lệ");
         }
-        
+
         const formattedRecipes = rawRecipes.map(r => {
             let fullDescription = r.description || "";
             if (r.difficulty) fullDescription += `\n(Độ khó: ${r.difficulty})`;
             if (r.chef_tips) fullDescription += `\n💡 Mẹo: ${r.chef_tips}`;
-            
+
             let cal = parseNumber(r.calories);
             let time = parseCookingTime(r.cooking_time);
             if (cal === 0) {
                 const p = parseNumber(r.macros?.protein);
                 const c = parseNumber(r.macros?.carbs);
                 const f = parseNumber(r.macros?.fat);
-                if (p > 0 || c > 0 || f > 0) cal = (p*4) + (c*4) + (f*9);
-                else cal = 350; 
+                if (p > 0 || c > 0 || f > 0) cal = (p * 4) + (c * 4) + (f * 9);
+                else cal = 350;
             }
-            
+
             const cleanSteps = (r.steps || []).map(s => {
                 if (typeof s === 'object') return s.description || JSON.stringify(s);
                 return String(s);
             });
-            
+
             return {
                 name: r.name,
-                description: fullDescription, 
+                description: fullDescription,
                 calories: cal,
                 cooking_time: time + " phút",
                 difficulty: r.difficulty || "Trung bình",
@@ -383,21 +362,21 @@ const ScanService = {
                 ingredients_used: r.ingredients_used || [],
                 all_ingredients: r.all_ingredients || [],
                 steps: cleanSteps,
-                instructions: cleanSteps, 
+                instructions: cleanSteps,
                 macros: {
                     protein: parseNumber(r.macros?.protein) || 0,
                     carbs: parseNumber(r.macros?.carbs) || 0,
                     fat: parseNumber(r.macros?.fat) || 0
                 },
                 image_url: r.image_url || "",
-                source: 'AI' 
+                source: 'AI'
             };
         });
 
         if (userId) {
-            RecipeHistory.create({ 
-                user: userId, 
-                recipes: formattedRecipes 
+            RecipeHistory.create({
+                user: userId,
+                recipes: formattedRecipes
             }).catch(e => console.error("❌ History Save Error:", e.message));
         }
 

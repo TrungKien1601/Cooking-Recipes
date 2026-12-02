@@ -82,10 +82,15 @@ EMAIL_PASS=your_app_password
 
 # AI & Search
 GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-3.8-flash
+GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
 GOOGLE_API_KEY=your_google_api_key
 GOOGLE_CX_ID=your_google_cx_id
 ROBOFLOW_API_KEY=your_roboflow_api_key
 ROBOFLOW_MODEL_ID=your_roboflow_model_id
+
+# Ngôn ngữ mặc định backend ('en' hoặc 'vi')
+APP_DEFAULT_LANG=en
 
 # Cloudinary (tùy chọn - để trống sẽ tự động lưu local vào public/uploads và public/videos)
 CLOUDINARY_CLOUD_NAME=your_cloud_name
@@ -116,7 +121,7 @@ npm install
 npm run dev
 ```
 
-* Mở trình duyệt truy cập: `http://localhost:5173/admin/signin`
+* Mở trình duyệt truy cập: `http://localhost:4000/admin/signin` (có nút chuyển đổi nhanh **EN / VI** trên thanh Header).
 * Build production / kiểm tra lint:
   ```bash
   npm run lint
@@ -132,7 +137,7 @@ cd user
 flutter pub get
 ```
 
-Cấu hình file `user/.env` trỏ tới địa chỉ Backend API (IP LAN hoặc URL ngrok khi chạy trên máy thật, hoặc `http://10.0.2.2:3000/api` cho Android Emulator):
+Copy `user/.env.example` thành `user/.env` và trỏ `BASE_URL` tới địa chỉ Backend API (IP LAN hoặc URL ngrok khi chạy trên máy thật, hoặc `http://10.0.2.2:3000/api` cho Android Emulator):
 
 ```env
 BASE_URL=http://10.0.2.2:3000/api
@@ -143,6 +148,33 @@ Chạy ứng dụng:
 ```bash
 flutter run
 ```
+
+---
+
+## 🐳 Triển khai nhanh bằng 1 lệnh (Docker Compose)
+
+Dự án đã cấu hình sẵn [docker-compose.yml](docker-compose.yml), [server/Dockerfile](server/Dockerfile), [admin/Dockerfile](admin/Dockerfile) và [admin/nginx.conf](admin/nginx.conf) (reverse-proxy `/api`, `/uploads`, `/videos` sang backend):
+
+```bash
+# 1. Tạo file môi trường server từ bản mẫu
+cp server/.env.example server/.env
+
+# 2. Khởi chạy đồng thời MongoDB + Backend API + Web Admin
+docker compose up --build -d
+```
+
+* **Web Admin Dashboard:** `http://localhost:4000/admin/signin`
+* **Backend API:** `http://localhost:3000`
+* *(Nếu dùng MongoDB container đi kèm trong Docker thay vì MongoDB Atlas, đặt `MONGODB_URI=mongodb://mongo:27017/cooking_recipes` trong `server/.env`.)*
+
+---
+
+## 📮 Tài liệu API (Postman Collection)
+
+Import file [docs/CookingRecipes.postman_collection.json](docs/CookingRecipes.postman_collection.json) vào Postman để test nhanh toàn bộ endpoint (Auth, OTP, AI Scan, Pantry, Nutrition Analysis, Cloudinary Signature, Admin Dashboard & Moderation).
+
+* Hỗ trợ đa ngôn ngữ API theo thứ tự: `?lang=en|vi` → `x-lang` header → `Accept-Language` → `APP_DEFAULT_LANG`.
+* Endpoint duyệt bài `/api/admin/recipe/:id/status` chấp nhận cả giá trị tiếng Anh (`Pending`, `Approved`, `Rejected`) lẫn tiếng Việt (`Chờ duyệt`, `Đã duyệt`, `Từ chối`).
 
 ---
 

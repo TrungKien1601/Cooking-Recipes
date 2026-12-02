@@ -1,6 +1,7 @@
 const ScanService = require('../../services/user/scan.service');
 const fs = require("fs").promises;
 const { resolveUploadedMediaPath } = require('../../config/cloudinary');
+const { resolveLang } = require('../../utils/i18n');
 
 // --- Helpers Utilities (Giống Recipe Controller) ---
 const getUserId = (req) => req.decoded?._id || req.user?._id || req.user?.id;
@@ -22,7 +23,7 @@ const scanController = {
                 return res.status(400).json({ success: false, message: "Vui lòng cung cấp mã vạch" });
             }
 
-            const data = await ScanService.processBarcodeScan(barcode.trim());
+            const data = await ScanService.processBarcodeScan(barcode.trim(), resolveLang(req));
 
             if (!data || data.found === false) {
                 return res.status(200).json({
@@ -55,7 +56,7 @@ const scanController = {
                 imagePath = req.file.path;
             }
 
-            const ingredients = await ScanService.processImageScan(fileInput, req.file.mimetype);
+            const ingredients = await ScanService.processImageScan(fileInput, req.file.mimetype, resolveLang(req));
             
             return res.status(200).json({ 
                 success: true, 
@@ -221,7 +222,7 @@ const scanController = {
                 return res.status(400).json({ success: false, message: "Hãy nhập ít nhất 1 nguyên liệu" });
             }
             
-            const recipes = await ScanService.getUserSuggestions(null, ingredients);
+            const recipes = await ScanService.getUserSuggestions(null, ingredients, resolveLang(req));
             return res.status(200).json({ success: true, data: recipes || [] });
         } catch (error) {
             console.error("Guest Suggestion Error:", error);
@@ -235,7 +236,7 @@ const scanController = {
             if (!userId) return res.status(401).json({ success: false, message: "Vui lòng đăng nhập" });
             
             const { ingredients } = req.body; 
-            const recipes = await ScanService.getUserSuggestions(userId, ingredients);
+            const recipes = await ScanService.getUserSuggestions(userId, ingredients, resolveLang(req));
             
             return res.status(200).json({ success: true, data: recipes });
         } catch (error) {

@@ -3,6 +3,7 @@ const ActivityLogService = require('../../services/admin/actlog.service');
 const NotificationService = require('../../services/admin/notification.service');
 const UserNotification = require('../../models/Notification');
 const { resolveUploadedMediaPath, deleteMediaAsset } = require('../../config/cloudinary');
+const { normalizeRecipeStatus } = require('../../utils/i18n');
 
 const VALID_STATUSES = ['Chờ duyệt', 'Đã duyệt', 'Từ chối'];
 
@@ -58,7 +59,9 @@ const getRecipes = async (req, res) => {
     try {
         const { page, limit, search, status, source } = req.query;
         const parsedStatus = status
-            ? (Array.isArray(status) ? status : status.split(',').filter(Boolean))
+            ? (Array.isArray(status) ? status : status.split(',').filter(Boolean)).map(
+                (s) => normalizeRecipeStatus(s) || s
+              )
             : [];
 
         const result = await RecipeService.selectAll({
@@ -259,12 +262,13 @@ const moderateRecipe = async (req, res) => {
     try {
         const user = req.adminUser;
         const recipeId = req.params.id;
-        const { status, reason } = req.body;
+        const status = normalizeRecipeStatus(req.body.status);
+        const { reason } = req.body;
 
         if (!status || !VALID_STATUSES.includes(status)) {
             return res.status(400).json({
                 success: false,
-                message: "Trạng thái không hợp lệ. Chỉ chấp nhận: Chờ duyệt, Đã duyệt, Từ chối."
+                message: "Trạng thái không hợp lệ. Chỉ chấp nhận: Chờ duyệt (Pending), Đã duyệt (Approved), Từ chối (Rejected)."
             });
         }
 

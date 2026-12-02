@@ -3,21 +3,23 @@ import axios from "axios";
 import { Link, useNavigate } from "react-router";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
+import { useLanguage } from "../../hooks/useLanguage";
 
-const formatTimeAgo = (dateString) => {
+const formatTimeAgo = (dateString, lang = "en") => {
   const date = new Date(dateString);
   const now = new Date();
   const seconds = Math.floor((now - date) / 1000);
 
-  if (seconds < 60) return "Vừa xong";
+  if (seconds < 60) return lang === "en" ? "Just now" : "Vừa xong";
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 60) return lang === "en" ? `${minutes}m ago` : `${minutes} phút trước`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  return date.toLocaleDateString('vi-VN');
+  if (hours < 24) return lang === "en" ? `${hours}h ago` : `${hours} giờ trước`;
+  return date.toLocaleDateString(lang === "en" ? "en-US" : "vi-VN");
 };
 
 export default function NotificationDropdown() {
+  const { t, lang } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -139,7 +141,7 @@ export default function NotificationDropdown() {
       >
         <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-700">
           <h5 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
-            Thông báo ({unreadCount})
+            {t("notificationsTitle")} ({unreadCount})
           </h5>
           <div className="flex items-center gap-2">
             {unreadCount > 0 && (
@@ -148,7 +150,7 @@ export default function NotificationDropdown() {
                 onClick={markAllAsRead}
                 className="text-xs font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
               >
-                Đọc tất cả
+                {t("markAllRead")}
               </button>
             )}
             <button onClick={closeDropdown} className="text-gray-500 hover:text-gray-700">
@@ -162,7 +164,7 @@ export default function NotificationDropdown() {
         <ul className="flex flex-col h-auto overflow-y-auto custom-scrollbar">
           {notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-32 text-gray-500 text-sm">
-              Không có thông báo mới
+              {t("noNotifications")}
             </div>
           ) : (
             notifications.map((noti) => (
@@ -193,7 +195,7 @@ export default function NotificationDropdown() {
                   <span className="block flex-1">
                     <span className="mb-1 block text-theme-sm text-gray-500 dark:text-gray-400">
                       <span className="font-semibold text-gray-800 dark:text-white/90">
-                        {noti.type === 'RECIPE_NEW' ? "Công thức mới" : "Người dùng mới"}
+                        {noti.type === 'RECIPE_NEW' ? t("newRecipeNoti") : t("newUserNoti")}
                       </span>
                       <span className="ml-1 text-sm block line-clamp-2 mt-0.5">
                         {noti.message}
@@ -203,7 +205,7 @@ export default function NotificationDropdown() {
                     <span className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
                       <span>{noti.type === 'RECIPE_NEW' ? 'Recipes' : 'Users'}</span>
                       <span className="w-1 h-1 bg-gray-400 rounded-full"></span>
-                      <span>{formatTimeAgo(noti.createdAt)}</span>
+                      <span>{formatTimeAgo(noti.createdAt, lang)}</span>
                     </span>
                   </span>
                 </DropdownItem>
@@ -218,7 +220,7 @@ export default function NotificationDropdown() {
             className="block w-full py-2 text-sm font-medium text-center text-gray-700 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:hover:bg-gray-700"
             onClick={closeDropdown}
           >
-            Xem tất cả
+            {t("viewAll")}
           </Link>
         </div>
       </Dropdown>

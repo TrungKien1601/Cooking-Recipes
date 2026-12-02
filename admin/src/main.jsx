@@ -6,14 +6,17 @@ import "simplebar-react/dist/simplebar.min.css";
 import App from "./App.jsx";
 import { AppWrapper } from "./components/common/PageMeta.jsx";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
+import { LanguageProvider } from "./context/LanguageContext.jsx";
 import reportWebVitals  from "./reportWebVitals.js";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ThemeProvider>
-      <AppWrapper>
-        <App />
-      </AppWrapper>
+      <LanguageProvider>
+        <AppWrapper>
+          <App />
+        </AppWrapper>
+      </LanguageProvider>
     </ThemeProvider>
   </StrictMode>,
 );

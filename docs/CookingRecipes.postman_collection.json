@@ -1,0 +1,245 @@
+{
+  "info": {
+    "name": "Cooking Recipes AI API",
+    "_postman_id": "a7d3b610-4b2c-4d9a-9c5d-8f4b211a9c01",
+    "description": "Full REST API collection for Cooking Recipes App (User Mobile, AI Scan/Nutrition, Pantry, Recipes, Cloudinary Signed Upload, and Admin Dashboard).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "userToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "lang", "value": "en" },
+    { "key": "recipeId", "value": "" },
+    { "key": "userId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. User Auth & Survey",
+      "item": [
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"123456\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/send-otp"
+          }
+        },
+        {
+          "name": "Get User Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-access-token", "value": "{{userToken}}" }],
+            "url": "{{baseUrl}}/api/auth/profile"
+          }
+        },
+        {
+          "name": "Submit Survey & Generate AI Meal Plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-access-token", "value": "{{userToken}}" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weight\": 68,\n  \"height\": 172,\n  \"age\": 26,\n  \"gender\": \"Male\",\n  \"goal\": \"Maintain weight\",\n  \"diets\": [\"Balanced\"],\n  \"exclusions\": [\"Peanuts\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/survey?lang={{lang}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. AI Scan & Pantry",
+      "item": [
+        {
+          "name": "Scan Barcode",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"barcode\": \"8934563138165\"\n}"
+            },
+            "url": "{{baseUrl}}/api/scan/barcode?lang={{lang}}"
+          }
+        },
+        {
+          "name": "Scan Ingredients Image (AI Vision)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "x-lang", "value": "{{lang}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "image", "type": "file", "src": "" }]
+            },
+            "url": "{{baseUrl}}/api/scan/image?lang={{lang}}"
+          }
+        },
+        {
+          "name": "Suggest Recipes (Guest)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ingredients\": [\"chicken breast\", \"tomato\", \"egg\", \"garlic\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/scan/suggest-guest?lang={{lang}}"
+          }
+        },
+        {
+          "name": "Suggest Recipes from Pantry (Chef)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-access-token", "value": "{{userToken}}" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ingredients\": []\n}"
+            },
+            "url": "{{baseUrl}}/api/pantry/suggest-chef?lang={{lang}}"
+          }
+        },
+        {
+          "name": "Get Pantry Items",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-access-token", "value": "{{userToken}}" }],
+            "url": "{{baseUrl}}/api/pantry"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Recipes & Nutrition AI",
+      "item": [
+        {
+          "name": "Get All Public Recipes",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/recipes"
+          }
+        },
+        {
+          "name": "Analyze Recipe Nutrition (AI)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-access-token", "value": "{{userToken}}" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"servings\": 2,\n  \"ingredients\": [\n    { \"name\": \"chicken breast\", \"weight\": 300, \"unit\": \"g\" },\n    { \"name\": \"egg\", \"quantity\": 2, \"unit\": \"piece\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/recipes/analyze?lang={{lang}}"
+          }
+        },
+        {
+          "name": "Get Cloudinary Direct Upload Signature",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-access-token", "value": "{{userToken}}" }],
+            "url": "{{baseUrl}}/api/utils/cloudinary-signature?folder=cooking-recipes/videos&resourceType=video"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Admin Dashboard & Moderation",
+      "item": [
+        {
+          "name": "Admin Sign In",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"your_password\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/signin"
+          }
+        },
+        {
+          "name": "Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-access-token", "value": "{{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/dashboard/stats"
+          }
+        },
+        {
+          "name": "Get Recipes (Paginated + Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-access-token", "value": "{{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/recipe?page=1&limit=10&status=Pending"
+          }
+        },
+        {
+          "name": "Moderate Recipe (Approve / Reject)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-access-token", "value": "{{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Approved\",\n  \"reason\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/recipe/{{recipeId}}/status"
+          }
+        },
+        {
+          "name": "Toggle Ban / Unban User",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "x-access-token", "value": "{{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/user-profile/toggle-block/{{userId}}"
+          }
+        },
+        {
+          "name": "Get Product Cache (Paginated)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "x-access-token", "value": "{{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/product-cache?page=1&limit=10"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 const SurveyService = require('../../services/user/survey.service');
+const { resolveLang } = require('../../utils/i18n');
 
 // --- Helpers Utilities ---
 const getUserId = (req) => req.decoded?._id || req.user?._id || req.user?.id;
@@ -81,7 +82,7 @@ const surveyController = {
                 healthConditions: Array.isArray(healthConditions) ? healthConditions : [],
             };
 
-            const resultData = await SurveyService.processSurveySubmission(userId, cleanData);
+            const resultData = await SurveyService.processSurveySubmission(userId, cleanData, resolveLang(req));
 
             // Log nhẹ để debug xem có món ăn trả về không
             console.log(`✅ Submit thành công. Đã lọc được: ${resultData.filteredRecipes?.length || 0} công thức.`);

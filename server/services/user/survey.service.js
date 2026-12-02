@@ -1,22 +1,11 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
 const User = require('../../models/User'); 
 const UserProfile = require('../../models/UserProfile');
 const tagsData = require('../../models/Tag'); 
 const Recipe = require('../../models/Recipe'); 
 const { generateMealPlanPrompt, mealPlanSchema } = require('../../utils/SurveyPrompt');
+const { generateStructuredContent } = require('../../config/gemini');
 
 require("dotenv").config();
-
-// --- CONFIG & HELPERS ---
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const mealPlanModel = genAI.getGenerativeModel({ 
-    model: "gemini-2.5-flash", 
-    generationConfig: { 
-        responseMimeType: "application/json",
-        temperature: 0.3,
-        responseSchema: mealPlanSchema
-    }
-});
 
 const parseNumber = (value) => {
     if (typeof value === 'number') return value;
@@ -86,7 +75,7 @@ const SurveyService = {
         }, {});
     },
 
-    async processSurveySubmission(userId, surveyData) {
+    async processSurveySubmission(userId, surveyData, lang) {
         const user = await User.findById(userId);
         if (!user) throw new Error("User not found");
 
@@ -99,13 +88,17 @@ const SurveyService = {
         const prompt = generateMealPlanPrompt({
             gender, age: numAge, bmi, bmiStatus, goal, targetCalories,
             healthConditions, habits, diets, exclusions,
-            otherRestrictions: food_restrictions
+            otherRestrictions: food_restrictions,
+            lang
         });
 
         let aiData;
         try {
-            const result = await mealPlanModel.generateContent(prompt);
-            const text = result.response.text();
+            const text = await generateStructuredContent({
+                contents: prompt,
+                responseSchema: mealPlanSchema,
+                temperature: 0.3
+            });
             try {
                 aiData = JSON.parse(text);
             } catch (parseErr) {

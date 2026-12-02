@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import Chart from "react-apexcharts";
 import axios from "axios";
+import { useLanguage } from "../../hooks/useLanguage";
 
 export default function RecipeDifficultyChart({ difficultyBreakdown, loading: propLoading }) {
+  const { t } = useLanguage();
   const [localSeries, setLocalSeries] = useState([0, 0, 0]);
   const [localLoading, setLocalLoading] = useState(true);
 
@@ -17,7 +19,7 @@ export default function RecipeDifficultyChart({ difficultyBreakdown, loading: pr
       ]
     : localSeries;
 
-  const labels = ["Dễ", "Trung bình", "Khó"];
+  const labels = [t("easy"), t("medium"), t("hard")];
 
   useEffect(() => {
     if (isControlled) return;
@@ -72,7 +74,7 @@ export default function RecipeDifficultyChart({ difficultyBreakdown, loading: pr
             show: true,
             total: {
               show: true,
-              label: "Tổng món",
+              label: t("totalDishes"),
               fontSize: "16px",
               fontFamily: "Outfit, sans-serif",
               fontWeight: 600,
@@ -92,7 +94,7 @@ export default function RecipeDifficultyChart({ difficultyBreakdown, loading: pr
       enabled: true,
       y: {
         formatter: function (val) {
-          return val + " món";
+          return val + " " + t("dishesUnit");
         }
       }
     },
@@ -106,19 +108,19 @@ export default function RecipeDifficultyChart({ difficultyBreakdown, loading: pr
       <div className="flex flex-col gap-2 mb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-            Phân bố độ khó
+            {t("difficultyTitle")}
           </h3>
           <p className="text-xs text-gray-500 mt-1">
-            Tỷ lệ các mức độ chế biến món ăn
+            {t("difficultySubtitle")}
           </p>
         </div>
       </div>
 
       <div className="flex-1 flex items-center justify-center min-h-[300px]">
         {loading ? (
-          <div className="text-gray-400 text-sm animate-pulse">Đang phân tích dữ liệu...</div>
+          <div className="text-gray-400 text-sm animate-pulse">{t("analyzingData")}</div>
         ) : series.every(val => val === 0) ? (
-          <div className="text-gray-400 text-sm">Chưa có dữ liệu món ăn</div>
+          <div className="text-gray-400 text-sm">{t("noRecipeData")}</div>
         ) : (
           <div className="w-full max-w-[350px]">
             <Chart options={options} series={series} type="donut" height={320} />

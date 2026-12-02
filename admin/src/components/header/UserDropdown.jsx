@@ -2,10 +2,12 @@ import { useState } from "react";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { useAuth } from "../../hooks/AuthProvider";
+import { useLanguage } from "../../hooks/useLanguage";
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const { user, logoutAction } = useAuth();
+  const { t } = useLanguage();
 
   function toggleDropdown() {
     setIsOpen(!isOpen);
@@ -97,7 +99,7 @@ export default function UserDropdown() {
                   fill=""
                 />
               </svg>
-              Cài đặt tài khoản
+              {t("accountSettings")}
             </DropdownItem>
           </li>
         </ul>
@@ -121,7 +123,7 @@ export default function UserDropdown() {
               fill=""
             />
           </svg>
-          Đăng xuất
+          {t("signOut")}
         </button>
       </Dropdown>
     </div>

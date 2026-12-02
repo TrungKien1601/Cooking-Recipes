@@ -1,4 +1,3 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
 const Recipe = require('../../models/Recipe');
 const Notification = require('../../models/Notification');
 const MasterIngredient = require('../../models/MasterIngredients');
@@ -6,22 +5,13 @@ const Tag = require('../../models/Tag');
 const Collection = require('../../models/Collection');
 const { getNutritionAnalysisPrompt, nutritionAnalysisSchema } = require("../../utils/RecipePrompt");
 const { deleteMediaAsset } = require('../../config/cloudinary');
+const { generateStructuredContent } = require('../../config/gemini');
 
 const DIFFICULTY_ENUM = {
     EASY: 'Dễ',
     MEDIUM: 'Trung bình',
     HARD: 'Khó'
 };
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const nutritionModel = genAI.getGenerativeModel({
-    model: "gemini-2.5-flash",
-    generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.1,
-        responseSchema: nutritionAnalysisSchema
-    }
-});
 
 // --- Helper Functions ---
 function escapeRegExp(string) {
@@ -219,17 +209,20 @@ const recipeService = {
         await Notification.deleteMany({ targetId: id });
         return true;
     },
-    async analyzeNutrition(ingredients, servings) {
+    async analyzeNutrition(ingredients, servings, lang) {
         const emptyData = { calories: 0, protein: 0, carbs: 0, fat: 0, sugars: 0, sodium: 0 };
         try {
             if (!ingredients || ingredients.length === 0) return emptyData;
 
             const numServings = servings && servings > 0 ? servings : 1;
-            const prompt = getNutritionAnalysisPrompt(ingredients, numServings);
+            const prompt = getNutritionAnalysisPrompt(ingredients, numServings, lang);
 
             // 2. Gọi Gemini với Structured Output Schema
-            const result = await nutritionModel.generateContent(prompt);
-            const text = result.response.text();
+            const text = await generateStructuredContent({
+                contents: prompt,
+                responseSchema: nutritionAnalysisSchema,
+                temperature: 0.1
+            });
 
             try {
                 return JSON.parse(text);

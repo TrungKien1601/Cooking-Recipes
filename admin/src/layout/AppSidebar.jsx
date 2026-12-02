@@ -17,55 +17,57 @@ import {
   PantryIcon,
 } from "../icons";
 import { useSidebar } from "../context/SidebarContext";
-
-const navItems = [
-  {
-    icon: <GridIcon />,
-    name: "Tổng quan",
-    path: "/admin",
-  },
-  {
-    icon: <TagIcon />,
-    name: "Thẻ",
-    path: "tag-tables"
-  },
-  {
-    icon: <IngredientIcon />,
-    name: "Nguyên liệu",
-    path: "ingredient-tables"
-  },
-  {
-    icon: <RecipeIcon />,
-    name: "Công thức",
-    path: "recipe-tables"
-  },
-  {
-    icon: <PantryIcon />,
-    name: "Tủ lạnh",
-    path: "pantry-tables"
-  },
-  {
-    icon: <BoxCubeIcon />,
-    name: "Kho mã vạch AI",
-    path: "product-cache-tables"
-  },
-];
-
-const othersItems = [
-  {
-    icon: <GroupIcon />,
-    name: "Người dùng",
-    path: "user-tables"
-  },
-  {
-    icon: <ListIcon />,
-    name: "Hoạt động hệ thống",
-    path: "activity-log"
-  },
-];
+import { useLanguage } from "../hooks/useLanguage";
 
 const AppSidebar = () => {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
+  const { t } = useLanguage();
+
+  const navItems = [
+    {
+      icon: <GridIcon />,
+      name: t("navDashboard"),
+      path: "/admin",
+    },
+    {
+      icon: <TagIcon />,
+      name: t("navTags"),
+      path: "tag-tables"
+    },
+    {
+      icon: <IngredientIcon />,
+      name: t("navIngredients"),
+      path: "ingredient-tables"
+    },
+    {
+      icon: <RecipeIcon />,
+      name: t("navRecipes"),
+      path: "recipe-tables"
+    },
+    {
+      icon: <PantryIcon />,
+      name: t("navPantries"),
+      path: "pantry-tables"
+    },
+    {
+      icon: <BoxCubeIcon />,
+      name: t("navProductCache"),
+      path: "product-cache-tables"
+    },
+  ];
+
+  const othersItems = [
+    {
+      icon: <GroupIcon />,
+      name: t("navUsers"),
+      path: "user-tables"
+    },
+    {
+      icon: <ListIcon />,
+      name: t("navActivityLog"),
+      path: "activity-log"
+    },
+  ];
   const location = useLocation();
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
@@ -313,7 +315,7 @@ const AppSidebar = () => {
                 }`}
               >
                 {isExpanded || isHovered || isMobileOpen ? (
-                  "Quản lý nội dung"
+                  t("navMenu")
                 ) : (
                   <HorizontaLDots className="size-6" />
                 )}
@@ -329,7 +331,7 @@ const AppSidebar = () => {
                 }`}
               >
                 {isExpanded || isHovered || isMobileOpen ? (
-                  "Quản trị hệ thống"
+                  t("navOthers")
                 ) : (
                   <HorizontaLDots />
                 )}

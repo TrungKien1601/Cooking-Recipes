@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import { useAuth } from "../../hooks/AuthProvider";
 import { useModal } from "../../hooks/useModal";
+import { useLanguage } from "../../hooks/useLanguage";
+import { translateDifficulty, translateStatus } from "../../i18n/translations";
 import TableActionMenu from "./Action/TableActionMenu";
 
 // UI Components
@@ -83,17 +85,18 @@ export default function Recipes() {
   };
 
   const [formData, setFormData] = useState(initialFormState);
+  const { lang } = useLanguage();
 
   const difficultyOptions = [
-    { value: "Dễ", label: "Dễ" },
-    { value: "Trung bình", label: "Trung bình" },
-    { value: "Khó", label: "Khó" },
+    { value: "Dễ", label: lang === "en" ? "Easy" : "Dễ" },
+    { value: "Trung bình", label: lang === "en" ? "Medium" : "Trung bình" },
+    { value: "Khó", label: lang === "en" ? "Hard" : "Khó" },
   ];
 
   const statusOptions = [
-    { value: "Chờ duyệt", label: "Chờ duyệt" },
-    { value: "Đã duyệt", label: "Đã duyệt" },
-    { value: "Từ chối", label: "Từ chối" },
+    { value: "Chờ duyệt", label: lang === "en" ? "Pending" : "Chờ duyệt" },
+    { value: "Đã duyệt", label: lang === "en" ? "Approved" : "Đã duyệt" },
+    { value: "Từ chối", label: lang === "en" ? "Rejected" : "Từ chối" },
   ];
 
   // ==========================================
@@ -550,13 +553,13 @@ export default function Recipes() {
                   </TableCell>
                   <TableCell className="px-4 py-3 text-center">
                      <div className="flex flex-col gap-1 text-xs text-gray-500">
-                        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded border border-blue-100">{item.difficulty}</span>
-                        <span>⏱ {item.cookTimeMinutes}p - 👥 {item.servings} người</span>
+                        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded border border-blue-100">{translateDifficulty(item.difficulty, lang)}</span>
+                        <span>⏱ {item.cookTimeMinutes}{lang === "en" ? "m" : "p"} - 👥 {item.servings} {lang === "en" ? "servings" : "người"}</span>
                      </div>
                   </TableCell>
                   <TableCell className="px-4 py-3 text-center">
                     <div className="flex flex-col items-center gap-1">
-                      <Badge size="sm" color={item.status === "Đã duyệt" ? "success" : item.status === "Chờ duyệt" ? "warning" : "error"}>{item.status}</Badge>
+                      <Badge size="sm" color={item.status === "Đã duyệt" ? "success" : item.status === "Chờ duyệt" ? "warning" : "error"}>{translateStatus(item.status, lang)}</Badge>
                       {item.status === "Từ chối" && item.rejectionReason && (
                         <span className="text-[11px] text-red-500 max-w-[140px] truncate" title={item.rejectionReason}>
                           {item.rejectionReason}
@@ -573,7 +576,7 @@ export default function Recipes() {
                           onClick={() => apiModerateRecipe(item._id, "Đã duyệt")}
                           className="px-2.5 py-1 text-xs font-medium rounded-lg bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 disabled:opacity-50"
                         >
-                          Duyệt
+                          {lang === "en" ? "Approve" : "Duyệt"}
                         </button>
                       )}
                       {item.status === "Chờ duyệt" && (
@@ -586,7 +589,7 @@ export default function Recipes() {
                           }}
                           className="px-2.5 py-1 text-xs font-medium rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 disabled:opacity-50"
                         >
-                          Từ chối
+                          {lang === "en" ? "Reject" : "Từ chối"}
                         </button>
                       )}
                       <TableActionMenu id={item._id} onDelete={isAdmin ? apiDeleteRecipe : null} onEdit={handleOpenEdit} />
@@ -601,7 +604,9 @@ export default function Recipes() {
       
       {/* Pagination */}
       <div className="flex items-center justify-between mt-4 px-2">
-         <span className="text-sm text-gray-500">Trang {currentPage} / {totalPages} (Tổng {totalRecipes} món)</span>
+         <span className="text-sm text-gray-500">
+           {lang === "en" ? `Page ${currentPage} / ${totalPages} (${totalRecipes} recipes)` : `Trang ${currentPage} / ${totalPages} (Tổng ${totalRecipes} món)`}
+         </span>
          <div className="flex gap-2">
             <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 border rounded hover:bg-gray-100 disabled:opacity-50"><ChevronLeftIcon /></button>
             <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage >= totalPages} className="p-2 border rounded hover:bg-gray-100 disabled:opacity-50"><ChevronLeftIcon className="rotate-180"/></button>
@@ -615,10 +620,10 @@ export default function Recipes() {
           <div className="flex flex-col sm:flex-row justify-between items-start px-2 pr-14 mb-6 gap-4">
             <div>
                 <h4 className="mb-2 text-2xl font-semibold text-gray-800 dark:text-white/90">
-                  {formData.id ? "Cập nhật món ăn" : "Thêm món ăn mới"}
+                  {formData.id ? (lang === "en" ? "Update Recipe" : "Cập nhật món ăn") : (lang === "en" ? "Add New Recipe" : "Thêm món ăn mới")}
                 </h4>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Thông tin chi tiết công thức
+                  {lang === "en" ? "Recipe details and nutrition" : "Thông tin chi tiết công thức"}
                 </p>
             </div>
             
@@ -632,9 +637,9 @@ export default function Recipes() {
                       value={formData.status}
                       onChange={(e) => handleInputChange('status', e.target.value)}
                   >
-                      <option value="Chờ duyệt" className="bg-white text-gray-800 font-medium">Chờ duyệt</option>
-                      <option value="Đã duyệt" className="bg-white text-gray-800 font-medium">Đã duyệt</option>
-                      <option value="Từ chối" className="bg-white text-gray-800 font-medium">Từ chối</option>
+                      <option value="Chờ duyệt" className="bg-white text-gray-800 font-medium">{translateStatus("Chờ duyệt", lang)}</option>
+                      <option value="Đã duyệt" className="bg-white text-gray-800 font-medium">{translateStatus("Đã duyệt", lang)}</option>
+                      <option value="Từ chối" className="bg-white text-gray-800 font-medium">{translateStatus("Từ chối", lang)}</option>
                   </select>
                 </div>
             </div>

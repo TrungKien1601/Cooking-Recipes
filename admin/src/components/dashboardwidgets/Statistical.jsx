@@ -6,8 +6,11 @@ import {
   RecipeIcon,
   TimeIcon,
 } from "../../icons";
+import { useLanguage } from "../../hooks/useLanguage";
 
 export default function Statiscal({ stats: propStats, loading: propLoading }) {
+  const { t, lang } = useLanguage();
+  const numberLocale = lang === "en" ? "en-US" : "vi-VN";
   const [localStats, setLocalStats] = useState({
     users: 0,
     recipes: 0,
@@ -60,10 +63,10 @@ export default function Statiscal({ stats: propStats, loading: propLoading }) {
         <div className="flex items-end justify-between mt-5">
           <div>
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              Tổng người dùng
+              {t("totalUsers")}
             </span>
             <h4 className="mt-2 font-bold text-gray-800 text-title-sm dark:text-white/90">
-              {loading ? "..." : (stats.users || 0).toLocaleString('vi-VN')}
+              {loading ? "..." : (stats.users || 0).toLocaleString(numberLocale)}
             </h4>
           </div>
         </div>
@@ -76,10 +79,10 @@ export default function Statiscal({ stats: propStats, loading: propLoading }) {
         <div className="flex items-end justify-between mt-5">
           <div>
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              Tổng công thức
+              {t("totalRecipes")}
             </span>
             <h4 className="mt-2 font-bold text-gray-800 text-title-sm dark:text-white/90">
-              {loading ? "..." : (stats.recipes || 0).toLocaleString('vi-VN')}
+              {loading ? "..." : (stats.recipes || 0).toLocaleString(numberLocale)}
             </h4>
             {!loading && (
               <p className="mt-1 text-xs text-gray-400">
@@ -101,12 +104,12 @@ export default function Statiscal({ stats: propStats, loading: propLoading }) {
         <div className="flex items-end justify-between mt-5">
           <div>
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              Chờ xét duyệt
+              {t("pendingModeration")}
             </span>
             <h4 className={`mt-2 font-bold text-title-sm ${
               pendingCount > 0 ? "text-orange-600 dark:text-orange-400" : "text-gray-800 dark:text-white/90"
             }`}>
-              {loading ? "..." : pendingCount.toLocaleString('vi-VN')}
+              {loading ? "..." : pendingCount.toLocaleString(numberLocale)}
             </h4>
           </div>
         </div>
@@ -119,10 +122,10 @@ export default function Statiscal({ stats: propStats, loading: propLoading }) {
         <div className="flex items-end justify-between mt-5">
           <div>
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              Tổng nguyên liệu
+              {t("totalIngredients")}
             </span>
             <h4 className="mt-2 font-bold text-gray-800 text-title-sm dark:text-white/90">
-              {loading ? "..." : (stats.ingredients || 0).toLocaleString('vi-VN')}
+              {loading ? "..." : (stats.ingredients || 0).toLocaleString(numberLocale)}
             </h4>
           </div>
         </div>

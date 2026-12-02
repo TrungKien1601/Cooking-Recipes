@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import Chart from "react-apexcharts";
 import axios from "axios";
+import { useLanguage } from "../../hooks/useLanguage";
 
 export default function StatisticsChart() {
+  const { t } = useLanguage();
   const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
   const [chartData, setChartData] = useState({
     users: [],
@@ -65,10 +67,7 @@ export default function StatisticsChart() {
     tooltip: { enabled: true },
     xaxis: {
       type: "category",
-      categories: [
-        "Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6",
-        "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12",
-      ],
+      categories: t("months"),
       axisBorder: { show: false },
       axisTicks: { show: false },
     },
@@ -80,11 +79,11 @@ export default function StatisticsChart() {
   // Dữ liệu hiển thị (Series)
   const series = [
     {
-      name: "Người dùng mới",
+      name: t("newUsersSeries"),
       data: loading ? Array(12).fill(0) : chartData.users, // Dữ liệu từ API
     },
     {
-      name: "Công thức mới",
+      name: t("newRecipesSeries"),
       data: loading ? Array(12).fill(0) : chartData.recipes, // Dữ liệu từ API
     },
   ];
@@ -94,10 +93,10 @@ export default function StatisticsChart() {
       <div className="flex flex-col gap-5 mb-6 sm:flex-row sm:justify-between">
         <div className="w-full">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-            Tăng trưởng nội dung & Người dùng
+            {t("chartTitle")}
           </h3>
           <p className="mt-1 text-gray-500 text-theme-sm dark:text-gray-400">
-            Thống kê số lượng tạo mới theo từng tháng trong năm nay
+            {t("chartSubtitle")}
           </p>
         </div>
       </div>
