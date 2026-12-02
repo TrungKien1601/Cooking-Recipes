@@ -18,6 +18,8 @@ const adminRoute = require('./routes/admin/index.js');
 // 3. KHỞI TẠO APP & CONFIG
 const app = express();
 const PORT = process.env.PORT || 3000;
+// Tin cậy reverse proxy (Render, Railway, Nginx) để rate limiter nhận đúng IP client
+app.set('trust proxy', 1);
 
 // 4. KẾT NỐI DATABASE & MODELS
 connectDB();
@@ -80,6 +82,23 @@ app.use('/api/auth', userRoute);
 app.use('/api', scanRoute);
 app.use('/api/recipes', recipeRoute);
 app.use('/api/utils', utilRoutes);
+
+// Health Check (Render / Railway / Load Balancer)
+app.get('/', (req, res) => {
+    res.status(200).json({
+        success: true,
+        service: 'Cooking Recipes AI API',
+        status: 'ok'
+    });
+});
+
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        success: true,
+        status: 'ok',
+        uptimeSeconds: Math.round(process.uptime())
+    });
+});
 
 // 7. 404 NOT FOUND HANDLER (Đảm bảo trả JSON thay vì HTML lỗi)
 app.use((req, res) => {

@@ -98,10 +98,12 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-Khởi động server:
+Khởi động server (local dev dùng `npm run dev`, production dùng `npm start`):
 
 ```bash
-npm start
+npm run dev   # Chạy với nodemon (tự reload khi sửa code)
+# hoặc:
+npm start     # Chạy node index.js (dùng khi deploy Render / Docker)
 ```
 
 Server chạy mặc định tại `http://localhost:3000` với các nhóm route chính:
@@ -166,6 +168,13 @@ docker compose up --build -d
 * **Web Admin Dashboard:** `http://localhost:4000/admin/signin`
 * **Backend API:** `http://localhost:3000`
 * *(Nếu dùng MongoDB container đi kèm trong Docker thay vì MongoDB Atlas, đặt `MONGODB_URI=mongodb://mongo:27017/cooking_recipes` trong `server/.env`.)*
+
+---
+
+## ☁️ Deploy bản Demo Live miễn phí (Render + Vercel)
+
+* **Backend (`server/`) trên Render:** Cấu hình sẵn tại [render.yaml](render.yaml) (Root Directory `server`, Start `npm start`, Health Check `/health`). Điền đủ biến môi trường (`MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `CLOUDINARY_*` để không mất ảnh/video khi Render sleep).
+* **Admin Dashboard (`admin/`) trên Vercel:** Cấu hình SPA rewrite sẵn tại [admin/vercel.json](admin/vercel.json) (Root Directory `admin`, Output `dist`). Thêm biến `VITE_API_URL=https://<ten-app-render>.onrender.com` trong Vercel Environment Variables.
 
 ---
 
