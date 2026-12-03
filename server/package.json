@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon ./index.js localhost 3000",
+    "seed:demo-en": "node seeds/seedDemoEn.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

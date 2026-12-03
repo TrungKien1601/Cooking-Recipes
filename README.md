@@ -175,6 +175,12 @@ docker compose up --build -d
 
 * **Backend (`server/`) trên Render:** Cấu hình sẵn tại [render.yaml](render.yaml) (Root Directory `server`, Start `npm start`, Health Check `/health`). Điền đủ biến môi trường (`MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `CLOUDINARY_*` để không mất ảnh/video khi Render sleep).
 * **Admin Dashboard (`admin/`) trên Vercel:** Cấu hình SPA rewrite sẵn tại [admin/vercel.json](admin/vercel.json) (Root Directory `admin`, Output `dist`). Thêm biến `VITE_API_URL=https://<ten-app-render>.onrender.com` trong Vercel Environment Variables.
+* **Nạp dữ liệu Demo Tiếng Anh (dành cho Demo Quốc tế / Upwork):**
+  ```bash
+  cd server
+  npm run seed:demo-en
+  ```
+  *(Tạo bộ công thức/nguyên liệu/tags tiếng Anh cùng 3 tài khoản demo gồm `admin.demo@cookingrecipes.ai`, `mod.demo@cookingrecipes.ai`, `user.demo@cookingrecipes.ai`.)*
 
 ---
 

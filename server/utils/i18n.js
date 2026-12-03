@@ -15,6 +15,17 @@ const getDefaultLang = () => {
 };
 
 /**
+ * Lấy phong cách ẩm thực / chế độ ăn mặc định cho AI Prompt (tùy biến nhanh qua .env)
+ */
+const getCuisineFocus = (lang = getDefaultLang()) => {
+    const custom = process.env.AI_CUISINE_FOCUS?.trim();
+    if (custom) return custom;
+    return lang === 'en'
+        ? 'Healthy international & fusion home-cooked meals'
+        : 'Ẩm thực gia đình Việt Nam dân dã, lành mạnh';
+};
+
+/**
  * Xác định ngôn ngữ cho request theo thứ tự ưu tiên:
  * ?lang -> body.lang -> header x-lang -> Accept-Language -> APP_DEFAULT_LANG
  */
@@ -48,6 +59,7 @@ const normalizeRecipeStatus = (status) => {
 
 module.exports = {
     getDefaultLang,
+    getCuisineFocus,
     resolveLang,
     normalizeLangCode,
     normalizeRecipeStatus,

@@ -63,7 +63,7 @@ const mealPlanSchema = {
   required: ["nutritionTargets", "recommendations", "foodsToAvoid", "mealSuggestions"]
 };
 
-const { getDefaultLang } = require("./i18n");
+const { getDefaultLang, getCuisineFocus } = require("./i18n");
 
 const generateMealPlanPrompt = ({ 
     gender, 
@@ -80,6 +80,7 @@ const generateMealPlanPrompt = ({
     lang = getDefaultLang()
 }) => {
     const isEn = lang === 'en';
+    const cuisineFocus = getCuisineFocus(lang);
     const healthStr = Array.isArray(healthConditions) && healthConditions.length > 0 ? healthConditions.join(', ') : (isEn ? 'None' : 'Không có');
     const habitStr = Array.isArray(habits) && habits.length > 0 ? habits.join(', ') : (isEn ? 'Normal' : 'Bình thường');
     const dietStr = Array.isArray(diets) && diets.length > 0 ? diets.join(', ') : (isEn ? 'Balanced / No restriction' : 'Ăn đa dạng');
@@ -103,6 +104,7 @@ TASK: Build a personalized 1-day meal plan (4 sessions: Breakfast, Lunch, Aftern
 - Age: ${age}
 - BMI: ${bmi} (${bmiStatus})
 - Goal: ${goal}
+- Cuisine / Dietary Focus: ${cuisineFocus}
 - Target Calories / Day: ${targetCalories} kcal
 - Health Conditions: ${healthStr}
 - Eating Habits: ${habitStr}
@@ -128,6 +130,7 @@ NHIỆM VỤ: Xây dựng thực đơn dinh dưỡng chi tiết 1 ngày (gồm 4
 - Tuổi: ${age}
 - Chỉ số BMI: ${bmi} (${bmiStatus})
 - Mục tiêu: ${goal}
+- Phong cách ẩm thực mục tiêu: ${cuisineFocus}
 - Calo mục tiêu / ngày: ${targetCalories} kcal
 - Tình trạng sức khỏe: ${healthStr}
 - Thói quen ăn uống: ${habitStr}

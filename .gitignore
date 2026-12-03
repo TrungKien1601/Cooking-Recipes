@@ -1,0 +1,14 @@
+# Binaries & OS files
+*.exe
+.DS_Store
+Thumbs.db
+*.log
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+
+# Environment files
+.env
+.env.local

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../../feature/services/recipe_service.dart';
+import '../../../../core/services/recipe_service.dart';
 
 class IngredientController {
   final TextEditingController name;

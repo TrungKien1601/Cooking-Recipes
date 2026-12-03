@@ -139,7 +139,7 @@ const recipeSuggestionSchema = {
 // 2. PROMPT BUILDERS (WITH INPUT DELIMITERS & NO ROLE CONFLICTS)
 // =================================================================
 
-const { getDefaultLang } = require("./i18n");
+const { getDefaultLang, getCuisineFocus } = require("./i18n");
 
 const getBarcodePrompt = (barcode, productName = null, lang = getDefaultLang()) => {
   if (lang === 'en') {
@@ -227,6 +227,7 @@ CHIẾN THUẬT NHẬN DIỆN (CHAIN OF THOUGHT):
 
 const getRecipeSuggestionPrompt = (ingredients, userContext = "", excludedRecipes = [], count = 4, lang = getDefaultLang()) => {
   const listStr = Array.isArray(ingredients) ? ingredients.join(", ") : (ingredients || (lang === 'en' ? "Available ingredients" : "Thực phẩm có sẵn"));
+  const cuisineFocus = getCuisineFocus(lang);
   
   const avoidStr = excludedRecipes.length > 0 
       ? `\n<avoid_recipes>${excludedRecipes.join(", ")}</avoid_recipes>\n` 
@@ -235,11 +236,15 @@ const getRecipeSuggestionPrompt = (ingredients, userContext = "", excludedRecipe
   if (lang === 'en') {
     return `
 ROLE: Practical home-cooking chef and nutrition advisor.
-TASK: Suggest exactly ${count} delicious, realistic recipes in English that make the best use of available ingredients.
+TASK: Suggest exactly ${count} delicious, realistic recipes in English tailored to "${cuisineFocus}", making the best use of available ingredients.
 
 <available_ingredients>
 ${listStr}
 </available_ingredients>
+
+<cuisine_focus>
+${cuisineFocus}
+</cuisine_focus>
 
 <user_context>
 ${userContext || "Everyday healthy home meal"}
@@ -255,8 +260,8 @@ RULES:
   }
 
   return `
-VAI TRÒ: Bếp trưởng món Việt am hiểu ẩm thực gia đình dân dã, thực tế và lành mạnh.
-NHIỆM VỤ: Gợi ý đúng ${count} món ăn Việt Nam thơm ngon, dễ nấu, tối ưu hóa nguyên liệu đang có sẵn.
+VAI TRÒ: Bếp trưởng am hiểu ẩm thực thực tế và lành mạnh (${cuisineFocus}).
+NHIỆM VỤ: Gợi ý đúng ${count} món ăn thơm ngon, dễ nấu, phù hợp định hướng "${cuisineFocus}" và tối ưu hóa nguyên liệu đang có sẵn.
 
 <available_ingredients>
 ${listStr}

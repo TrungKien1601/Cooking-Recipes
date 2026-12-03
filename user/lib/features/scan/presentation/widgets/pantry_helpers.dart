@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../feature/services/util_service.dart';
+import '../../../../core/services/util_service.dart';
 
 class PantryColors {
   PantryColors._();

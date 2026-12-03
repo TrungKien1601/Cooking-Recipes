@@ -11,10 +11,10 @@ import 'features/scan/presentation/providers/pantry_provider.dart';
 import 'l10n/app_localizations.dart';
 
 // Import các màn hình hiện tại
-import 'feature/auth/login_screen.dart'; 
-import 'feature/home/homepage_screen.dart';
-import 'feature/home/introduce_screen.dart'; 
-import 'feature/survey/collect_information_screen.dart';
+import 'features/auth/presentation/screens/login_screen.dart'; 
+import 'features/home/presentation/screens/homepage_screen.dart';
+import 'features/home/presentation/screens/introduce_screen.dart'; 
+import 'features/survey/presentation/screens/collect_information_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

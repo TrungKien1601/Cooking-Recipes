@@ -1,5 +1,6 @@
 const authService = require('../../services/user/auth.service');
 const { resolveUploadedMediaPath, deleteMediaAsset } = require('../../config/cloudinary');
+const { resolveLang } = require('../../utils/i18n');
 
 // --- Helpers Utilities ---
 const getUserId = (req) => req.decoded?._id || req.user?._id;
@@ -72,7 +73,7 @@ const authController = {
             const { email, type } = req.body;
             if (!email) return res.status(400).json({ success: false, message: "Thiếu Email" });
 
-            const result = await authService.sendOtpCode(email, type);
+            const result = await authService.sendOtpCode(email, type, resolveLang(req));
             // Service trả về { success: true, message: ... }
             return res.status(200).json(result); 
         } catch (error) {

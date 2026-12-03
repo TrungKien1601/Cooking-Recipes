@@ -114,7 +114,7 @@ const AuthService = {
         return { token, userId: user._id, isSurveyDone: user.isSurveyDone, data: fullData };
     },
 
-    async sendOtpCode(email, type) {
+    async sendOtpCode(email, type, lang) {
         const user = await User.findOne({ email });
         if (type === 'register' && user) throw new Error("Tài khoản đã tồn tại!");
         if (type === 'forgot' && !user) throw new Error("Tài khoản chưa đăng ký.");
@@ -125,8 +125,11 @@ const AuthService = {
             { otp: otpCode, createdAt: new Date() }, // Cập nhật thời gian để check TTL
             { upsert: true, new: true, setDefaultsOnInsert: true }
         );
-        await EmailUtil.send(email, otpCode);
-        return { success: true, message: "Đã gửi OTP qua Email" };
+        await EmailUtil.send(email, otpCode, lang);
+        return {
+            success: true,
+            message: lang === 'en' ? "OTP has been sent to your email" : "Đã gửi OTP qua Email"
+        };
     },
 
     async verifyAndRegisterUser(data) {

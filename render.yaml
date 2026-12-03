@@ -12,6 +12,8 @@ services:
         value: production
       - key: APP_DEFAULT_LANG
         value: en
+      - key: AI_CUISINE_FOCUS
+        value: Healthy international & fusion home-cooked meals
       - key: JWT_EXPIRES
         value: 7d
       - key: GEMINI_MODEL

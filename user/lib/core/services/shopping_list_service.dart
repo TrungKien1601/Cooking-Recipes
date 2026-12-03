@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../feature/services/scan_service.dart';
+import 'scan_service.dart';
 
 class ShoppingItem {
   final String id;
