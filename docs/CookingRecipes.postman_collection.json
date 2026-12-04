@@ -53,6 +53,22 @@
           }
         },
         {
+          "name": "Delete My Account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-access-token", "value": "{{userToken}}" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"your_password\",\n  \"confirmText\": \"DELETE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/account"
+          }
+        },
+        {
           "name": "Submit Survey & Generate AI Meal Plan",
           "request": {
             "method": "POST",

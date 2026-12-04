@@ -158,4 +158,22 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get next => 'Tiếp tục';
+
+  @override
+  String get deleteAccount => 'Xóa tài khoản';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Xóa vĩnh viễn tài khoản và toàn bộ dữ liệu';
+
+  @override
+  String get deleteAccountWarning =>
+      'Hành động này không thể hoàn tác. Toàn bộ công thức, tủ lạnh và hồ sơ của bạn sẽ bị xóa vĩnh viễn.';
+
+  @override
+  String get deleteAccountPrompt =>
+      'Nhập mật khẩu của bạn (hoặc gõ DELETE nếu dùng tài khoản Google) để xác nhận:';
+
+  @override
+  String get deleteAccountSuccess => 'Tài khoản của bạn đã được xóa.';
 }

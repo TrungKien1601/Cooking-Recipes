@@ -195,6 +195,32 @@ const authController = {
         } catch (error) {
             return handleError(res, error);
         }
+    },
+
+    // 6. DELETE ACCOUNT (Tuân thủ chính sách App Store / Google Play)
+    deleteAccount: async (req, res) => {
+        try {
+            const userId = getUserId(req);
+            const lang = resolveLang(req);
+            if (!userId) {
+                return res.status(401).json({
+                    success: false,
+                    message: lang === 'en' ? 'Session expired. Please log in again.' : 'Phiên đăng nhập hết hạn'
+                });
+            }
+
+            const { password, confirmText } = req.body || {};
+            const result = await authService.deleteMyAccount(userId, { password, confirmText }, lang);
+            return res.status(200).json(result);
+        } catch (error) {
+            const msg = error.message || '';
+            let statusCode = 500;
+            if (msg.includes('Staff accounts') || msg.includes('quản trị')) statusCode = 403;
+            else if (msg.includes('Incorrect password') || msg.includes('không đúng')) statusCode = 401;
+            else if (msg.includes('not found') || msg.includes('Không tìm thấy')) statusCode = 404;
+            else if (msg.includes('Please ') || msg.includes('Vui lòng')) statusCode = 400;
+            return res.status(statusCode).json({ success: false, message: msg || 'Server error' });
+        }
     }
 };
 

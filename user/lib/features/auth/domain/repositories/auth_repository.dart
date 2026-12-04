@@ -47,5 +47,11 @@ abstract class AuthRepository {
 
   /// Đăng xuất và xóa phiên làm việc
   Future<void> logout();
+
+  /// Xóa vĩnh viễn tài khoản và dữ liệu người dùng
+  Future<ApiResponse<void>> deleteAccount({
+    String? password,
+    String? confirmText,
+  });
 }
 

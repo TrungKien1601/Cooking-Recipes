@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/localization/language_provider.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../l10n/app_localizations.dart';
 
 // SỬA ĐỔI: Chuyển về StatelessWidget (không cần quản lý state ở đây)
@@ -290,18 +291,199 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: l10n?.logoutSubtitle ?? "Sign out of your account",
                 iconColor: warningColor,
                 titleColor: warningColor,
-                onTap: () {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(
-                        builder: (context) => const LoginScreen()),
-                    (route) => false,
-                  );
-                },
+                onTap: () => _showLogoutDialog(context),
+              ),
+              _buildDivider(),
+              _buildSettingsItem(
+                context,
+                icon: Icons.delete_forever_outlined,
+                title: l10n?.deleteAccount ?? "Xóa tài khoản",
+                subtitle: l10n?.deleteAccountSubtitle ??
+                    "Xóa vĩnh viễn tài khoản và toàn bộ dữ liệu",
+                iconColor: errorColor,
+                titleColor: errorColor,
+                onTap: () => _showDeleteAccountDialog(context),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _showLogoutDialog(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n?.logout ?? 'Đăng xuất tài khoản'),
+        content: Text(
+          l10n?.logoutConfirm ?? 'Bạn có chắc chắn muốn đăng xuất không?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n?.cancel ?? 'Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: warningColor),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              l10n?.confirm ?? 'Xác nhận',
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    await context.read<AuthProvider>().logout();
+    if (!context.mounted) return;
+
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
+  Future<void> _showDeleteAccountDialog(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final controller = TextEditingController();
+    bool obscure = true;
+    bool isSubmitting = false;
+    String? localError;
+
+    final deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return AlertDialog(
+              title: Text(
+                l10n?.deleteAccount ?? 'Xóa tài khoản',
+                style: const TextStyle(color: errorColor),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n?.deleteAccountWarning ??
+                        'Hành động này không thể hoàn tác. Toàn bộ công thức, tủ lạnh và hồ sơ của bạn sẽ bị xóa vĩnh viễn.',
+                    style: const TextStyle(fontSize: 13.0),
+                  ),
+                  const SizedBox(height: 12.0),
+                  Text(
+                    l10n?.deleteAccountPrompt ??
+                        'Nhập mật khẩu của bạn (hoặc gõ DELETE nếu dùng tài khoản Google) để xác nhận:',
+                    style: const TextStyle(
+                      fontSize: 13.0,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 8.0),
+                  TextField(
+                    controller: controller,
+                    obscureText: obscure,
+                    enabled: !isSubmitting,
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      hintText: 'Password / DELETE',
+                      errorText: localError,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          obscure ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () =>
+                            setModalState(() => obscure = !obscure),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(false),
+                  child: Text(l10n?.cancel ?? 'Hủy'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: errorColor),
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final input = controller.text.trim();
+                          if (input.isEmpty) {
+                            setModalState(() {
+                              localError = l10n?.deleteAccountPrompt ??
+                                  'Vui lòng nhập xác nhận';
+                            });
+                            return;
+                          }
+
+                          setModalState(() {
+                            isSubmitting = true;
+                            localError = null;
+                          });
+
+                          final auth = context.read<AuthProvider>();
+                          final isKeyword = input.toUpperCase() == 'DELETE';
+                          final ok = await auth.deleteAccount(
+                            password: isKeyword ? null : input,
+                            confirmText: isKeyword ? 'DELETE' : null,
+                          );
+
+                          if (!dialogContext.mounted) return;
+                          if (ok) {
+                            Navigator.of(dialogContext).pop(true);
+                          } else {
+                            setModalState(() {
+                              isSubmitting = false;
+                              localError =
+                                  auth.errorMessage ?? 'Không thể xóa tài khoản';
+                            });
+                          }
+                        },
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          l10n?.delete ?? 'Xóa',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    controller.dispose();
+    if (deleted != true || !context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          l10n?.deleteAccountSuccess ?? 'Tài khoản của bạn đã được xóa.',
+        ),
+        backgroundColor: primaryColor,
+      ),
+    );
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      (route) => false,
     );
   }
 

@@ -3,6 +3,11 @@ const mongoose = require('mongoose');
 const User = require('../../models/User');
 const Otp = require('../../models/Otp');
 const UserProfile = require('../../models/UserProfile');
+const Recipe = require('../../models/Recipe');
+const PantryItem = require('../../models/PantryItem');
+const RecipeHistory = require('../../models/RecipeHistory');
+const Collection = require('../../models/Collection');
+const Notification = require('../../models/Notification');
 const EmailUtil = require('../../config/mail');
 const bcrypt = require('../../utils/BcryptUtils');
 const jwt = require('../../utils/JwtUtils');
@@ -244,6 +249,82 @@ const AuthService = {
             await deleteMediaAsset(existingUser.image);
         }
         return updatedUser;
+    },
+
+    /**
+     * Xóa vĩnh viễn tài khoản người dùng & toàn bộ dữ liệu liên quan (tuân thủ App Store / Google Play)
+     */
+    async deleteMyAccount(userId, { password, confirmText } = {}, lang = 'vi') {
+        const isEn = lang === 'en';
+        const user = await User.findById(userId);
+        if (!user) {
+            throw new Error(isEn ? 'Account not found.' : 'Không tìm thấy tài khoản.');
+        }
+
+        const roleId = typeof user.role === 'object' ? user.role._id : user.role;
+        if (roleId === 1 || roleId === 2) {
+            throw new Error(
+                isEn
+                    ? 'Staff accounts cannot be deleted from the mobile app.'
+                    : 'Tài khoản quản trị không thể tự xóa từ ứng dụng di động.'
+            );
+        }
+
+        const normalizedConfirm = typeof confirmText === 'string' ? confirmText.trim().toUpperCase() : '';
+        if (user.password && !user.googleid) {
+            if (!password || typeof password !== 'string') {
+                throw new Error(isEn ? 'Please enter your password to confirm deletion.' : 'Vui lòng nhập mật khẩu để xác nhận xóa tài khoản.');
+            }
+            const isMatch = await bcrypt.compare(password, user.password);
+            if (!isMatch) {
+                throw new Error(isEn ? 'Incorrect password.' : 'Mật khẩu xác nhận không đúng.');
+            }
+        } else if (password && user.password) {
+            const isMatch = await bcrypt.compare(password, user.password);
+            if (!isMatch) {
+                throw new Error(isEn ? 'Incorrect password.' : 'Mật khẩu xác nhận không đúng.');
+            }
+        } else if (normalizedConfirm !== 'DELETE') {
+            throw new Error(isEn ? 'Please type DELETE to confirm account deletion.' : 'Vui lòng nhập DELETE để xác nhận xóa tài khoản.');
+        }
+
+        // Thu thập toàn bộ công thức & media của user để dọn sạch
+        const userRecipes = await Recipe.find({ author: userId }).select('_id image video').lean();
+        const recipeIds = userRecipes.map((r) => r._id);
+
+        const mediaDeletes = [];
+        if (user.image) {
+            mediaDeletes.push(deleteMediaAsset(user.image));
+        }
+        for (const recipe of userRecipes) {
+            if (recipe.image) mediaDeletes.push(deleteMediaAsset(recipe.image));
+            if (recipe.video) mediaDeletes.push(deleteMediaAsset(recipe.video));
+        }
+        await Promise.allSettled(mediaDeletes);
+
+        await Promise.all([
+            recipeIds.length > 0
+                ? Collection.updateMany({ recipes: { $in: recipeIds } }, { $pull: { recipes: { $in: recipeIds } } })
+                : Promise.resolve(),
+            Collection.deleteMany({ owner: userId }),
+            UserProfile.deleteMany({ user: userId }),
+            PantryItem.deleteMany({ user: userId }),
+            RecipeHistory.deleteMany({ user: userId }),
+            Notification.deleteMany({
+                $or: [
+                    { recipient: userId },
+                    ...(recipeIds.length > 0 ? [{ targetId: { $in: recipeIds } }] : []),
+                ],
+            }),
+            Otp.deleteMany({ email: user.email }),
+            Recipe.deleteMany({ author: userId }),
+            User.findByIdAndDelete(userId),
+        ]);
+
+        return {
+            success: true,
+            message: isEn ? 'Your account and associated data have been permanently deleted.' : 'Tài khoản và dữ liệu liên quan đã được xóa vĩnh viễn.',
+        };
     }
 };
 

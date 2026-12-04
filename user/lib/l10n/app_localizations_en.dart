@@ -159,4 +159,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get next => 'Continue';
+
+  @override
+  String get deleteAccount => 'Delete Account';
+
+  @override
+  String get deleteAccountSubtitle =>
+      'Permanently remove your account and data';
+
+  @override
+  String get deleteAccountWarning =>
+      'This action cannot be undone. All your recipes, pantry items, and profile data will be permanently deleted.';
+
+  @override
+  String get deleteAccountPrompt =>
+      'Enter your password (or type DELETE for Google accounts) to confirm:';
+
+  @override
+  String get deleteAccountSuccess => 'Your account has been deleted.';
 }

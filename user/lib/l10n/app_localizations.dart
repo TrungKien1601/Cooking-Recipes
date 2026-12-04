@@ -391,6 +391,36 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Tiếp tục'**
   String get next;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa tài khoản'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa vĩnh viễn tài khoản và toàn bộ dữ liệu'**
+  String get deleteAccountSubtitle;
+
+  /// No description provided for @deleteAccountWarning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hành động này không thể hoàn tác. Toàn bộ công thức, tủ lạnh và hồ sơ của bạn sẽ bị xóa vĩnh viễn.'**
+  String get deleteAccountWarning;
+
+  /// No description provided for @deleteAccountPrompt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mật khẩu của bạn (hoặc gõ DELETE nếu dùng tài khoản Google) để xác nhận:'**
+  String get deleteAccountPrompt;
+
+  /// No description provided for @deleteAccountSuccess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản của bạn đã được xóa.'**
+  String get deleteAccountSuccess;
 }
 
 class _AppLocalizationsDelegate

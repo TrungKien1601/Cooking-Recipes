@@ -258,6 +258,34 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- 10. XÓA TÀI KHOẢN VĨNH VIỄN ---
+  Future<bool> deleteAccount({
+    String? password,
+    String? confirmText,
+  }) async {
+    _setLoading(true);
+    try {
+      final response = await _repository.deleteAccount(
+        password: password,
+        confirmText: confirmText,
+      );
+      if (response.success) {
+        _currentUser = null;
+        _errorMessage = null;
+        _setLoading(false);
+        return true;
+      } else {
+        _errorMessage = response.message;
+        _setLoading(false);
+        return false;
+      }
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      _setLoading(false);
+      return false;
+    }
+  }
+
   void _setLoading(bool value) {
     _isLoading = value;
     notifyListeners();

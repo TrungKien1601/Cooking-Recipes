@@ -128,6 +128,23 @@ class AuthRepositoryImpl implements AuthRepository {
     } catch (_) {}
   }
 
+  @override
+  Future<ApiResponse<void>> deleteAccount({
+    String? password,
+    String? confirmText,
+  }) async {
+    final response = await _remoteDataSource.deleteAccount(
+      password: password,
+      confirmText: confirmText,
+    );
+
+    if (response.success) {
+      await logout();
+    }
+
+    return response;
+  }
+
   // --- PRIVATE HELPERS ---
   Future<void> _persistSession(UserModel user) async {
     if (user.token != null && user.token!.isNotEmpty) {

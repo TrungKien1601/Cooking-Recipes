@@ -119,5 +119,19 @@ class AuthRemoteDataSource {
       },
     );
   }
+
+  /// Xóa vĩnh viễn tài khoản hiện tại
+  Future<ApiResponse<void>> deleteAccount({
+    String? password,
+    String? confirmText,
+  }) async {
+    return await _apiClient.delete<void>(
+      ApiEndpoints.deleteAccount,
+      data: {
+        if (password != null && password.isNotEmpty) 'password': password,
+        if (confirmText != null && confirmText.isNotEmpty) 'confirmText': confirmText,
+      },
+    );
+  }
 }
 

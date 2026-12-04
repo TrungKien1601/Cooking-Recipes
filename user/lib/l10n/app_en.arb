@@ -55,6 +55,11 @@
   "onboardingDesc1": "Find and save delicious recipes just for you. Share your favorite dishes with the CookBook community.",
   "onboardingTitle2": "Personalized dish recommendations for you",
   "onboardingDesc2": "Switch up your taste every day with recommendations personalized to your preferences and habits.",
-  "next": "Continue"
+  "next": "Continue",
+  "deleteAccount": "Delete Account",
+  "deleteAccountSubtitle": "Permanently remove your account and data",
+  "deleteAccountWarning": "This action cannot be undone. All your recipes, pantry items, and profile data will be permanently deleted.",
+  "deleteAccountPrompt": "Enter your password (or type DELETE for Google accounts) to confirm:",
+  "deleteAccountSuccess": "Your account has been deleted."
 }
 

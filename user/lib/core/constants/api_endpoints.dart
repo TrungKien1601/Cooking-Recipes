@@ -27,6 +27,7 @@ class ApiEndpoints {
   static const String getProfile = '/auth/profile';
   static const String updateProfile = '/auth/profile';
   static const String uploadAvatar = '/auth/avatar';
+  static const String deleteAccount = '/auth/account';
   static const String completeSurvey = '/auth/survey';
 
   // --- 2. RECIPE ENDPOINTS ---
