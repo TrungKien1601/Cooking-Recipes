@@ -1,8 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/recipe_service.dart';
 
+/// Standard ingredient unit keys stored in MongoDB and localized in UI via [DomainLocalizer.unit].
+const List<String> kDefaultIngredientUnits = [
+  'g',
+  'ml',
+  'kg',
+  'l',
+  'tbsp',
+  'tsp',
+  'cup',
+  'quả',
+  'củ',
+];
+
+/// Holds text controllers and verification/unit state for one recipe ingredient row.
 class IngredientController {
   final TextEditingController name;
   final TextEditingController quantity;
@@ -11,12 +26,52 @@ class IngredientController {
   bool isVerified;
 
   IngredientController({
-    required this.name,
-    required this.quantity,
-    required this.weight,
-    this.unit = 'g',
+    String name = '',
+    String quantity = '',
+    String weight = '',
+    this.unit = '',
     this.isVerified = false,
-  });
+  })  : name = TextEditingController(text: name),
+        quantity = TextEditingController(text: quantity),
+        weight = TextEditingController(text: weight);
+
+  /// Creates a pre-filled controller from an existing recipe ingredient map.
+  factory IngredientController.fromMap(Map<String, dynamic> map) {
+    final rawUnit = (map['unit'] ?? '').toString().trim();
+    return IngredientController(
+      name: (map['name'] ?? '').toString(),
+      quantity: map['quantity']?.toString() ?? '',
+      weight: map['weight']?.toString() ?? '',
+      unit: rawUnit == 'gram' ? 'g' : rawUnit,
+      isVerified: true,
+    );
+  }
+
+  /// Registers [listener] across text controllers (e.g. to reset stale nutrition analysis).
+  void addChangeListener(VoidCallback listener) {
+    name.addListener(listener);
+    quantity.addListener(listener);
+    weight.addListener(listener);
+  }
+
+  /// Serializes row values for recipe save or AI nutrition analysis payloads.
+  Map<String, dynamic> toRecipePayload({
+    bool includeWeight = true,
+    double defaultQuantity = 0,
+    String defaultUnit = 'g',
+  }) {
+    final parsedQty = double.tryParse(quantity.text.trim().replaceAll(',', '.')) ??
+        defaultQuantity;
+    final parsedWeight =
+        double.tryParse(weight.text.trim().replaceAll(',', '.')) ?? 0;
+    final resolvedUnit = unit.trim().isEmpty ? defaultUnit : unit.trim();
+    return {
+      'name': name.text,
+      'quantity': parsedQty,
+      if (includeWeight) 'weight': parsedWeight,
+      'unit': resolvedUnit,
+    };
+  }
 
   void dispose() {
     name.dispose();
@@ -25,31 +80,85 @@ class IngredientController {
   }
 }
 
+/// Reusable ingredient input row with TypeAhead master-ingredient autocomplete,
+/// optional weight field, localized unit selector, and delete action.
 class IngredientInputRow extends StatelessWidget {
-  final int index;
   final IngredientController controller;
   final List<String> availableUnits;
-  final VoidCallback onDelete;
+  final bool canDelete;
+  final bool showWeightField;
+  final bool showVerificationError;
+  final bool validateRequiredFields;
+  final bool validateNameRequired;
+  final VoidCallback? onDelete;
   final VoidCallback onChanged;
   final ValueChanged<String?> onUnitChanged;
 
-  static const Color primaryColor = Color(0xFF568C4C);
-  static const Color errorColor = Color(0xFFFF5963);
+  static const Color primaryColor = Color(0xFF9A3412);
+  static const Color errorColor = Color(0xFFDC2626);
   static const Color cardColor = Colors.white;
   static const Color borderColor = Color(0xFFE2E8F0);
 
   const IngredientInputRow({
     super.key,
-    required this.index,
     required this.controller,
-    required this.availableUnits,
+    this.availableUnits = kDefaultIngredientUnits,
+    this.canDelete = true,
+    this.showWeightField = true,
+    this.showVerificationError = true,
+    this.validateRequiredFields = true,
+    this.validateNameRequired = false,
     required this.onDelete,
     required this.onChanged,
     required this.onUnitChanged,
   });
 
+  Widget _buildNumericField(
+    BuildContext context, {
+    required TextEditingController fieldController,
+    required String label,
+    required String hint,
+  }) {
+    return Expanded(
+      flex: 2,
+      child: TextFormField(
+        controller: fieldController,
+        keyboardType: TextInputType.number,
+        onChanged: (_) => onChanged(),
+        validator: validateRequiredFields
+            ? (val) => (val == null || val.isEmpty)
+                ? context.l10n.requiredFieldMsg
+                : null
+            : null,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          filled: true,
+          fillColor: cardColor,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: borderColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: borderColor),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final currentUnit = controller.unit.trim();
+    final dropdownUnits = <String>[
+      if (currentUnit.isNotEmpty && !availableUnits.contains(currentUnit))
+        currentUnit,
+      ...availableUnits,
+    ];
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
       child: Row(
@@ -64,7 +173,7 @@ class IngredientInputRow extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.all(12.0),
                   child: Text(
-                    'Không tìm thấy nguyên liệu này!',
+                    context.l10n.ingredientNotFound,
                     style: GoogleFonts.inter(color: errorColor, fontSize: 13),
                   ),
                 );
@@ -88,21 +197,36 @@ class IngredientInputRow extends StatelessWidget {
                 onChanged();
               },
               builder: (context, textController, focusNode) {
-                final bool hasError = textController.text.isNotEmpty && !controller.isVerified;
+                final bool hasError = showVerificationError &&
+                    textController.text.isNotEmpty &&
+                    !controller.isVerified;
 
-                return TextField(
+                return TextFormField(
                   controller: textController,
                   focusNode: focusNode,
-                  onChanged: (val) {
-                    controller.isVerified = false;
+                  onChanged: (_) {
+                    if (showVerificationError) {
+                      controller.isVerified = false;
+                    }
                     onChanged();
                   },
+                  validator: validateNameRequired
+                      ? (val) => (val == null || val.isEmpty)
+                          ? context.l10n
+                              .enterFieldMsg(context.l10n.ingredientShortLabel)
+                          : null
+                      : null,
                   decoration: InputDecoration(
-                    labelText: 'Tên nguyên liệu',
-                    hintText: 'VD: Thịt gà',
+                    labelText: showVerificationError
+                        ? context.l10n.ingredientNameLabel
+                        : context.l10n.ingredientShortLabel,
+                    hintText: context.l10n.ingredientHint,
                     filled: true,
-                    fillColor: hasError ? errorColor.withValues(alpha: 0.05) : cardColor,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    fillColor: hasError
+                        ? errorColor.withValues(alpha: 0.05)
+                        : cardColor,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 12),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(
@@ -125,7 +249,8 @@ class IngredientInputRow extends StatelessWidget {
                       ),
                     ),
                     suffixIcon: hasError
-                        ? const Icon(Icons.error_outline, color: errorColor, size: 20)
+                        ? const Icon(Icons.error_outline,
+                            color: errorColor, size: 20)
                         : null,
                   ),
                 );
@@ -141,59 +266,76 @@ class IngredientInputRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(
-            flex: 2,
-            child: TextField(
-              controller: controller.quantity,
-              keyboardType: TextInputType.number,
-              onChanged: (_) => onChanged(),
-              decoration: InputDecoration(
-                labelText: 'SL',
-                hintText: '1',
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
+          _buildNumericField(
+            context,
+            fieldController: controller.quantity,
+            label: context.l10n.qtyShortLabel,
+            hint: '1',
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 2,
-            child: TextField(
-              controller: controller.weight,
-              keyboardType: TextInputType.number,
-              onChanged: (_) => onChanged(),
-              decoration: InputDecoration(
-                labelText: 'Khối lượng',
-                hintText: '200',
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+          if (showWeightField) ...[
+            const SizedBox(width: 8),
+            _buildNumericField(
+              context,
+              fieldController: controller.weight,
+              label: context.l10n.weightLabel,
+              hint: '200',
             ),
-          ),
+          ],
           const SizedBox(width: 8),
           SizedBox(
             width: 85,
             child: DropdownButtonFormField<String>(
-              initialValue: availableUnits.contains(controller.unit) ? controller.unit : availableUnits.first,
+              isExpanded: true,
+              icon: const Icon(Icons.arrow_drop_down, size: 20),
+              initialValue: dropdownUnits.contains(currentUnit)
+                  ? currentUnit
+                  : null,
               decoration: InputDecoration(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                labelText: context.l10n.unitLabel,
+                filled: true,
+                fillColor: cardColor,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: borderColor),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: borderColor),
+                ),
               ),
-              items: availableUnits
-                  .map((u) => DropdownMenuItem(
+              items: dropdownUnits
+                  .map((u) => DropdownMenuItem<String>(
                         value: u,
-                        child: Text(u, style: const TextStyle(fontSize: 13)),
+                        child: Text(
+                          DomainLocalizer.unit(context, u),
+                          style: const TextStyle(fontSize: 13),
+                        ),
                       ))
                   .toList(),
+              selectedItemBuilder: (context) {
+                return dropdownUnits
+                    .map((u) => Text(
+                          DomainLocalizer.unit(context, u),
+                          style: const TextStyle(fontSize: 13),
+                          overflow: TextOverflow.ellipsis,
+                        ))
+                    .toList();
+              },
               onChanged: onUnitChanged,
             ),
           ),
-          IconButton(
-            onPressed: onDelete,
-            icon: const Icon(Icons.remove_circle_outline, color: errorColor),
-            padding: const EdgeInsets.all(8),
-            constraints: const BoxConstraints(),
-          ),
+          if (canDelete)
+            IconButton(
+              onPressed: onDelete,
+              icon: Icon(
+                showVerificationError
+                    ? Icons.remove_circle
+                    : Icons.remove_circle_outline,
+                color: errorColor,
+              ),
+            ),
         ],
       ),
     );

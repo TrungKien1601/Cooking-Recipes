@@ -6,8 +6,11 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon ./index.js localhost 3000",
+    "seed:system": "node seeds/seedSystem.js",
+    "seed:vi": "node seeds/seedVi.js",
     "seed:demo-en": "node seeds/seedDemoEn.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "create-admin": "node scripts/createAdmin.js",
+    "test": "node --test tests/*.test.js"
   },
   "keywords": [],
   "author": "",

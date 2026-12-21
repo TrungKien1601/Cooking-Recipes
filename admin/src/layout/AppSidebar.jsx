@@ -176,8 +176,10 @@ const AppSidebar = () => {
             nav.path && (
               <Link
                 to={nav.path}
-                className={`menu-item group ${
-                  isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
+                className={`menu-item group transition-colors duration-150 ${
+                  isActive(nav.path)
+                    ? "menu-item-active before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-brand-500"
+                    : "menu-item-inactive"
                 }`}
               >
                 <span

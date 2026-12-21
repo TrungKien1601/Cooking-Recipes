@@ -138,4 +138,45 @@ const toggleBlockUser = async (req, res) => {
     }
 };
 
-module.exports = { getAndFilterUser, changeUserRole, toggleBlockUser };
+const changeUserPlan = async (req, res) => {
+    try {
+        const user = req.adminUser;
+        const _id = req.params.id;
+        const { plan, resetQuota = false } = req.body;
+
+        if (!['free', 'pro'].includes(plan)) {
+            return res.status(400).json({ success: false, message: "Gói tài khoản không hợp lệ (chỉ chấp nhận 'free' hoặc 'pro')" });
+        }
+
+        const existingProfile = await UserProfileService.selectProfileById(_id);
+        if (!existingProfile || !existingProfile.user) {
+            return res.status(404).json({ success: false, message: "Người dùng không tồn tại" });
+        }
+
+        const result = await UserProfileService.changeUserPlanById(_id, plan, Boolean(resetQuota));
+
+        ActivityLogService.createLog({
+            adminId: req.decoded._id,
+            adminName: user.username,
+            adminRole: user.role.roleName,
+            adminEmail: user.email,
+            action: "UPDATE",
+            targetCollection: 'User',
+            targetId: result._id,
+            targetName: result.user?.username,
+            description: `${user.role.roleName} ${user.username} đã chuyển gói tài khoản của ${result.user?.username} sang ${plan.toUpperCase()}`,
+            req: req
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: plan === 'pro' ? "Đã nâng cấp tài khoản lên Pro" : "Đã chuyển tài khoản về gói Free",
+            profile: result
+        });
+    } catch (err) {
+        console.error("Lỗi cập nhật gói tài khoản:", err);
+        return res.status(500).json({ success: false, message: "Lỗi khi cập nhật gói tài khoản", error: err.message });
+    }
+};
+
+module.exports = { getAndFilterUser, changeUserRole, toggleBlockUser, changeUserPlan };

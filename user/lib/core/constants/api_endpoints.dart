@@ -1,20 +1,16 @@
-import 'dart:io';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../config/app_env.dart';
 
 class ApiEndpoints {
   ApiEndpoints._();
 
-  /// Lấy Base URL từ file .env, fallback về localhost tùy platform
-  static String get baseUrl {
-    final envUrl = dotenv.env['BASE_URL'];
-    if (envUrl != null && envUrl.isNotEmpty) {
-      return envUrl.endsWith('/') ? envUrl.substring(0, envUrl.length - 1) : envUrl;
-    }
-    if (Platform.isAndroid) {
-      return "http://10.0.2.2:3000/api";
-    }
-    return "http://localhost:3000/api";
-  }
+  /// Active environment name (`dev`, `staging`, or `prod`)
+  static String get environmentName => AppEnv.environmentName;
+
+  /// Whether the app is currently pointing to Production
+  static bool get isProduction => AppEnv.isProduction;
+
+  /// Lấy Base URL theo `--dart-define` / `--dart-define-from-file` / `.env`
+  static String get baseUrl => AppEnv.baseUrl;
 
   // --- 1. AUTH ENDPOINTS ---
   static const String login = '/auth/login';
@@ -28,6 +24,8 @@ class ApiEndpoints {
   static const String updateProfile = '/auth/profile';
   static const String uploadAvatar = '/auth/avatar';
   static const String deleteAccount = '/auth/account';
+  static const String aiQuota = '/auth/quota';
+  static const String upgradePro = '/auth/upgrade-pro';
   static const String completeSurvey = '/auth/survey';
 
   // --- 2. RECIPE ENDPOINTS ---

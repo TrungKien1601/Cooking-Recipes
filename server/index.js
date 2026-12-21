@@ -88,6 +88,7 @@ app.get('/', (req, res) => {
     res.status(200).json({
         success: true,
         service: 'Cooking Recipes AI API',
+        env: process.env.NODE_ENV || 'development',
         status: 'ok'
     });
 });
@@ -96,6 +97,7 @@ app.get('/health', (req, res) => {
     res.status(200).json({
         success: true,
         status: 'ok',
+        env: process.env.NODE_ENV || 'development',
         uptimeSeconds: Math.round(process.uptime())
     });
 });

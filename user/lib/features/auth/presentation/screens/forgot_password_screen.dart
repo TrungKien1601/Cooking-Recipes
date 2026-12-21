@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/auth_service.dart';
 import 'otp_screen.dart'; 
 
@@ -19,13 +20,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final AuthService _authService = AuthService();
 
   // Định nghĩa màu sắc
-  final Color primaryBackgroundColor = const Color(0xFFF1F4F8);
-  final Color primaryTextColor = const Color(0xFF15161E);
+  final Color primaryBackgroundColor = const Color(0xFFFFFBEB);
+  final Color primaryTextColor = const Color(0xFF0F172A);
   final Color secondaryTextColor = const Color(0xFF606A85);
   final Color textFieldBorderColor = const Color(0xFFE5E7EB);
   final Color focusedBorderColor = const Color(0xFF6F61EF);
-  final Color errorBorderColor = const Color(0xFFFF5963);
-  final Color buttonColor = const Color(0xFF4FB239);
+  final Color errorBorderColor = const Color(0xFFDC2626);
+  final Color buttonColor = const Color(0xFF9A3412);
   final Color whiteColor = Colors.white;
   
   // --- HÀM XỬ LÝ GỬI LINK ---
@@ -33,7 +34,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     String email = _emailController.text.trim();
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Vui lòng nhập email")),
+        SnackBar(content: Text(context.l10n.emailRequired)),
       );
       return;
     }
@@ -52,8 +53,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (success) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Đã gửi mã OTP! Vui lòng kiểm tra email."),
+        SnackBar(
+          content: Text(context.l10n.otpSentEmail),
           backgroundColor: Colors.green,
         ),
       );
@@ -72,7 +73,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text("Gửi thất bại. Email không tồn tại hoặc lỗi server."),
+          content: Text(context.l10n.sendOtpFailed),
           backgroundColor: Colors.red.shade400,
         ),
       );
@@ -108,7 +109,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         title: Padding(
           padding: const EdgeInsets.only(left: 4.0),
           child: Text(
-            'Quay lại',
+            context.l10n.back,
             style: GoogleFonts.outfit(color: primaryTextColor, fontSize: 16.0, fontWeight: FontWeight.w600),
           ),
         ),
@@ -126,14 +127,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16.0, 0.0, 0.0, 0.0),
                   child: Text(
-                    'Quên mật khẩu',
+                    context.l10n.forgotPasswordTitle,
                     style: GoogleFonts.outfit(color: primaryTextColor, fontSize: 24.0, fontWeight: FontWeight.w500),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 4.0),
                   child: Text(
-                    'Chúng tôi sẽ gửi cho bạn một email có mã để đặt lại mật khẩu.',
+                    context.l10n.forgotPasswordSubtitle,
                     style: GoogleFonts.plusJakartaSans(color: secondaryTextColor, fontSize: 14.0, fontWeight: FontWeight.w500),
                   ),
                 ),
@@ -144,9 +145,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     focusNode: _emailFocusNode,
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      labelText: 'Địa chỉ email...',
+                      labelText: context.l10n.emailAddressLabel,
                       labelStyle: GoogleFonts.plusJakartaSans(color: secondaryTextColor, fontSize: 14.0, fontWeight: FontWeight.w500),
-                      hintText: 'Nhập email của bạn...',
+                      hintText: context.l10n.enterEmailHint,
                       hintStyle: GoogleFonts.plusJakartaSans(color: secondaryTextColor, fontSize: 14.0, fontWeight: FontWeight.w500),
                       filled: true,
                       fillColor: whiteColor,
@@ -179,7 +180,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       child: _isLoading 
                         ? SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: whiteColor, strokeWidth: 2.5))
                         : Text(
-                            'Gửi mã',
+                            context.l10n.sendCodeBtn,
                             style: GoogleFonts.plusJakartaSans(fontSize: 20.0, fontWeight: FontWeight.w500),
                           ),
                     ),

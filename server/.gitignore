@@ -7,5 +7,11 @@ dist/
 
 # Environment Variables (Cực quan trọng, chứa mật khẩu DB)
 .env
-.env.local
+.env.*
 .DS_Store
+
+# Local fallback uploads/videos (giữ lại ảnh default)
+public/uploads/*
+!public/uploads/default.png
+!public/uploads/default.jpg
+public/videos/*

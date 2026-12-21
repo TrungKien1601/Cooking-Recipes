@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/widgets/app_empty_state.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../core/services/scan_service.dart';
 import 'qr_scanner_screen.dart';
@@ -9,6 +11,7 @@ import 'ingredient_scanner_screen.dart';
 import '../../../recipe/presentation/screens/blog_screen.dart';
 import '../../../recipe/presentation/screens/shopping_list_screen.dart';
 import '../../../auth/presentation/screens/login_screen.dart';
+import '../../../auth/presentation/screens/pro_paywall_screen.dart';
 import '../widgets/pantry_helpers.dart';
 import '../widgets/pantry_item_tile.dart';
 
@@ -92,13 +95,13 @@ class _PantryScreenState extends State<PantryScreen> {
   }
 
   void _handleError(String? message) {
-    final msg = (message ?? "Lỗi tải dữ liệu").toLowerCase();
-    if (msg.contains("hết hạn") || msg.contains("401")) {
+    final msg = (message ?? context.l10n.dataLoadError).toLowerCase();
+    if (msg.contains("hết hạn") || msg.contains("expired") || msg.contains("401")) {
       Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const LoginScreen()),
           (route) => false);
     } else {
-      _showSnackBar(message ?? "Đã có lỗi xảy ra", isError: true);
+      _showSnackBar(message ?? context.l10n.unexpectedError, isError: true);
     }
   }
 
@@ -113,9 +116,9 @@ class _PantryScreenState extends State<PantryScreen> {
     if (!mounted) return;
     if (result['success'] != true) {
       setState(() => _pantryItems.insert(originalIndex, deletedItem));
-      _showSnackBar("Lỗi xóa món ăn: ${result['message']}", isError: true);
+      _showSnackBar(context.l10n.deleteItemErrorMsg(result['message']?.toString() ?? ''), isError: true);
     } else {
-      _showSnackBar("Đã xóa thành công");
+      _showSnackBar(context.l10n.errDeleteSuccess);
     }
   }
 
@@ -186,8 +189,8 @@ class _PantryScreenState extends State<PantryScreen> {
           backgroundColor: PantryColors.kColorSecondaryText,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text("Chỉnh sửa thông tin",
-              style: TextStyle(color: Colors.white)),
+          title: Text(context.l10n.editInfoTitle,
+              style: const TextStyle(color: Colors.white)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -195,10 +198,10 @@ class _PantryScreenState extends State<PantryScreen> {
                 TextField(
                   controller: nameCtrl,
                   style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                      labelText: "Tên món",
-                      labelStyle: TextStyle(color: Colors.grey),
-                      enabledBorder: UnderlineInputBorder(
+                  decoration: InputDecoration(
+                      labelText: context.l10n.dishItemNameLabel,
+                      labelStyle: const TextStyle(color: Colors.grey),
+                      enabledBorder: const UnderlineInputBorder(
                           borderSide: BorderSide(color: Colors.white54))),
                 ),
                 const SizedBox(height: 16),
@@ -209,10 +212,10 @@ class _PantryScreenState extends State<PantryScreen> {
                         controller: qtyCtrl,
                         keyboardType: TextInputType.number,
                         style: const TextStyle(color: Colors.greenAccent),
-                        decoration: const InputDecoration(
-                            labelText: "Số lượng",
-                            labelStyle: TextStyle(color: Colors.grey),
-                            border: OutlineInputBorder()),
+                        decoration: InputDecoration(
+                            labelText: context.l10n.quantityLabel,
+                            labelStyle: const TextStyle(color: Colors.grey),
+                            border: const OutlineInputBorder()),
                       ),
                     ),
                     const Padding(
@@ -224,18 +227,21 @@ class _PantryScreenState extends State<PantryScreen> {
                         controller: weightCtrl,
                         keyboardType: TextInputType.number,
                         style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                            labelText: "Trọng lượng quy đổi",
-                            labelStyle: TextStyle(color: Colors.grey),
+                        decoration: InputDecoration(
+                            labelText: context.l10n.convertedWeightLabel,
+                            labelStyle: const TextStyle(color: Colors.grey),
                             suffixText: "g/ml",
-                            border: OutlineInputBorder()),
+                            border: const OutlineInputBorder()),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 SwitchListTile(
-                  title: Text(isFrozen ? "❄️ Ngăn đông" : "🌱 Ngăn mát",
+                  title: Text(
+                      isFrozen
+                          ? context.l10n.storageFreezerEmoji
+                          : context.l10n.storageFridgeEmoji,
                       style:
                           const TextStyle(color: Colors.white, fontSize: 14)),
                   value: isFrozen,
@@ -248,14 +254,14 @@ class _PantryScreenState extends State<PantryScreen> {
                   readOnly: true,
                   style: const TextStyle(
                       color: Colors.orangeAccent, fontWeight: FontWeight.bold),
-                  decoration: const InputDecoration(
-                    labelText: "Hạn sử dụng",
-                    labelStyle: TextStyle(color: Colors.grey),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.expiryDateLabel,
+                    labelStyle: const TextStyle(color: Colors.grey),
                     prefixIcon:
-                        Icon(Icons.calendar_today, color: Colors.orange),
-                    border: OutlineInputBorder(),
+                        const Icon(Icons.calendar_today, color: Colors.orange),
+                    border: const OutlineInputBorder(),
                     suffixIcon:
-                        Icon(Icons.arrow_drop_down, color: Colors.white54),
+                        const Icon(Icons.arrow_drop_down, color: Colors.white54),
                   ),
                   onTap: pickDateDialog,
                 )
@@ -266,7 +272,7 @@ class _PantryScreenState extends State<PantryScreen> {
             TextButton(
                 onPressed: () => Navigator.pop(context),
                 child:
-                    const Text("Hủy", style: TextStyle(color: Colors.white54))),
+                    Text(context.l10n.cancel, style: const TextStyle(color: Colors.white54))),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                   backgroundColor: PantryColors.kPrimaryColor),
@@ -298,7 +304,7 @@ class _PantryScreenState extends State<PantryScreen> {
 
                       if (result['success'] == true) {
                         _loadPantryData();
-                        _showSnackBar("Cập nhật thành công!");
+                        _showSnackBar(this.context.l10n.updateSuccessMsg);
                       } else {
                         _showSnackBar(result['message'], isError: true);
                       }
@@ -309,8 +315,8 @@ class _PantryScreenState extends State<PantryScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                           color: Colors.white, strokeWidth: 2))
-                  : const Text("Lưu thay đổi",
-                      style: TextStyle(color: Colors.white)),
+                  : Text(context.l10n.saveChangesBtn,
+                      style: const TextStyle(color: Colors.white)),
             ),
           ],
         );
@@ -321,7 +327,7 @@ class _PantryScreenState extends State<PantryScreen> {
   // --- GỢI Ý MÓN ---
   Future<void> _showRecipeSuggestions() async {
     if (_pantryItems.isEmpty) {
-      _showSnackBar("Tủ lạnh trống trơn!", isError: true);
+      _showSnackBar(context.l10n.pantryEmptyToast, isError: true);
       return;
     }
 
@@ -335,7 +341,7 @@ class _PantryScreenState extends State<PantryScreen> {
       backgroundColor: const Color(0xFF151522),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Container(
+      builder: (sheetCtx) => Container(
         height: 300,
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -343,13 +349,13 @@ class _PantryScreenState extends State<PantryScreen> {
           children: [
             const CircularProgressIndicator(color: PantryColors.kPrimaryColor),
             const SizedBox(height: 20),
-            Text("Đầu bếp AI đang suy nghĩ...",
+            Text(sheetCtx.l10n.aiChefThinkingTitle,
                 style: GoogleFonts.inter(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-            Text("Đang kết hợp các nguyên liệu trong tủ lạnh của bạn...",
+            Text(sheetCtx.l10n.aiChefThinkingDesc,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(color: Colors.grey, fontSize: 14)),
           ],
@@ -367,7 +373,9 @@ class _PantryScreenState extends State<PantryScreen> {
     if (result['success'] == true) {
       _showSuggestionSheet(result['data']); // Hiện kết quả
     } else {
-      _showSnackBar(result['message'] ?? "AI chưa nghĩ ra món nào...",
+      if (await ProPaywallScreen.showIfQuotaExceeded(context, result)) return;
+      if (!mounted) return;
+      _showSnackBar(result['message'] ?? context.l10n.aiNoDishesError,
           isError: true);
     }
   }
@@ -379,7 +387,7 @@ class _PantryScreenState extends State<PantryScreen> {
         backgroundColor: const Color(0xFF151522),
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (context) => DraggableScrollableSheet(
+        builder: (sheetCtx) => DraggableScrollableSheet(
             initialChildSize: 0.7,
             minChildSize: 0.5,
             maxChildSize: 0.95,
@@ -395,7 +403,7 @@ class _PantryScreenState extends State<PantryScreen> {
                           borderRadius: BorderRadius.circular(10)),
                     ),
                     const SizedBox(height: 15),
-                    Text("Gợi ý cho bạn hôm nay",
+                    Text(sheetCtx.l10n.todaySuggestionsTitle,
                         style: GoogleFonts.inter(
                             color: Colors.white,
                             fontSize: 18,
@@ -422,11 +430,11 @@ class _PantryScreenState extends State<PantryScreen> {
     showModalBottomSheet(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF57636C),
+        backgroundColor: const Color(0xFF475569),
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (context) => StatefulBuilder(
-            builder: (context, setModalState) => DraggableScrollableSheet(
+        builder: (sheetCtx) => StatefulBuilder(
+            builder: (modalCtx, setModalState) => DraggableScrollableSheet(
                 initialChildSize: 0.7,
                 minChildSize: 0.5,
                 maxChildSize: 0.9,
@@ -453,10 +461,10 @@ class _PantryScreenState extends State<PantryScreen> {
                                             _selectedIds.clear();
                                           });
                                         },
-                                        child: const Text("Hủy",
+                                        child: Text(modalCtx.l10n.cancel,
                                             style:
-                                                TextStyle(color: Colors.grey)))
-                                    : Text("Lịch sử Gợi ý",
+                                                const TextStyle(color: Colors.grey)))
+                                    : Text(modalCtx.l10n.suggestionHistoryTitle,
                                         style: GoogleFonts.inter(
                                             fontSize: 20,
                                             fontWeight: FontWeight.bold,
@@ -482,7 +490,7 @@ class _PantryScreenState extends State<PantryScreen> {
                                                   });
                                                   if (mounted)
                                                     _showSnackBar(
-                                                        "Đã xóa ${idsToDelete.length} mục");
+                                                        this.context.l10n.deletedItemsCount(idsToDelete.length));
                                                 } else {
                                                   if (mounted)
                                                     _showSnackBar(
@@ -493,13 +501,13 @@ class _PantryScreenState extends State<PantryScreen> {
                                         icon: const Icon(Icons.delete,
                                             color: Colors.redAccent),
                                         label: Text(
-                                            "Xóa (${_selectedIds.length})",
+                                            modalCtx.l10n.deleteCountBtn(_selectedIds.length),
                                             style: const TextStyle(
                                                 color: Colors.redAccent)))
                                     : IconButton(
                                         icon: const Icon(Icons.checklist,
                                             color: Colors.white),
-                                        tooltip: "Chọn để xóa",
+                                        tooltip: modalCtx.l10n.selectToDeleteTooltip,
                                         onPressed: () => setModalState(
                                             () => _isSelectionMode = true),
                                       )
@@ -522,19 +530,19 @@ class _PantryScreenState extends State<PantryScreen> {
                                   if (_historyList.isNotEmpty)
                                     return _buildHistoryList(
                                         setModalState, controller);
-                                  return const Center(
-                                      child: Text("Lỗi tải lịch sử",
+                                  return Center(
+                                      child: Text(context.l10n.historyLoadError,
                                           style:
-                                              TextStyle(color: Colors.grey)));
+                                              const TextStyle(color: Colors.grey)));
                                 }
                                 if (_historyList.isEmpty)
                                   _historyList =
                                       snapshot.data!['data'] as List;
                                 if (_historyList.isEmpty)
-                                  return const Center(
-                                      child: Text("Chưa có lịch sử nào",
+                                  return Center(
+                                      child: Text(context.l10n.noHistoryYet,
                                           style:
-                                              TextStyle(color: Colors.grey)));
+                                              const TextStyle(color: Colors.grey)));
                                 return _buildHistoryList(
                                     setModalState, controller);
                               })),
@@ -598,7 +606,7 @@ class _PantryScreenState extends State<PantryScreen> {
                             color: Colors.white,
                             fontWeight: FontWeight.bold)),
                     subtitle: Text(
-                        "${(session['recipes'] as List).length} món được gợi ý",
+                        context.l10n.dishesSuggestedCount((session['recipes'] as List).length),
                         style:
                             const TextStyle(color: Colors.grey, fontSize: 12)),
                     children: (session['recipes'] as List)
@@ -615,32 +623,28 @@ class _PantryScreenState extends State<PantryScreen> {
   // --- 🔥 ĐÃ FIX: BUILD RECIPE TILE (Xử lý hiển thị Steps đúng chuẩn) ---
   Widget _buildRecipeTile(dynamic recipe, {bool isCard = false}) {
     // Xử lý thời gian nấu
-    String cookTimeDisplay = "30p";
-    if (recipe['cookTimeMinutes'] != null) {
-      cookTimeDisplay = "${recipe['cookTimeMinutes']}p";
-    } else if (recipe['cooking_time'] != null) {
-      cookTimeDisplay = recipe['cooking_time'].toString();
-    }
+    final String cookTimeDisplay = DomainLocalizer.formatShortCookTime(
+        context, recipe['cookTimeMinutes'], recipe['cooking_time']);
 
     final tile = ListTile(
-      leading: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: FutureBuilder<String>(
-              future: ImageSearchHelper.findImage(recipe['name'] ?? "food"),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData)
-                  return const SizedBox(
-                      width: 50,
-                      height: 50,
-                      child: CircularProgressIndicator(strokeWidth: 2));
-                return Image.network(snapshot.data!,
-                    width: isCard ? 60 : 50,
-                    height: isCard ? 60 : 50,
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) =>
-                        const Icon(Icons.restaurant, color: Colors.orange));
-              })),
-      title: Text(recipe['name'] ?? "Món ngon",
+      leading: FutureBuilder<String>(
+          future: ImageSearchHelper.findImage(recipe['name'] ?? "food"),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const SizedBox(
+                  width: 50,
+                  height: 50,
+                  child: CircularProgressIndicator(strokeWidth: 2));
+            }
+            return AppNetworkImage(
+              imageUrl: snapshot.data,
+              width: isCard ? 60 : 50,
+              height: isCard ? 60 : 50,
+              fit: BoxFit.cover,
+              borderRadius: BorderRadius.circular(8),
+            );
+          }),
+      title: Text(recipe['name'] ?? context.l10n.tastyDish,
           style: const TextStyle(
               color: Colors.white, fontWeight: FontWeight.bold)),
       subtitle: isCard
@@ -663,9 +667,10 @@ class _PantryScreenState extends State<PantryScreen> {
           'name': recipe['name'],
           'image': Uri.encodeFull(recipe['image_url'] ?? recipe['image'] ?? '')
               .toString(),
-          'description': recipe['description'] ?? "Món ngon dinh dưỡng.",
+          'description': recipe['description'] ?? "",
           'difficulty': recipe['difficulty'] ?? "Trung bình",
           'chef_tips': recipe['chef_tips'] ?? "",
+          'cookTimeMinutes': recipe['cookTimeMinutes'],
           'time': cookTimeDisplay,
           'calories': recipe['calories'] ?? 0,
           
@@ -676,7 +681,7 @@ class _PantryScreenState extends State<PantryScreen> {
               (recipe['ingredients_used'] as List?)
                   ?.map((e) => e.toString())
                   .toList() ??
-              ["Đang cập nhật..."],
+              <String>[],
           
           // 🔥 FIX QUAN TRỌNG: Xử lý Steps nếu là Object
           'instructions': (recipe['steps'] as List?)?.map((e) {
@@ -691,7 +696,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 }
                 return e.toString();
               }).toList() ??
-              ["Đang cập nhật hướng dẫn..."],
+              <String>[],
               
           'nutritionAnalysis': {
             'calories': recipe['calories'] ?? 0,
@@ -726,10 +731,10 @@ class _PantryScreenState extends State<PantryScreen> {
         child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 20),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text("Thêm nguyên liệu mới",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(ctx.l10n.addNewIngredientTitle,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 20),
-              _buildMenuItem(Icons.qr_code_scanner, "Quét mã vạch", Colors.blue,
+              _buildMenuItem(Icons.qr_code_scanner, ctx.l10n.scanBarcodeMenu, Colors.blue,
                   () async {
                 Navigator.pop(ctx);
                 await Navigator.push(context,
@@ -737,7 +742,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 if (mounted) _loadPantryData();
               }),
               _buildMenuItem(
-                  Icons.camera_enhance, "Quét nguyên liệu (AI)", Colors.orange,
+                  Icons.camera_enhance, ctx.l10n.scanIngredientAiMenu, Colors.orange,
                   () async {
                 Navigator.pop(ctx);
                 final result = await Navigator.push(
@@ -782,28 +787,28 @@ class _PantryScreenState extends State<PantryScreen> {
           children: [
             _buildCategoryChip(
               key: 'all',
-              label: 'Tất cả',
+              label: context.l10n.all,
               icon: Icons.kitchen_outlined,
               count: _pantryItems.length,
             ),
             const SizedBox(width: 8),
             _buildCategoryChip(
               key: 'freezer',
-              label: 'Ngăn đông',
+              label: context.l10n.storageFreezer,
               icon: Icons.ac_unit,
               count: _freezerCount,
             ),
             const SizedBox(width: 8),
             _buildCategoryChip(
               key: 'cooler',
-              label: 'Ngăn mát',
+              label: context.l10n.storageFridge,
               icon: Icons.eco_outlined,
               count: _coolerCount,
             ),
             const SizedBox(width: 8),
             _buildCategoryChip(
               key: 'expiring',
-              label: 'Sắp hết hạn',
+              label: context.l10n.expiringSoonTab,
               icon: Icons.warning_amber_rounded,
               count: _expiringCount,
               accentColor: Colors.deepOrange,
@@ -831,7 +836,7 @@ class _PantryScreenState extends State<PantryScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? color : const Color(0xFFF1F4F8),
+          color: isSelected ? color : const Color(0xFFFFFBEB),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? color : Colors.transparent,
@@ -893,8 +898,8 @@ class _PantryScreenState extends State<PantryScreen> {
     return Scaffold(
       backgroundColor: PantryColors.kBgColor,
       appBar: AppBar(
-        title: const Text("Tủ lạnh của tôi",
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
+        title: Text(context.l10n.myPantryTitle,
+            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
@@ -906,7 +911,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 onPressed: () => Navigator.pop(context)),
         actions: [
           IconButton(
-              tooltip: "Danh sách đi chợ",
+              tooltip: context.l10n.shoppingListTooltip,
               icon: const Icon(Icons.shopping_bag_outlined, color: Colors.black),
               onPressed: () async {
                 await Navigator.push(
@@ -937,7 +942,7 @@ class _PantryScreenState extends State<PantryScreen> {
                 icon:
                     const Icon(Icons.lightbulb_outline, color: Colors.white),
                 label:
-                    Text(_isSuggesting ? "Đang suy nghĩ..." : "Gợi ý món ăn"),
+                    Text(_isSuggesting ? context.l10n.thinkingText : context.l10n.suggestDishesBtn),
                 style: ElevatedButton.styleFrom(
                     backgroundColor: PantryColors.kPrimaryColor,
                     minimumSize: const Size(double.infinity, 50),
@@ -957,10 +962,9 @@ class _PantryScreenState extends State<PantryScreen> {
                       ? (_pantryItems.isEmpty
                           ? AppEmptyState(
                               icon: Icons.kitchen_rounded,
-                              title: "Tủ lạnh đang trống trơn!",
-                              description:
-                                  "Hãy quét mã vạch hoặc chụp ảnh các nguyên liệu bạn có để nhận gợi ý món ngon nhé.",
-                              buttonText: "Thêm nguyên liệu",
+                              title: context.l10n.emptyPantryTitle,
+                              description: context.l10n.emptyPantryDesc,
+                              buttonText: context.l10n.addIngredientBtn,
                               onButtonPressed: () => _showAddMenu(context),
                             )
                           : AppEmptyState(
@@ -970,14 +974,14 @@ class _PantryScreenState extends State<PantryScreen> {
                                       ? Icons.ac_unit
                                       : Icons.eco_outlined),
                               title: _currentCategory == 'expiring'
-                                  ? "Không có đồ sắp hết hạn"
+                                  ? context.l10n.noExpiringItemsTitle
                                   : (_currentCategory == 'freezer'
-                                      ? "Ngăn đông đang trống"
-                                      : "Ngăn mát đang trống"),
+                                      ? context.l10n.emptyFreezerTitle
+                                      : context.l10n.emptyCoolerTitle),
                               description: _currentCategory == 'expiring'
-                                  ? "Tuyệt vời! Thực phẩm của bạn đều đang còn hạn sử dụng an toàn."
-                                  : "Bạn chưa có thực phẩm nào trong danh mục này.",
-                              buttonText: "Xem tất cả",
+                                  ? context.l10n.noExpiringItemsDesc
+                                  : context.l10n.emptyCategoryDesc,
+                              buttonText: context.l10n.viewAll,
                               onButtonPressed: () =>
                                   setState(() => _currentCategory = 'all'),
                             ))
@@ -1008,25 +1012,25 @@ class _PantryScreenState extends State<PantryScreen> {
                                   context: context,
                                   builder: (ctx) => AlertDialog(
                                     backgroundColor: PantryColors.kCardColor,
-                                    title: const Text("Xác nhận xóa?",
+                                    title: Text(ctx.l10n.confirmDeleteQuestion,
                                         style:
-                                            TextStyle(color: Colors.white)),
+                                            const TextStyle(color: Colors.white)),
                                     content: Text(
-                                        "Bạn có chắc muốn xóa '${item['name']}'?",
+                                        ctx.l10n.confirmDeleteItemMsg(item['name']?.toString() ?? ''),
                                         style: const TextStyle(
                                             color: Colors.white70)),
                                     actions: [
                                       TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, false),
-                                          child: const Text("Hủy",
-                                              style: TextStyle(
+                                          child: Text(ctx.l10n.cancel,
+                                              style: const TextStyle(
                                                   color: Colors.white54))),
                                       TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, true),
-                                          child: const Text("Xóa",
-                                              style: TextStyle(
+                                          child: Text(ctx.l10n.delete,
+                                              style: const TextStyle(
                                                   color: Colors.redAccent))),
                                     ],
                                   ),
@@ -1052,8 +1056,8 @@ class _PantryScreenState extends State<PantryScreen> {
         onPressed: () => _showAddMenu(context),
         backgroundColor: PantryColors.kPrimaryColor,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text("Thêm đồ",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        label: Text(context.l10n.addItemFab,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
     );
   }

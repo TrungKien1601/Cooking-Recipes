@@ -49,6 +49,18 @@ const AdminService = {
         return await Users.findByIdAndUpdate(_id, update, config).select('-password').exec();
     },
 
+    async changePlanById(_id, plan, resetQuota = false) {
+        const update = {
+            plan: plan === 'pro' ? 'pro' : 'free',
+            planExpiresAt: null,
+        };
+        if (resetQuota) {
+            update.aiUsageCount = 0;
+        }
+        const config = { new: true, runValidators: true };
+        return await Users.findByIdAndUpdate(_id, update, config).select('-password').exec();
+    },
+
     //delete
     async deleteUserById(_id) {
         return await Users.findByIdAndDelete(_id).select('-password').exec();

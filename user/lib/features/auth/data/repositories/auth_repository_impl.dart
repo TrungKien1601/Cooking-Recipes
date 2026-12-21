@@ -145,6 +145,16 @@ class AuthRepositoryImpl implements AuthRepository {
     return response;
   }
 
+  @override
+  Future<ApiResponse<Map<String, dynamic>>> fetchAiQuota() async {
+    return await _remoteDataSource.fetchAiQuota();
+  }
+
+  @override
+  Future<ApiResponse<Map<String, dynamic>>> upgradeToProDemo() async {
+    return await _remoteDataSource.upgradeToProDemo();
+  }
+
   // --- PRIVATE HELPERS ---
   Future<void> _persistSession(UserModel user) async {
     if (user.token != null && user.token!.isNotEmpty) {

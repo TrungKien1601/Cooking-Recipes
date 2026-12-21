@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/scan_service.dart';
+import '../../../auth/presentation/screens/pro_paywall_screen.dart';
 
 class BarcodeResultScreen extends StatefulWidget {
   final String? scannedCode;
@@ -41,7 +43,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
   // --- COLORS ---
   final Color kBgColor = const Color(0xFF151522);
   final Color kCardColor = const Color(0xFF222232);
-  final Color kPrimaryColor = const Color(0xFF568C4C);
+  final Color kPrimaryColor = const Color(0xFF9A3412);
   final Color kTextWhite = Colors.white;
   final Color kTextGrey = const Color(0xFF9E9EA5);
   final Color kColorFat = const Color(0xFFFACC15);
@@ -86,9 +88,15 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
         else if (cat.contains('sữa') || cat.contains('thịt'))
           _selectedStorage = "Ngăn mát";
       } else {
-        _showErrorDialog(result['message'] ?? "Không tìm thấy sản phẩm này");
+        // Handled after setState so quota paywall can be displayed cleanly
       }
     });
+
+    if (result['success'] != true && result['found'] != true) {
+      if (await ProPaywallScreen.showIfQuotaExceeded(context, result)) return;
+      if (!mounted) return;
+      _showErrorDialog(result['message'] ?? context.l10n.productNotFound);
+    }
   }
 
   // --- HÀM LƯU VÀO TỦ LẠNH (QUAN TRỌNG) ---
@@ -159,15 +167,17 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
       if (result['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(
-                  "Đã thêm ${_productData!['name']} vào $_selectedStorage!"),
+              content: Text(context.l10n.addedToStorageMsg(
+                  _productData!['name']?.toString() ??
+                      context.l10n.barcodeProductFallback,
+                  DomainLocalizer.storage(context, _selectedStorage))),
               backgroundColor: kPrimaryColor),
         );
         Navigator.pop(context, true); // Pop về và reload list
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text("Lỗi: ${result['message']}"),
+              content: Text(context.l10n.errorPrefix(result['message']?.toString() ?? '')),
               backgroundColor: Colors.red),
         );
       }
@@ -205,7 +215,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         backgroundColor: kCardColor,
-        title: const Text("Thông báo", style: TextStyle(color: Colors.white)),
+        title: Text(context.l10n.notificationTitle, style: const TextStyle(color: Colors.white)),
         content: Text(message, style: TextStyle(color: kTextGrey)),
         actions: [
           TextButton(
@@ -213,7 +223,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
               Navigator.pop(context);
               Navigator.pop(context);
             },
-            child: const Text("Quay lại"),
+            child: Text(context.l10n.goBackBtn),
           ),
         ],
       ),
@@ -254,7 +264,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
           leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
               onPressed: () => Navigator.pop(context)),
-          title: Text("Kết quả quét",
+          title: Text(context.l10n.scanResultTitle,
               style: GoogleFonts.inter(color: Colors.white, fontSize: 16)),
           centerTitle: true,
         ),
@@ -291,7 +301,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                     const SizedBox(height: 16),
 
                     Text(
-                      _productData!['name'] ?? "Tên sản phẩm",
+                      _productData!['name'] ?? context.l10n.productNameFallback,
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                           color: kTextWhite,
@@ -306,7 +316,10 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                       decoration: BoxDecoration(
                           border: Border.all(color: kPrimaryColor),
                           borderRadius: BorderRadius.circular(20)),
-                      child: Text(_productData!['category'] ?? "Khác",
+                      child: Text(
+                          DomainLocalizer.tagOrOption(
+                              context,
+                              (_productData!['category'] ?? "Khác").toString()),
                           style: GoogleFonts.inter(
                               color: kPrimaryColor, fontSize: 12)),
                     ),
@@ -314,7 +327,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                     const SizedBox(height: 24),
 
                     // MACROS (Per 100g) - Hiển thị để tham khảo
-                    Text("Giá trị dinh dưỡng (trên 100g/ml)",
+                    Text(context.l10n.nutritionPer100Title,
                         style: TextStyle(
                             color: kTextGrey,
                             fontSize: 12,
@@ -340,7 +353,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                     // Mô tả
                     Align(
                         alignment: Alignment.centerLeft,
-                        child: Text("Mô tả",
+                        child: Text(context.l10n.descriptionTitle,
                             style: GoogleFonts.inter(
                                 color: kTextWhite,
                                 fontSize: 18,
@@ -353,7 +366,13 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                           color: kCardColor,
                           borderRadius: BorderRadius.circular(10)),
                       child: Text(
-                          _productData!['description'] ?? "Không có mô tả.",
+                          (_productData!['description'] != null &&
+                                  _productData!['description']
+                                      .toString()
+                                      .trim()
+                                      .isNotEmpty)
+                              ? _productData!['description'].toString()
+                              : context.l10n.noDescriptionText,
                           style: TextStyle(
                               color: kTextGrey,
                               fontStyle: FontStyle.italic,
@@ -382,7 +401,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                   Expanded(
                     flex: 2,
                     child: _buildInputColumn(
-                        "Số lượng",
+                        context.l10n.quantityLabel,
                         TextField(
                           controller: _quantityController,
                           keyboardType: const TextInputType.numberWithOptions(
@@ -399,7 +418,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                   Expanded(
                     flex: 2,
                     child: _buildInputColumn(
-                        "Đơn vị",
+                        context.l10n.unitLabel,
                         DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _selectedUnit,
@@ -409,8 +428,9 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                                 color: kTextGrey),
                             style: TextStyle(color: kTextWhite),
                             items: _unitOptions
-                                .map((e) =>
-                                    DropdownMenuItem(value: e, child: Text(e)))
+                                .map((e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(DomainLocalizer.unit(context, e))))
                                 .toList(),
                             onChanged: (val) =>
                                 setState(() => _selectedUnit = val!),
@@ -421,7 +441,7 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                   Expanded(
                     flex: 3,
                     child: _buildInputColumn(
-                        "Lưu tại",
+                        context.l10n.storeAtLabel,
                         DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _selectedStorage,
@@ -429,12 +449,13 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                             isExpanded: true,
                             icon: Icon(Icons.keyboard_arrow_down,
                                 color: kTextGrey),
-                            style: TextStyle(
+                            style: const TextStyle(
                                 color: Colors.blueAccent,
                                 fontWeight: FontWeight.bold),
                             items: _storageOptions
-                                .map((e) =>
-                                    DropdownMenuItem(value: e, child: Text(e)))
+                                .map((e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(DomainLocalizer.storage(context, e))))
                                 .toList(),
                             onChanged: (val) =>
                                 setState(() => _selectedStorage = val!),
@@ -459,11 +480,11 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text("Hạn sử dụng:", style: TextStyle(color: kTextGrey)),
+                      Text(context.l10n.expiryDateColonLabel, style: TextStyle(color: kTextGrey)),
                       Text(
                         _expiryDate != null
                             ? DateFormat('dd/MM/yyyy').format(_expiryDate!)
-                            : "Chọn ngày",
+                            : context.l10n.selectDateHint,
                         style: TextStyle(
                             color: kPrimaryColor, fontWeight: FontWeight.bold),
                       ),
@@ -490,8 +511,8 @@ class _BarcodeResultScreenState extends State<BarcodeResultScreen> {
                           height: 20,
                           child: CircularProgressIndicator(
                               color: Colors.white, strokeWidth: 2))
-                      : const Text("Thêm vào tủ lạnh",
-                          style: TextStyle(
+                      : Text(context.l10n.addToPantryBtn,
+                          style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: Colors.white)),

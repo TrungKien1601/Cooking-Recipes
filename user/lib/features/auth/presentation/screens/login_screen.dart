@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../home/presentation/screens/homepage_screen.dart';
 import '../../../survey/presentation/screens/collect_information_screen.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/auth_service.dart';
+import '../providers/auth_provider.dart';
 import 'signup_screen.dart';
 import 'forgot_password_screen.dart';
 
@@ -16,11 +19,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const Color primaryColor = Color(0xFF568C4C);
-  static const Color primaryText = Color(0xFF15161E);
-  static const Color secondaryText = Color(0xFF57636C);
-  static const Color inputFillColor = Color(0xFFF8FAF9);
-  static const Color inputBorderColor = Color(0xFFE0E3E7);
+  static const Color primaryColor = Color(0xFF9A3412);
+  static const Color primaryText = Color(0xFF0F172A);
+  static const Color secondaryText = Color(0xFF475569);
+  static const Color inputFillColor = Color(0xFFF8F2F0);
+  static const Color inputBorderColor = Color(0xFFF2E6E2);
 
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -62,12 +65,12 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
-      _showError("Vui lòng nhập đầy đủ email và mật khẩu");
+      _showError(context.l10n.fillEmailPasswordError);
       return;
     }
 
     if (!_isValidEmail(email)) {
-      _showError("Định dạng email không hợp lệ");
+      _showError(context.l10n.invalidEmailFormat);
       return;
     }
 
@@ -77,12 +80,18 @@ class _LoginScreenState extends State<LoginScreen> {
     final result = await authService.signInWithEmail(email, password);
 
     setState(() => _isLoading = false);
+    if (!mounted) return;
 
     if (result['success'] == true) {
-      String userId = result['userId'];
-      String token = result['token'];
       final userData = result['data'];
-      bool isSurveyDone = result['isSurveyDone'] ?? false;
+      final String userId = (result['userId'] ?? (userData is Map ? userData['_id'] : null) ?? '').toString();
+      final String token = (result['token'] ?? '').toString();
+      final bool isSurveyDone = result['isSurveyDone'] == true;
+
+      if (userId.isEmpty || token.isEmpty) {
+        _showError(context.l10n.invalidLoginData);
+        return;
+      }
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('token', token);
@@ -93,6 +102,11 @@ class _LoginScreenState extends State<LoginScreen> {
       if (userData != null) {
         await prefs.setString('user_data', jsonEncode(userData));
       }
+
+      if (!mounted) return;
+      try {
+        await context.read<AuthProvider>().fetchProfile();
+      } catch (_) {}
 
       if (!mounted) return;
 
@@ -109,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     } else {
-      _showError(result['message'] ?? "Đăng nhập thất bại. Vui lòng thử lại");
+      _showError(result['message'] ?? context.l10n.loginFailed);
     }
   }
 
@@ -126,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color(0xFFE8F5E9),
+              Color(0xFFFFF1EB),
               Color(0xFFF1F8F3),
               Color(0xFFFFFFFF),
             ],
@@ -191,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Chào mừng trở lại!',
+                    context.l10n.welcomeBack,
                     style: GoogleFonts.interTight(
                       fontSize: 26.0,
                       fontWeight: FontWeight.bold,
@@ -200,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Đăng nhập để khám phá hàng ngàn công thức ngon',
+                    context.l10n.loginSubtitle,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 14.0,
@@ -229,7 +243,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         // Email Input
                         Text(
-                          'Email',
+                          context.l10n.email,
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -267,7 +281,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         // Password Input
                         Text(
-                          'Mật khẩu',
+                          context.l10n.password,
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -279,7 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           controller: _passwordController,
                           obscureText: !_passwordVisible,
                           decoration: InputDecoration(
-                            hintText: 'Nhập mật khẩu của bạn',
+                            hintText: context.l10n.passwordHint,
                             hintStyle: GoogleFonts.inter(
                                 color: Colors.grey.shade400, fontSize: 14),
                             filled: true,
@@ -327,7 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Text(
-                                'Quên mật khẩu?',
+                                context.l10n.forgotPassword,
                                 style: GoogleFonts.inter(
                                   color: primaryColor,
                                   fontWeight: FontWeight.w600,
@@ -362,7 +376,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 )
                               : Text(
-                                  'Đăng nhập',
+                                  context.l10n.login,
                                   style: GoogleFonts.inter(
                                     fontSize: 16.0,
                                     fontWeight: FontWeight.bold,
@@ -380,7 +394,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'Bạn chưa có tài khoản? ',
+                        context.l10n.noAccountQuestion,
                         style: GoogleFonts.inter(
                           color: secondaryText,
                           fontSize: 14,
@@ -393,7 +407,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               builder: (context) => const SignUpScreen()),
                         ),
                         child: Text(
-                          'Đăng ký ngay',
+                          context.l10n.registerNow,
                           style: GoogleFonts.inter(
                             color: primaryColor,
                             fontWeight: FontWeight.bold,

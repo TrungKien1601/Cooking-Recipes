@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 
 // --- Định nghĩa màu sắc (trích xuất từ theme) ---
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorPrimary = Color(0xFF568C4C); // Màu xanh lá chính
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorSecondaryText = Color(0xFF57636C);
-const Color kColorBorder = Color(0xFFE0E3E7);
-const Color kColorError = Color(0xFFFF5963);
+const Color kColorPrimary = Color(0xFF9A3412); // Màu xanh lá chính
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorSecondaryText = Color(0xFF475569);
+const Color kColorBorder = Color(0xFFF2E6E2);
+const Color kColorError = Color(0xFFDC2626);
 const Color kColorInfo = Colors.white; // Màu chữ của nút
 
 class ContactUsScreen extends StatefulWidget {
@@ -54,8 +55,8 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
 
       // Hiển thị thông báo thành công
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Message sent successfully!'),
+        SnackBar(
+          content: Text(context.l10n.messageSentSuccess),
           backgroundColor: kColorPrimary,
         ),
       );
@@ -109,7 +110,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
         onPressed: () => Navigator.of(context).pop(),
       ),
       title: Text(
-        'Contact Us',
+        context.l10n.contactUs,
         style: GoogleFonts.interTight(
           color: kColorPrimaryText,
           fontWeight: FontWeight.w600,
@@ -121,11 +122,12 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
 
   // Tiêu đề và mô tả
   Widget _buildHeader() {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Hãy Liên Hệ Với Chúng Tôi',
+          l10n.contactHeadline,
           style: GoogleFonts.interTight(
             color: kColorPrimaryText,
             fontSize: 28.0, // headlineMedium
@@ -134,7 +136,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
         ),
         const SizedBox(height: 8.0),
         Text(
-          "Chúng tôi rất vui được lắng nghe ý kiến và phản hồi từ bạn. Hãy gửi cho chúng tôi bất kỳ câu hỏi, đề xuất hoặc thắc mắc nào bạn có về ứng dụng hoặc dịch vụ của chúng tôi. Đội ngũ hỗ trợ khách hàng của chúng tôi sẽ phản hồi bạn trong thời gian sớm nhất có thể.",
+          l10n.contactIntro,
           style: GoogleFonts.inter(
             color: kColorSecondaryText,
             fontSize: 16.0, // bodyLarge
@@ -147,13 +149,14 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
 
   // Form nhập liệu
   Widget _buildContactForm() {
+    final l10n = context.l10n;
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Hãy gửi cho chúng tôi lời nhắn',
+            l10n.contactFormTitle,
             style: GoogleFonts.interTight(
               color: kColorPrimaryText,
               fontSize: 28.0,
@@ -163,11 +166,11 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
           const SizedBox(height: 24.0),
           _buildTextField(
             controller: _nameController,
-            label: 'Tên của bạn',
-            hint: 'Nhập tên của bạn',
+            label: l10n.yourNameLabel,
+            hint: l10n.yourNameHint,
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return 'Vui lòng nhập tên của bạn';
+                return l10n.yourNameRequired;
               }
               return null;
             },
@@ -175,15 +178,15 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
           const SizedBox(height: 16.0),
           _buildTextField(
             controller: _emailController,
-            label: 'Email của bạn',
-            hint: 'Nhập email của bạn',
+            label: l10n.yourEmailLabel,
+            hint: l10n.yourEmailHint,
             keyboardType: TextInputType.emailAddress,
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return 'Vui lòng nhập email của bạn';
+                return l10n.yourEmailRequired;
               }
               if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
-                return 'Vui lòng nhập địa chỉ email hợp lệ';
+                return l10n.yourEmailInvalid;
               }
               return null;
             },
@@ -191,13 +194,13 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
           const SizedBox(height: 16.0),
           _buildTextField(
             controller: _messageController,
-            label: 'Tin nhắn',
-            hint: 'Hãy nhập tin nhắn của bạn ở đây ...',
+            label: l10n.yourMessageLabel,
+            hint: l10n.yourMessageHint,
             minLines: 5,
             maxLines: 8,
             validator: (value) {
               if (value == null || value.isEmpty) {
-                return 'Vui lòng nhập tin nhắn của bạn';
+                return l10n.yourMessageRequired;
               }
               return null;
             },
@@ -214,7 +217,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
               ),
             ),
             child: Text(
-              'Gửi tin nhắn',
+              l10n.sendMessageBtn,
               style: GoogleFonts.interTight(
                 fontWeight: FontWeight.w600,
                 fontSize: 16.0,

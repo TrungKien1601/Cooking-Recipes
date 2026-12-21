@@ -1,37 +1,34 @@
-const User = require('../../models/User'); 
+const User = require('../../models/User');
 const UserProfile = require('../../models/UserProfile');
-const tagsData = require('../../models/Tag'); 
-const Recipe = require('../../models/Recipe'); 
-const { generateMealPlanPrompt, mealPlanSchema } = require('../../utils/SurveyPrompt');
-const { generateStructuredContent } = require('../../config/gemini');
-
-require("dotenv").config();
+const tagsData = require('../../models/Tag');
+const Recipe = require('../../models/Recipe');
+const {
+    generateMealPlanPrompt,
+    buildMealPlanSchema,
+    getMealPlanSystemInstruction,
+} = require('../../utils/SurveyPrompt');
+const {
+    splitRestrictions,
+    buildRestrictionList,
+    computeMacroTargets,
+    filterSafeRecipes,
+} = require('../../utils/personalization');
+const { generateStructuredContent, parseJsonResponse } = require('../../config/gemini');
+const { assertAiQuotaAvailable, consumeAiQuota } = require('./quota.service');
+const { DEFAULT_SURVEY_OPTIONS } = require('../../seeds/systemDefaults');
 
 const parseNumber = (value) => {
     if (typeof value === 'number') return value;
     if (!value) return 0;
-    // Xử lý trường hợp "20-30g" -> lấy trung bình hoặc số đầu
     const match = value.toString().match(/(\d+(\.\d+)?)/);
     return match ? parseFloat(match[0]) : 0;
-};
-
-const cleanJsonString = (jsonString) => {
-    if (!jsonString) return null;
-    let cleaned = jsonString.replace(/^```json\s*/, '').replace(/\s*```$/, '');
-    const firstBrace = cleaned.indexOf('{');
-    const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace !== -1) {
-        cleaned = cleaned.substring(firstBrace, lastBrace + 1);
-    }
-    return cleaned;
 };
 
 const calculateMetrics = (weight, height, age, gender, goal) => {
     const w = Number(weight);
     const h = Number(height) / 100;
     const a = Number(age);
-    
-    // Tính BMI
+
     const bmi = Number((w / (h * h)).toFixed(1));
     let bmiStatus = "Bình thường";
     if (bmi < 18.5) bmiStatus = "Thiếu cân";
@@ -40,165 +37,192 @@ const calculateMetrics = (weight, height, age, gender, goal) => {
     else if (bmi < 30) bmiStatus = "Béo phì độ I";
     else bmiStatus = "Béo phì độ II";
 
-    // Tính BMR (Mifflin-St Jeor)
     let bmr = 10 * w + 6.25 * (h * 100) - 5 * a;
     bmr += (gender?.toLowerCase() === 'nam' || gender?.toLowerCase() === 'male') ? 5 : -161;
 
-    // Tính TDEE & Target Calories
-    let tdee = Math.round(bmr * 1.375); // Mặc định vận động nhẹ
+    const tdee = Math.round(bmr * 1.375);
     let targetCalories = tdee;
-    
-    if (goal === 'Giảm cân') targetCalories = Math.round(tdee * 0.85);
-    else if (goal && goal.includes('Tăng')) targetCalories = Math.round(tdee * 1.10);
+
+    const lowerGoal = (goal || '').toLowerCase();
+    if (goal === 'Giảm cân' || lowerGoal.includes('giảm') || lowerGoal.includes('lose')) {
+        targetCalories = Math.round(tdee * 0.85);
+    } else if (goal && (goal.includes('Tăng') || lowerGoal.includes('gain') || lowerGoal.includes('muscle'))) {
+        targetCalories = Math.round(tdee * 1.10);
+    }
 
     return { bmi, bmiStatus, targetCalories: Math.max(1200, targetCalories), numAge: a };
 };
 
 const SurveyService = {
-    async getSurveyOptions() {
-        const allTags = await tagsData.find({}).lean();
+    async getSurveyOptions(lang = 'vi') {
+        const isEn = lang === 'en';
+        const fallbackPreset = DEFAULT_SURVEY_OPTIONS[isEn ? 'en' : 'vi'];
+        const viDefaults = DEFAULT_SURVEY_OPTIONS.vi;
+
+        const allTags = await tagsData.find({}).sort({ order: 1, createdAt: 1 }).lean();
         const typeMapping = {
             'Tình trạng sức khoẻ': 'healthConditions',
             'Chế độ ăn kiêng': 'diets',
             'Thói quen': 'habits',
             'Mục tiêu dinh dưỡng': 'goals',
-            'Dị ứng': 'exclusions'
+            'Dị ứng': 'exclusions',
+            'Vùng miền': 'cuisines',
         };
 
-        return allTags.reduce((acc, item) => {
+        const grouped = allTags.reduce((acc, item) => {
             const key = typeMapping[item.type];
             if (key) {
                 if (!acc[key]) acc[key] = [];
-                acc[key].push(item.name);
+                if (!acc[key].includes(item.name)) {
+                    acc[key].push(item.name);
+                }
             }
             return acc;
         }, {});
+
+        const keys = ['healthConditions', 'diets', 'habits', 'goals', 'exclusions', 'cuisines'];
+        for (const key of keys) {
+            const dbList = grouped[key] || [];
+            if (dbList.length === 0) {
+                grouped[key] = [...fallbackPreset[key]];
+            } else if (isEn) {
+                const viSet = new Set(viDefaults[key]);
+                const hasOnlyViDefaults = dbList.every((name) => viSet.has(name));
+                if (hasOnlyViDefaults) {
+                    grouped[key] = [...fallbackPreset[key]];
+                }
+            }
+        }
+
+        return grouped;
     },
 
-    async processSurveySubmission(userId, surveyData, lang) {
+    async processSurveySubmission(userId, surveyData, lang = 'vi') {
         const user = await User.findById(userId);
         if (!user) throw new Error("User not found");
 
-        const { weight, height, age, gender, goal, habits, healthConditions, diets, food_restrictions, exclusions } = surveyData;
+        const {
+            weight, height, age, gender, goal, habits,
+            healthConditions, diets, preferredCuisines, food_restrictions, exclusions,
+        } = surveyData;
 
-        // 1. Tính toán Metrics
         const { bmi, bmiStatus, targetCalories, numAge } = calculateMetrics(weight, height, age, gender, goal);
+        const parsedAllergies = splitRestrictions(food_restrictions);
+        const parsedExclusions = splitRestrictions(exclusions);
 
-        // 2. Gọi AI
         const prompt = generateMealPlanPrompt({
             gender, age: numAge, bmi, bmiStatus, goal, targetCalories,
-            healthConditions, habits, diets, exclusions,
-            otherRestrictions: food_restrictions,
-            lang
+            healthConditions, habits, diets, preferredCuisines,
+            exclusions: parsedExclusions,
+            otherRestrictions: parsedAllergies.join(', '),
+            lang,
         });
 
-        let aiData;
+        let aiData = null;
         try {
+            // Pre-check quota without decrementing so failed AI calls never cost user credits
+            await assertAiQuotaAvailable(userId, lang);
             const text = await generateStructuredContent({
+                systemInstruction: getMealPlanSystemInstruction(lang),
                 contents: prompt,
-                responseSchema: mealPlanSchema,
-                temperature: 0.3
+                responseSchema: buildMealPlanSchema(lang),
+                temperature: 0.3,
             });
-            try {
-                aiData = JSON.parse(text);
-            } catch (parseErr) {
-                aiData = JSON.parse(cleanJsonString(text));
+            const parsed = parseJsonResponse(text);
+            if (!parsed || typeof parsed !== 'object') {
+                throw new Error('AI meal plan JSON invalid');
+            }
+            aiData = parsed;
+            if (Array.isArray(aiData.mealSuggestions) && aiData.mealSuggestions.length > 0) {
+                await consumeAiQuota(userId, lang);
             }
         } catch (e) {
+            if (e.code === 'AI_QUOTA_EXCEEDED' || e.statusCode === 402) throw e;
             console.error("AI Generation Error:", e.message);
-            // Fallback data
-            aiData = { 
-                nutritionTargets: { calories: targetCalories },
-                recommendations: ["Hãy ăn uống cân bằng và tập thể dục đều đặn."],
-                foodsToAvoid: [],
-                mealSuggestions: []
+            const fallbackMacros = computeMacroTargets(targetCalories, goal);
+            aiData = {
+                nutritionTargets: fallbackMacros,
+                recommendations: [
+                    lang === 'en'
+                        ? "Maintain balanced meals and regular physical activity."
+                        : "Hãy ăn uống cân bằng và tập thể dục đều đặn.",
+                ],
+                foodsToAvoid: splitRestrictions([...parsedExclusions, ...parsedAllergies]),
+                mealSuggestions: [],
             };
         }
 
-        // 3. Chuẩn hóa dữ liệu lưu DB
         const cal = parseNumber(aiData.nutritionTargets?.calories) || targetCalories;
+        const fallbackMacros = computeMacroTargets(cal, goal);
         const nutritionTargets = {
             calories: cal,
-            protein: parseNumber(aiData.nutritionTargets?.protein) || Math.round((cal * 0.3) / 4),
-            carbs: parseNumber(aiData.nutritionTargets?.carbs) || Math.round((cal * 0.35) / 4),
-            fat: parseNumber(aiData.nutritionTargets?.fat) || Math.round((cal * 0.35) / 9),
-            bmi, bmiStatus, tdee: targetCalories
+            protein: parseNumber(aiData.nutritionTargets?.protein) || fallbackMacros.protein,
+            carbs: parseNumber(aiData.nutritionTargets?.carbs) || fallbackMacros.carbs,
+            fat: parseNumber(aiData.nutritionTargets?.fat) || fallbackMacros.fat,
+            bmi,
+            bmiStatus,
+            tdee: targetCalories,
         };
 
         const updateData = {
             weight: { value: Number(weight), unit: 'kg' },
             height: { value: Number(height), unit: 'cm' },
             age: Number(age),
-            gender, goal, habits, healthConditions, diets, exclusions,
-            allergies: food_restrictions ? [food_restrictions] : [],
+            gender,
+            goal,
+            habits,
+            healthConditions,
+            diets,
+            preferredCuisines: Array.isArray(preferredCuisines) ? preferredCuisines : [],
+            exclusions: parsedExclusions,
+            allergies: parsedAllergies,
             nutritionTargets,
             ai_recommendations: aiData.recommendations || [],
             ai_foods_to_avoid: aiData.foodsToAvoid || [],
-            ai_meal_suggestions: aiData.mealSuggestions || []
+            ai_meal_suggestions: aiData.mealSuggestions || [],
         };
 
-        // 4. Lưu DB Profile và User Status
         await Promise.all([
             UserProfile.findOneAndUpdate(
-                { user: userId }, 
-                { $set: updateData }, 
+                { user: userId },
+                { $set: updateData },
                 { new: true, upsert: true, setDefaultsOnInsert: true }
             ),
-            User.findByIdAndUpdate(userId, { isSurveyDone: true })
+            User.findByIdAndUpdate(userId, { isSurveyDone: true }),
         ]);
+
         let filteredRecipes = [];
-
         try {
-            const rawBlacklist = [
-                ...(exclusions || []), 
-                food_restrictions, 
-                // Chỉ thêm từ AI nếu nó ngắn gọn (dưới 20 ký tự) để tránh câu dài gây lỗi query
-                ...(aiData.foodsToAvoid || []).filter(t => t && t.length < 20) 
-            ];
+            const restrictions = buildRestrictionList(
+                { exclusions: parsedExclusions, allergies: parsedAllergies },
+                aiData.foodsToAvoid || []
+            );
 
-            // Làm sạch: chữ thường, bỏ khoảng trắng thừa
-            const cleanBlacklist = rawBlacklist
-                .flat()
-                .filter(item => item && typeof item === 'string')
-                .map(item => item.toLowerCase().trim());
-
-            // B. Tạo Query
-            const query = {};
-
-            if (cleanBlacklist.length > 0) {
-                query["ingredients.name"] = { $nin: cleanBlacklist };
-                
-                // Mở rộng: Lọc cả Title nếu cần (Optional)
-                query["title"] = { $not: { $in: cleanBlacklist.map(w => new RegExp(w, "i")) } };
-            }
-            filteredRecipes = await Recipe.find(query)
-                .select('title image description ingredients nutrition') 
-                .limit(20) 
+            // Safety first: always filter approved recipes in memory with accent-insensitive whole-token matching
+            // and never fall back to unfiltered allergen-containing dishes.
+            const candidates = await Recipe.find({ status: 'Đã duyệt' })
+                .select('name image description ingredients nutritionAnalysis cookTimeMinutes difficulty servings mealTimeTags dietTags regionTags dishtypeTags')
+                .populate('mealTimeTags dietTags regionTags dishtypeTags', 'name type')
+                .limit(120)
                 .lean();
 
-            // Nếu lọc quá gắt khiến không còn món nào, lấy random 5 món healthy làm fallback
-            if (filteredRecipes.length === 0) {
-                filteredRecipes = await Recipe.find({})
-                    .limit(5)
-                    .lean();
-            }
-
+            filteredRecipes = filterSafeRecipes(candidates, restrictions, {
+                preferredCuisines: updateData.preferredCuisines,
+                limit: 20,
+            });
         } catch (error) {
             console.error("Lỗi khi lọc công thức:", error);
-            // Không throw lỗi để app không crash, trả về mảng rỗng
-            filteredRecipes = []; 
+            filteredRecipes = [];
         }
 
-        // 6. Return kết quả về Controller
         return {
             nutrition: nutritionTargets,
             recommendations: updateData.ai_recommendations,
             foodsToAvoid: updateData.ai_foods_to_avoid,
             mealSuggestions: updateData.ai_meal_suggestions,
-            // Dữ liệu quan trọng nhất để hiển thị bên App
-            filteredRecipes: filteredRecipes 
+            filteredRecipes,
         };
-    }
+    },
 };
 
 module.exports = SurveyService;

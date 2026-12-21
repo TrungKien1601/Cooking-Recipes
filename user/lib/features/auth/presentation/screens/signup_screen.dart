@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'login_screen.dart';
 import 'otp_screen.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/auth_service.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -12,11 +13,11 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  static const Color primaryColor = Color(0xFF568C4C);
-  static const Color primaryText = Color(0xFF15161E);
-  static const Color secondaryText = Color(0xFF57636C);
-  static const Color inputFillColor = Color(0xFFF8FAF9);
-  static const Color inputBorderColor = Color(0xFFE0E3E7);
+  static const Color primaryColor = Color(0xFF9A3412);
+  static const Color primaryText = Color(0xFF0F172A);
+  static const Color secondaryText = Color(0xFF475569);
+  static const Color inputFillColor = Color(0xFFF8F2F0);
+  static const Color inputBorderColor = Color(0xFFF2E6E2);
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -74,7 +75,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     if (isSent) {
       if (!mounted) return;
-      _showSnackBar("Mã OTP đã được gửi! Vui lòng kiểm tra email.");
+      _showSnackBar(context.l10n.otpSentEmail);
 
       Navigator.push(
         context,
@@ -90,7 +91,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       );
     } else {
       if (!mounted) return;
-      _showSnackBar("Email này đã tồn tại hoặc có lỗi từ hệ thống.", isError: true);
+      _showSnackBar(context.l10n.emailExistsOrError, isError: true);
     }
   }
 
@@ -132,7 +133,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color(0xFFE8F5E9),
+              Color(0xFFFFF1EB),
               Color(0xFFF1F8F3),
               Color(0xFFFFFFFF),
             ],
@@ -198,7 +199,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Tạo tài khoản mới',
+                      context.l10n.createNewAccount,
                       style: GoogleFonts.interTight(
                         fontSize: 26.0,
                         fontWeight: FontWeight.bold,
@@ -207,7 +208,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Tham gia cùng chúng tôi để tìm & lưu công thức ngon!',
+                      context.l10n.signupSubtitle,
                       textAlign: TextAlign.center,
                       style: GoogleFonts.inter(
                         fontSize: 14.0,
@@ -235,30 +236,30 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // Full Name
-                          _buildFieldLabel('Họ và tên'),
+                          _buildFieldLabel(context.l10n.fullNameLabel),
                           TextFormField(
                             controller: _nameController,
                             validator: (val) =>
                                 (val == null || val.trim().isEmpty)
-                                    ? "Vui lòng nhập họ và tên"
+                                    ? context.l10n.fullNameRequired
                                     : null,
                             decoration: _buildInputDecoration(
-                                'Nguyễn Văn A', Icons.person_outline),
+                                context.l10n.fullNameHint, Icons.person_outline),
                             style: GoogleFonts.inter(color: primaryText),
                           ),
                           const SizedBox(height: 14),
 
                           // Email
-                          _buildFieldLabel('Email'),
+                          _buildFieldLabel(context.l10n.email),
                           TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return "Vui lòng nhập email";
+                                return context.l10n.emailRequired;
                               }
                               if (!val.contains('@') || !val.contains('.')) {
-                                return "Email không hợp lệ";
+                                return context.l10n.invalidEmail;
                               }
                               return null;
                             },
@@ -269,16 +270,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           const SizedBox(height: 14),
 
                           // Phone Number
-                          _buildFieldLabel('Số điện thoại'),
+                          _buildFieldLabel(context.l10n.phoneLabel),
                           TextFormField(
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return "Vui lòng nhập số điện thoại";
+                                return context.l10n.phoneRequired;
                               }
                               if (val.trim().length < 9) {
-                                return "Số điện thoại không hợp lệ";
+                                return context.l10n.phoneInvalid;
                               }
                               return null;
                             },
@@ -289,16 +290,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           const SizedBox(height: 14),
 
                           // Password
-                          _buildFieldLabel('Mật khẩu'),
+                          _buildFieldLabel(context.l10n.password),
                           TextFormField(
                             controller: _passwordController,
                             obscureText: !_passwordVisible,
                             validator: (val) =>
                                 (val == null || val.length < 6)
-                                    ? "Mật khẩu tối thiểu 6 ký tự"
+                                    ? context.l10n.passwordMin6Error
                                     : null,
                             decoration: _buildInputDecoration(
-                              'Tối thiểu 6 ký tự',
+                              context.l10n.passwordMin6Hint,
                               Icons.lock_outline,
                             ).copyWith(
                               suffixIcon: IconButton(
@@ -318,16 +319,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           const SizedBox(height: 14),
 
                           // Confirm Password
-                          _buildFieldLabel('Xác nhận mật khẩu'),
+                          _buildFieldLabel(context.l10n.confirmPasswordLabel),
                           TextFormField(
                             controller: _confirmPassController,
                             obscureText: !_confirmPasswordVisible,
                             validator: (val) =>
                                 val != _passwordController.text
-                                    ? "Mật khẩu không khớp"
+                                    ? context.l10n.passwordMismatchError
                                     : null,
                             decoration: _buildInputDecoration(
-                              'Nhập lại mật khẩu ở trên',
+                              context.l10n.reenterPasswordHint,
                               Icons.lock_outline,
                             ).copyWith(
                               suffixIcon: IconButton(
@@ -370,7 +371,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                     ),
                                   )
                                 : Text(
-                                    'Đăng ký tài khoản',
+                                    context.l10n.registerAccountBtn,
                                     style: GoogleFonts.inter(
                                       fontSize: 16.0,
                                       fontWeight: FontWeight.bold,
@@ -388,7 +389,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'Bạn đã có tài khoản? ',
+                          context.l10n.alreadyHaveAccountQuestion,
                           style: GoogleFonts.inter(
                             color: secondaryText,
                             fontSize: 14,
@@ -407,7 +408,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             }
                           },
                           child: Text(
-                            'Đăng nhập ngay',
+                            context.l10n.loginNow,
                             style: GoogleFonts.inter(
                               color: primaryColor,
                               fontWeight: FontWeight.bold,

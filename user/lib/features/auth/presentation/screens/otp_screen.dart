@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/auth_service.dart';
 import 'login_screen.dart';
 import 'reset_password_screen.dart';
@@ -84,7 +85,7 @@ class _OtpScreenState extends State<OtpScreen> {
   // --- HÀM GỬI LẠI MÃ ---
   Future<void> _handleResendOtp() async {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Đang gửi lại mã...")),
+      SnackBar(content: Text(context.l10n.resendOtpSending)),
     );
 
     String type = widget.isForgotPassword ? 'forgot' : 'register';
@@ -95,8 +96,8 @@ class _OtpScreenState extends State<OtpScreen> {
     if (isSent) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Đã gửi mã mới qua Email!"),
+        SnackBar(
+          content: Text(context.l10n.resendOtpSuccess),
           backgroundColor: Colors.green,
         ),
       );
@@ -104,7 +105,7 @@ class _OtpScreenState extends State<OtpScreen> {
     } else {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Gửi lại thất bại. Vui lòng thử lại sau."), backgroundColor: Colors.red),
+        SnackBar(content: Text(context.l10n.resendOtpFailed), backgroundColor: Colors.red),
       );
     }
   }
@@ -115,7 +116,7 @@ class _OtpScreenState extends State<OtpScreen> {
 
     if (inputOtp.length < 6) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Vui lòng nhập đủ 6 số OTP")),
+        SnackBar(content: Text(context.l10n.otpRequired6Digits)),
       );
       return;
     }
@@ -152,8 +153,8 @@ class _OtpScreenState extends State<OtpScreen> {
     if (result['success'] == true) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Đăng ký thành công! Vui lòng đăng nhập."),
+        SnackBar(
+          content: Text(context.l10n.registerSuccessLogin),
           backgroundColor: Colors.green,
         ),
       );
@@ -165,21 +166,21 @@ class _OtpScreenState extends State<OtpScreen> {
     } else {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result['message'] ?? "Mã OTP không đúng hoặc lỗi Server!")),
+        SnackBar(content: Text(result['message'] ?? context.l10n.otpInvalidOrServerError)),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final Color primaryColor = const Color(0xFF568C4C);
+    final Color primaryColor = const Color(0xFF9A3412);
     final String sentTo = widget.email;
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.isForgotPassword ? "Xác thực OTP" : "Đăng Ký"),
+          title: Text(widget.isForgotPassword ? context.l10n.otpVerifyTitle : context.l10n.registerTitle),
           centerTitle: true,
         ),
         body: SingleChildScrollView(
@@ -187,7 +188,7 @@ class _OtpScreenState extends State<OtpScreen> {
           child: Column(
             children: [
               Text(
-                "Mã xác thực đã gửi đến:",
+                context.l10n.otpSentTo,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.inter(fontSize: 16, color: Colors.grey[600]),
               ),
@@ -229,7 +230,7 @@ class _OtpScreenState extends State<OtpScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: Text(
-                        widget.isForgotPassword ? "Tiếp tục" : "Xác nhận & Đăng ký",
+                        widget.isForgotPassword ? context.l10n.next : context.l10n.verifyAndRegisterBtn,
                         style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -239,17 +240,17 @@ class _OtpScreenState extends State<OtpScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text("Bạn không nhận được mã? ", style: GoogleFonts.inter(color: Colors.grey[600])),
+                  Text(context.l10n.noCodeReceived, style: GoogleFonts.inter(color: Colors.grey[600])),
                   _canResend
                       ? InkWell(
                           onTap: _handleResendOtp,
                           child: Text(
-                            "Gửi lại ngay",
+                            context.l10n.resendNow,
                             style: GoogleFonts.inter(color: primaryColor, fontWeight: FontWeight.bold, decoration: TextDecoration.underline),
                           ),
                         )
                       : Text(
-                          "Gửi lại sau $_timerString",
+                          context.l10n.resendAfter(_timerString),
                           style: GoogleFonts.inter(color: Colors.grey[400], fontWeight: FontWeight.bold),
                         ),
                 ],

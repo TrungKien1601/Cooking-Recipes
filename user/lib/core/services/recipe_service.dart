@@ -5,7 +5,10 @@ import 'package:http_parser/http_parser.dart';
 import 'package:mime/mime.dart';
 
 import '../constants/api_endpoints.dart';
+import '../errors/exceptions.dart';
+import '../localization/l10n_helper.dart';
 import '../network/api_client.dart';
+import '../network/api_response.dart';
 import '../../features/recipe/data/datasources/recipe_remote_datasource.dart';
 
 /// Adapter cho RecipeService cũ để tương thích 100% với các màn hình hiện tại
@@ -16,6 +19,17 @@ class RecipeService {
 
   static String get baseUrl => '${ApiEndpoints.baseUrl}/recipes';
   static String get domain => ApiEndpoints.baseUrl.replaceAll('/api', '');
+
+  static Map<String, dynamic> _toRawMap(ApiResponse<dynamic> response) {
+    if (response.rawJson != null) {
+      return Map<String, dynamic>.from(response.rawJson!);
+    }
+    return {
+      'success': response.success,
+      'message': response.message,
+      if (response.data != null) 'data': response.data,
+    };
+  }
 
   // ============================================================
   // 1. LẤY DANH SÁCH (HOME, SEARCH, FILTER)
@@ -54,14 +68,12 @@ class RecipeService {
         queryParameters: queryParams,
       );
 
-      if (response.success && response.data != null) {
-        if (response.data is Map<String, dynamic>) {
-          return Map<String, dynamic>.from(response.data as Map);
-        }
+      if (response.success) {
+        return _toRawMap(response);
       }
       return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -72,12 +84,12 @@ class RecipeService {
   static Future<Map<String, dynamic>> getCreateOptions() async {
     try {
       final response = await _apiClient.get<dynamic>(ApiEndpoints.initCreateRecipe);
-      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(response.data as Map);
+      if (response.success) {
+        return _toRawMap(response);
       }
       return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -119,7 +131,7 @@ class RecipeService {
       }
       return {"success": true, "data": response.data};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -162,7 +174,7 @@ class RecipeService {
       }
       return {"success": true, "data": response.data};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -184,12 +196,12 @@ class RecipeService {
   static Future<Map<String, dynamic>> getRecipeDetail(String id) async {
     try {
       final response = await _apiClient.get<dynamic>(ApiEndpoints.recipeDetail(id));
-      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(response.data as Map);
+      if (response.success) {
+        return _toRawMap(response);
       }
       return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -197,11 +209,11 @@ class RecipeService {
     try {
       final response = await _apiClient.delete<dynamic>(ApiEndpoints.recipeDetail(id));
       if (response.success) {
-        return {"success": true, "message": "Xóa thành công"};
+        return {"success": true, "message": AppL10n.current.errDeleteSuccess};
       }
       return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -214,12 +226,9 @@ class RecipeService {
         ApiEndpoints.toggleBookmark,
         data: {"recipeId": recipeId},
       );
-      if (response.data is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(response.data as Map);
-      }
-      return {"success": response.success};
+      return _toRawMap(response);
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -229,12 +238,12 @@ class RecipeService {
         '${ApiEndpoints.recipes}/saved',
         queryParameters: {'page': page, 'limit': limit},
       );
-      if (response.success && response.data != null && response.data is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(response.data as Map);
+      if (response.success) {
+        return _toRawMap(response);
       }
       return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -247,12 +256,19 @@ class RecipeService {
         '${ApiEndpoints.recipes}/analyze',
         data: {"ingredients": ingredients},
       );
-      if (response.data is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(response.data as Map);
-      }
-      return {"success": response.success};
+      return _toRawMap(response);
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      if (e is ServerException) {
+        return {
+          "success": false,
+          "message": e.message,
+          "statusCode": e.statusCode,
+          if (e.code != null) "code": e.code,
+          if (e.details != null) "quota": e.details,
+          "quotaExceeded": e.isQuotaExceeded,
+        };
+      }
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -271,12 +287,12 @@ class RecipeService {
   static Future<Map<String, dynamic>> getNotifications() async {
     try {
       final response = await _apiClient.get<dynamic>('${ApiEndpoints.recipes}/notifications');
-      if (response.data is Map<String, dynamic>) {
-        return Map<String, dynamic>.from(response.data as Map);
+      if (response.success) {
+        return _toRawMap(response);
       }
       return {"success": false, "message": response.message};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 
@@ -297,7 +313,7 @@ class RecipeService {
       }
       return {"success": response.success};
     } catch (e) {
-      return {"success": false, "message": "Lỗi kết nối: $e"};
+      return {"success": false, "message": AppL10n.current.connectionErrorDetail(e.toString())};
     }
   }
 }

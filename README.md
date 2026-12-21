@@ -33,9 +33,28 @@
 
 ```text
 Cooking-Recipes/
-├── server/          # Backend REST API (Node.js, Express 5, MongoDB, Gemini AI, Cloudinary)
-├── admin/           # Web Admin Dashboard (React 18, Vite 6, Tailwind CSS)
-├── user/            # Mobile App (Flutter / Dart)
+├── server/                       # Backend REST API (Node.js, Express 5, MongoDB, Gemini AI, Cloudinary)
+│   ├── config/                   # Cấu hình DB, Cloudinary, Gemini, Multer, Mail
+│   ├── controllers/              # Xử lý request (admin/ & user/)
+│   ├── middlewares/              # Phân quyền JWT / adminAuth, rateLimiter
+│   ├── models/                   # Mongoose schemas
+│   ├── routes/                   # Định tuyến API (/api/admin, /api/auth, /api/recipes, /api/utils)
+│   ├── scripts/ & seeds/         # Tạo admin (createAdmin) & nạp dữ liệu hệ thống (seedSystem, seedDemoEn)
+│   ├── services/                 # Business logic (admin/ & user/)
+│   ├── tests/                    # Unit tests backend (`npm test`)
+│   ├── utils/                    # Prompt AI, i18n, JWT, Bcrypt, chuẩn hóa tìm kiếm
+│   └── .env                      # File biến môi trường thật của Backend (xem mẫu bên dưới)
+├── admin/                        # Web Admin Dashboard (React 18, Vite 6, Tailwind CSS, Nginx)
+├── user/                         # Mobile App (Flutter / Dart, features/ + core/)
+│   ├── lib/core/                 # AppEnv, ApiClient, Localization (AppL10n/DomainLocalizer), Services, Widgets
+│   ├── lib/features/             # auth, home, recipe, scan, survey
+│   ├── lib/l10n/                 # Bộ dịch đa ngôn ngữ app_vi.arb / app_en.arb
+│   ├── test/                     # Unit & Widget tests (`flutter test`)
+│   └── .env                      # File biến môi trường thật của Mobile (xem mẫu bên dưới)
+├── docs/                         # Postman Collection (`CookingRecipes.postman_collection.json`)
+├── docker-compose.yml            # Stack Docker mặc định (cổng 3000 / 4000)
+├── docker-compose.staging.yml    # Stack Docker môi trường ảo Test cô lập (cổng 3001 / 4001, MongoDB riêng)
+├── render.yaml                   # Render Blueprint tách 2 API: Staging (`dev`) & Production (`main`)
 └── README.md
 ```
 
@@ -68,34 +87,44 @@ cd server
 npm install
 ```
 
-Tạo file `server/.env` dựa theo file mẫu [server/.env.example](server/.env.example):
+Tạo file `server/.env` (file duy nhất cho Backend) với nội dung mẫu:
 
 ```env
+# 1. Server & Ngôn ngữ mặc định ('vi' hoặc 'en')
 PORT=3000
+NODE_ENV=development
+APP_DEFAULT_LANG=vi
+
+# 2. Database & Bảo mật JWT (trên Production dùng Cluster/DB & JWT_SECRET riêng!)
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<database>
 JWT_SECRET=your_jwt_secret
 JWT_EXPIRES=7d
 
-# Gmail OTP (dùng App Password 16 ký tự từ Google Account)
+# 3. Gói Free/Pro & Quota AI (đặt ALLOW_DEMO_PRO_UPGRADE=false trên Production)
+FREE_AI_DAILY_LIMIT=5
+ALLOW_DEMO_PRO_UPGRADE=true
+
+# 4. Gmail OTP (dùng App Password 16 ký tự từ Google Account)
 EMAIL_USER=your_email@gmail.com
 EMAIL_PASS=your_app_password
 
-# AI & Search
+# 5. AI & Nhận diện ảnh (Gemini bắt buộc cho tính năng AI; Roboflow tùy chọn)
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.8-flash
 GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite
-GOOGLE_API_KEY=your_google_api_key
-GOOGLE_CX_ID=your_google_cx_id
 ROBOFLOW_API_KEY=your_roboflow_api_key
 ROBOFLOW_MODEL_ID=your_roboflow_model_id
 
-# Ngôn ngữ mặc định backend ('en' hoặc 'vi')
-APP_DEFAULT_LANG=en
+# 6. Cloudinary (bắt buộc trên Render/Production; bỏ trống ở local sẽ lưu vào public/uploads & public/videos)
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 
-# Cloudinary (tùy chọn - để trống sẽ tự động lưu local vào public/uploads và public/videos)
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
+# 7. Tùy chọn: Domain CORS Production & Google Image Search dự phòng
+# CLIENT_URL=https://your-domain.com
+# ADMIN_URL=https://your-admin-dashboard.vercel.app
+# GOOGLE_API_KEY=
+# GOOGLE_CX_ID=
 ```
 
 Khởi động server (local dev dùng `npm run dev`, production dùng `npm start`):
@@ -124,6 +153,10 @@ npm run dev
 ```
 
 * Mở trình duyệt truy cập: `http://localhost:4000/admin/signin` (có nút chuyển đổi nhanh **EN / VI** trên thanh Header).
+* Khi chạy local (`vite.config.js`) hoặc Docker (`nginx.conf`), `/api`, `/uploads`, `/videos` được reverse-proxy tự động sang Backend nên không cần tạo `.env`. Nếu deploy Admin tách riêng (vd: Vercel), thêm biến môi trường `VITE_API_URL` (hoặc tạo `admin/.env`):
+  ```env
+  VITE_API_URL=https://cooking-recipes-api.onrender.com
+  ```
 * Build production / kiểm tra lint:
   ```bash
   npm run lint
@@ -139,16 +172,31 @@ cd user
 flutter pub get
 ```
 
-Copy `user/.env.example` thành `user/.env` và trỏ `BASE_URL` tới địa chỉ Backend API (IP LAN hoặc URL ngrok khi chạy trên máy thật, hoặc `http://10.0.2.2:3000/api` cho Android Emulator):
+Tạo file `user/.env` (chỉ cần **1 file `.env` duy nhất** chứa sẵn đường dẫn cho 3 môi trường — không đặt Gemini/DB secret ở Mobile):
 
 ```env
-BASE_URL=http://10.0.2.2:3000/api
+# Chọn nhanh môi trường mặc định: dev | staging | prod
+APP_ENV=dev
+
+# 1. Test local / Docker ảo (Android Emulator: 10.0.2.2:3000 hoặc 3001; iOS/Web: localhost)
+BASE_URL_DEV=http://10.0.2.2:3000/api
+
+# 2. Staging / Ngrok / Render Staging (test trước khi lên Production)
+BASE_URL_STAGING=https://cooking-recipes-api-staging.onrender.com/api
+
+# 3. Production (chạy thật)
+BASE_URL_PROD=https://cooking-recipes-api.onrender.com/api
+
+# (Tùy chọn) Bỏ comment nếu muốn ép cứng 1 URL duy nhất:
+# BASE_URL=http://10.0.2.2:3000/api
 ```
 
-Chạy ứng dụng:
+Chạy ứng dụng (hoặc đổi nhanh môi trường không cần sửa file):
 
 ```bash
-flutter run
+flutter run                              # Dùng APP_ENV mặc định trong user/.env
+flutter run --dart-define=APP_ENV=dev    # Chạy bản Test local
+flutter build apk --release --dart-define=APP_ENV=prod
 ```
 
 ---
@@ -158,9 +206,7 @@ flutter run
 Dự án đã cấu hình sẵn [docker-compose.yml](docker-compose.yml), [server/Dockerfile](server/Dockerfile), [admin/Dockerfile](admin/Dockerfile) và [admin/nginx.conf](admin/nginx.conf) (reverse-proxy `/api`, `/uploads`, `/videos` sang backend):
 
 ```bash
-# 1. Tạo file môi trường server từ bản mẫu
-cp server/.env.example server/.env
-
+# 1. Đảm bảo đã tạo server/.env theo mẫu ở mục 1
 # 2. Khởi chạy đồng thời MongoDB + Backend API + Web Admin
 docker compose up --build -d
 ```
@@ -173,7 +219,17 @@ docker compose up --build -d
 
 ## ☁️ Deploy bản Demo Live miễn phí (Render + Vercel)
 
-* **Backend (`server/`) trên Render:** Cấu hình sẵn tại [render.yaml](render.yaml) (Root Directory `server`, Start `npm start`, Health Check `/health`). Điền đủ biến môi trường (`MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `CLOUDINARY_*` để không mất ảnh/video khi Render sleep).
+* **Backend (`server/`) trên Render:** Cấu hình sẵn 2 service độc lập tại [render.yaml](render.yaml) (`cooking-recipes-api-staging` chạy nhánh `dev` để test trước, và `cooking-recipes-api` chạy nhánh `main` cho Production; tách riêng `MONGODB_URI`, `JWT_SECRET`, `ALLOW_DEMO_PRO_UPGRADE` và bắt buộc điền `CLOUDINARY_*` cho Production).
+* **Môi trường Test / Ảo cô lập bằng Docker Compose:** Dùng chung key trong `server/.env`, tự động trỏ vào MongoDB riêng (`cooking_recipes_dev`) tại cổng `3001` / `4001`:
+  ```bash
+  docker compose -f docker-compose.staging.yml up --build -d
+  ```
+* **Chuyển API Test ↔ Production trên Mobile (`user/`):** chỉ dùng 1 file `user/.env` duy nhất, đổi biến `APP_ENV=dev|staging|prod` trong file hoặc truyền cờ:
+  ```bash
+  flutter run --dart-define=APP_ENV=dev
+  flutter run --dart-define=APP_ENV=staging
+  flutter build apk --release --dart-define=APP_ENV=prod
+  ```
 * **Admin Dashboard (`admin/`) trên Vercel:** Cấu hình SPA rewrite sẵn tại [admin/vercel.json](admin/vercel.json) (Root Directory `admin`, Output `dist`). Thêm biến `VITE_API_URL=https://<ten-app-render>.onrender.com` trong Vercel Environment Variables.
 * **Nạp dữ liệu Demo Tiếng Anh (dành cho Demo Quốc tế / Upwork):**
   ```bash

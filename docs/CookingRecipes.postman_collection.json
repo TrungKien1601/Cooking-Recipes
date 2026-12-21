@@ -69,6 +69,28 @@
           }
         },
         {
+          "name": "Get AI Quota",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-access-token", "value": "{{userToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/auth/quota"
+          }
+        },
+        {
+          "name": "Upgrade to Pro (Demo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-access-token", "value": "{{userToken}}" },
+              { "key": "x-lang", "value": "{{lang}}" }
+            ],
+            "url": "{{baseUrl}}/api/auth/upgrade-pro"
+          }
+        },
+        {
           "name": "Submit Survey & Generate AI Meal Plan",
           "request": {
             "method": "POST",
@@ -79,7 +101,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"weight\": 68,\n  \"height\": 172,\n  \"age\": 26,\n  \"gender\": \"Male\",\n  \"goal\": \"Maintain weight\",\n  \"diets\": [\"Balanced\"],\n  \"exclusions\": [\"Peanuts\"]\n}"
+              "raw": "{\n  \"weight\": 68,\n  \"height\": 172,\n  \"age\": 26,\n  \"gender\": \"Male\",\n  \"goal\": \"Maintain weight\",\n  \"diets\": [\"Balanced\"],\n  \"preferredCuisines\": [\"Miền Nam\", \"Nhật Bản\"],\n  \"exclusions\": [\"Peanuts\"]\n}"
             },
             "url": "{{baseUrl}}/api/auth/survey?lang={{lang}}"
           }
@@ -245,6 +267,21 @@
             "method": "PATCH",
             "header": [{ "key": "x-access-token", "value": "{{adminToken}}" }],
             "url": "{{baseUrl}}/api/admin/user-profile/toggle-block/{{userId}}"
+          }
+        },
+        {
+          "name": "Admin Change User Plan",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-access-token", "value": "{{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"pro\",\n  \"resetQuota\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/user-profile/change-plan/{{userId}}"
           }
         },
         {

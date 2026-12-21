@@ -5,7 +5,6 @@ import { useLanguage } from "../../hooks/useLanguage";
 
 export default function StatisticsChart() {
   const { t } = useLanguage();
-  const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
   const [chartData, setChartData] = useState({
     users: [],
     recipes: []
@@ -16,8 +15,8 @@ export default function StatisticsChart() {
   useEffect(() => {
     const fetchChartData = async () => {
       try {
-         const config = { headers: { "x-access-token" : token }};
-        
+        const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+        const config = { headers: { "x-access-token": token } };
         const res = await axios.get('/api/admin/dashboard/chart', config);
 
         if (res.data.success) {
@@ -40,7 +39,7 @@ export default function StatisticsChart() {
       position: "top",
       horizontalAlign: "left",
     },
-    colors: ["#465FFF", "#0baf42"], // Màu Xanh đậm (User), Xanh nhạt (Recipe)
+    colors: ["#2563EB", "#248F24"], // Xanh dương (User), Xanh thương hiệu (Recipe)
     chart: {
       fontFamily: "Outfit, sans-serif",
       height: 310,
@@ -89,23 +88,32 @@ export default function StatisticsChart() {
   ];
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white px-5 pb-5 pt-5 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6 sm:pt-6">
+    <div className="rounded-2xl border border-gray-200 bg-white px-5 pb-5 pt-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:px-6 sm:pt-6">
       <div className="flex flex-col gap-5 mb-6 sm:flex-row sm:justify-between">
         <div className="w-full">
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
             {t("chartTitle")}
           </h3>
-          <p className="mt-1 text-gray-500 text-theme-sm dark:text-gray-400">
+          <p className="mt-1 text-gray-600 text-theme-sm dark:text-gray-300">
             {t("chartSubtitle")}
           </p>
         </div>
       </div>
 
-      <div className="max-w-full overflow-x-auto custom-scrollbar">
-        <div className="min-w-[1000px] xl:min-w-full">
-          <Chart options={options} series={series} type="area" height={310} />
+      {loading ? (
+        <div
+          className="h-[310px] w-full animate-pulse rounded-xl bg-gray-100 dark:bg-white/[0.05]"
+          role="status"
+          aria-busy="true"
+          aria-label={t("loadingData")}
+        />
+      ) : (
+        <div className="max-w-full overflow-x-auto custom-scrollbar">
+          <div className="min-w-[1000px] xl:min-w-full">
+            <Chart options={options} series={series} type="area" height={310} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -60,6 +60,885 @@
   "deleteAccountSubtitle": "Permanently remove your account and data",
   "deleteAccountWarning": "This action cannot be undone. All your recipes, pantry items, and profile data will be permanently deleted.",
   "deleteAccountPrompt": "Enter your password (or type DELETE for Google accounts) to confirm:",
-  "deleteAccountSuccess": "Your account has been deleted."
+  "deleteAccountSuccess": "Your account has been deleted.",
+  "proPlanTitle": "Plan & AI Quota",
+  "proBadge": "PRO • Unlimited AI",
+  "freeQuotaStatus": "Free • Used {used}/{limit} AI calls today",
+  "@freeQuotaStatus": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallHeadline": "Upgrade to Chef Pro",
+  "paywallSubtitle": "Unlock unlimited daily AI chef assistance for your smart kitchen.",
+  "paywallQuotaReachedBanner": "You've reached today's free AI limit. Upgrade to Pro or come back tomorrow!",
+  "paywallUpgradeCta": "Upgrade to Pro Now (Demo)",
+  "paywallAlreadyPro": "You are already on Chef Pro",
+  "paywallUpgradeSuccess": "Congratulations! Your account has been upgraded to Pro.",
+  "paywallFeatureUnlimitedAi": "Unlimited AI ingredient scan, barcode & recipe suggestions",
+  "paywallFeatureNutrition": "Full AI nutrition analysis for any custom recipe",
+  "paywallFeatureMealPlan": "Generate personalized AI meal plans anytime",
+  "paywallFeaturePriority": "Priority AI access with zero daily cap",
+  "paywallTodayUsage": "Today's AI Usage",
+  "paywallUnlimitedLabel": "Unlimited",
+  "paywallLoginRequired": "Please sign in to upgrade your account.",
+  "all": "All",
+  "back": "Back",
+  "nextStepLabel": "Next",
+  "close": "Close",
+  "done": "Done",
+  "reset": "Reset",
+  "refresh": "Refresh",
+  "apply": "Apply",
+  "ok": "OK",
+  "orSeparator": "- OR -",
+  "loading": "Loading...",
+  "noData": "No data available",
+  "notUpdated": "Not updated",
+  "untitledDish": "Untitled Dish",
+  "unnamedDish": "Unnamed Dish",
+  "tastyDish": "Delicious Dish",
+  "tastyDishDesc": "Delicious and nutritious dish.",
+  "everydayDelicious": "Delicious homemade dish",
+  "defaultRecipeDesc": "A delicious, nutritious, and easy-to-make homemade dish.",
+  "editAction": "Edit",
+  "viewAll": "View All",
+  "plusTab": "Add",
+  "myRecipesTab": "My Recipes",
+  "genericError": "An error occurred",
+  "unexpectedError": "Something went wrong",
+  "connectionError": "Connection error",
+  "errorPrefix": "Error: {error}",
+  "@errorPrefix": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionErrorDetail": "Connection error: {error}",
+  "@connectionErrorDetail": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "servingsCount": "{count} servings",
+  "@servingsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shortMinutes": "{count}m",
+  "@shortMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dishLabelFallback": "Dish",
+  "errSessionExpired": "Your session has expired",
+  "errNoConnection": "No network connection or server not responding",
+  "errCache": "Local storage read error",
+  "errNetworkCheck": "No network connection. Please check again.",
+  "errInvalidCredentials": "Incorrect email or password.",
+  "errStorageFailure": "Storage error.",
+  "errServerGeneric": "A server error occurred",
+  "errTimeout": "Server connection timed out. Please try again.",
+  "errCannotConnect": "Cannot connect to server. Please check your internet connection.",
+  "errRequestCancelled": "Request was cancelled.",
+  "errNetworkUnknown": "Unknown network error",
+  "errInvalidData": "Invalid data",
+  "errInvalidRecipeData": "Invalid recipe data",
+  "errAiBusy": "AI is busy, please try again later",
+  "errAiOverloaded": "Connection failed or AI is overloaded",
+  "errUpload": "Upload failed: {error}",
+  "@errUpload": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errUploadMulti": "Multi-image upload failed: {error}",
+  "@errUploadMulti": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errNetworkWithDetail": "Network error: {error}",
+  "@errNetworkWithDetail": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errServerOffline": "Network error or server offline: {error}",
+  "@errServerOffline": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errCannotConnectServer": "Cannot connect to server: {error}",
+  "@errCannotConnectServer": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errGoogleSignInCancelled": "Sign-in cancelled",
+  "errGoogleIdToken": "Could not retrieve Google ID Token",
+  "errDeleteSuccess": "Deleted successfully",
+  "welcomeBack": "Welcome Back!",
+  "loginSubtitle": "Sign in to discover thousands of delicious recipes",
+  "passwordHint": "Enter your password",
+  "noAccountQuestion": "Don't have an account? ",
+  "registerNow": "Sign Up Now",
+  "fillEmailPasswordError": "Please enter both email and password",
+  "invalidEmailFormat": "Invalid email format",
+  "invalidLoginData": "Invalid login response. Please try again.",
+  "loginFailed": "Sign in failed. Please try again.",
+  "createNewAccount": "Create New Account",
+  "signupSubtitle": "Join us to discover and save delicious recipes!",
+  "fullNameLabel": "Full Name",
+  "fullNameRequired": "Please enter your full name",
+  "fullNameHint": "John Doe",
+  "emailRequired": "Please enter your email",
+  "invalidEmail": "Invalid email address",
+  "phoneLabel": "Phone Number",
+  "phoneRequired": "Please enter your phone number",
+  "phoneInvalid": "Invalid phone number",
+  "passwordMin6Error": "Password must be at least 6 characters",
+  "passwordMin6Hint": "At least 6 characters",
+  "confirmPasswordLabel": "Confirm Password",
+  "passwordMismatchError": "Passwords do not match",
+  "reenterPasswordHint": "Re-enter your password",
+  "registerAccountBtn": "Create Account",
+  "alreadyHaveAccountQuestion": "Already have an account? ",
+  "loginNow": "Sign In Now",
+  "otpSentEmail": "OTP code sent! Please check your email.",
+  "emailExistsOrError": "This email already exists or a system error occurred.",
+  "forgotPasswordTitle": "Forgot Password",
+  "forgotPasswordSubtitle": "We'll send an email with a verification code to reset your password.",
+  "emailAddressLabel": "Email address...",
+  "enterEmailHint": "Enter your email...",
+  "sendCodeBtn": "Send Code",
+  "sendOtpFailed": "Failed to send code. Email not found or server error.",
+  "otpVerifyTitle": "Verify OTP",
+  "registerTitle": "Sign Up",
+  "otpSentTo": "Verification code sent to:",
+  "otpRequired6Digits": "Please enter all 6 OTP digits",
+  "registerSuccessLogin": "Registration successful! Please sign in.",
+  "otpInvalidOrServerError": "Invalid OTP code or server error!",
+  "resendOtpSending": "Resending verification code...",
+  "resendOtpSuccess": "New code sent to your email!",
+  "resendOtpFailed": "Resend failed. Please try again later.",
+  "verifyAndRegisterBtn": "Verify & Register",
+  "noCodeReceived": "Didn't receive the code? ",
+  "resendNow": "Resend Now",
+  "resendAfter": "Resend in {timer}",
+  "@resendAfter": {
+    "placeholders": {
+      "timer": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPasswordTitle": "Reset Password",
+  "resetPasswordSubtitle": "Set a new password for your account:",
+  "newPasswordLabel": "New Password",
+  "confirmAndLoginBtn": "Confirm & Sign In",
+  "fillAllFieldsError": "Please fill in all fields",
+  "confirmPasswordMismatchError": "Confirmation password does not match",
+  "resetPasswordSuccess": "Password changed successfully! Redirecting to home...",
+  "resetPasswordError": "System error or OTP expired.",
+  "personalProfileTitle": "Personal Profile",
+  "bodyStatsSection": "Body Metrics & Fitness",
+  "contactInfoSection": "Contact Information",
+  "aiNutritionNotesSection": "Nutrition & AI Notes",
+  "savingLabel": "Saving...",
+  "saveProfileChanges": "Save Profile Changes",
+  "chooseFromGallery": "Choose from Gallery",
+  "takePhotoCamera": "Take Photo with Camera",
+  "avatarUpdateSuccess": "Avatar updated successfully!",
+  "avatarUpdateError": "Failed to update profile picture.",
+  "avatarUploadError": "Failed to upload image to server.",
+  "profileUpdateSuccess": "Profile updated successfully!",
+  "profileUpdateError": "Failed to update profile on server.",
+  "ageYears": "{age} yrs",
+  "@ageYears": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "heightLabel": "Height",
+  "weightLabel": "Weight",
+  "bmiLabel": "BMI Index",
+  "bmiInsufficientData": "Insufficient data",
+  "bmiUnderweight": "Underweight",
+  "bmiNormal": "Normal",
+  "bmiBalanced": "Balanced",
+  "bmiOverweight": "Overweight",
+  "bmiObese1": "Obese Class I",
+  "bmiObese2": "Obese Class II",
+  "bmiNeedWeightLoss": "Need weight loss",
+  "healthFitnessGoalLabel": "Health & Fitness Goal",
+  "loginEmailLabel": "Login Email",
+  "healthConditionLabel": "Health Conditions",
+  "allergiesAvoidLabel": "Allergies / Restrictions",
+  "aiPersonalizedAdviceLabel": "Personalized AI Advice",
+  "deleteAccountConfirmRequired": "Please enter confirmation",
+  "deleteAccountFailed": "Unable to delete account",
+  "surveyEnterKitchen": "Enter Kitchen",
+  "surveyWelcomeTitle": "Welcome to CookingRecipes!",
+  "surveyWelcomeSubtitle": "Before getting started, let's personalize your culinary experience.",
+  "surveyGenderQuestion": "What is your gender?",
+  "surveyGenderSubtitle": "This helps us calculate your daily nutrition needs.",
+  "genderLabel": "Gender",
+  "genderMale": "Male",
+  "genderFemale": "Female",
+  "genderOther": "Other",
+  "chooseAnOption": "Choose an option",
+  "surveyAgeQuestion": "How old are you?",
+  "surveyAgeSubtitle": "Age helps tailor your personalized meal plan.",
+  "ageLabel": "Age",
+  "ageHint": "e.g. 25",
+  "ageRequired": "Please enter your age",
+  "surveyBodyStatsTitle": "Body Measurements",
+  "surveyBodyStatsSubtitle": "Set your height and weight to calculate BMI.",
+  "estimatedBmi": "Estimated BMI",
+  "surveyTargetWeightTitle": "Target Weight?",
+  "surveyTargetWeightSubtitle": "This helps us recommend the right meal portions.",
+  "surveyHealthHabitsTitle": "Health & Habits",
+  "surveyHealthHabitsSubtitle": "Select all that apply to you (optional).",
+  "allergiesHabitsGroup": "Allergies / Exclusions",
+  "habitsLabel": "Eating Habits",
+  "favoriteCuisinesLabel": "Favorite Cuisines & Regions",
+  "dietLabel": "Diet Preference",
+  "dietQuestion": "Which diet do you follow?",
+  "vegetarianDetailsLabel": "Vegetarian Details (Important)",
+  "vegetarianDetailsHint": "e.g. No garlic or onion...",
+  "surveyGoalQuestion": "What is your nutrition goal?",
+  "surveyGoalSubtitle": "Tell us your primary wellness objective.",
+  "noGoalData": "No goal options available",
+  "goalLabel": "Goal",
+  "chooseMainGoal": "Choose your main goal",
+  "surveyAnalyzingAi": "AI is calculating your meal plan...",
+  "noAnalysisData": "No analysis data available",
+  "aiNutritionAnalysisTitle": "AI Nutrition Analysis",
+  "analysisSubtitle": "Personalized analysis based on your profile.",
+  "waterLabel": "Water",
+  "perDaySuffix": "/day",
+  "kcalPerDay": "kcal/day",
+  "macrosRatioTitle": "Macro Breakdown",
+  "sampleMacrosNote": "(Sample macro ratios while AI details are pending)",
+  "expertAdviceTitle": "Expert Advice",
+  "shouldDoLabel": "Recommended:",
+  "shouldAvoidLabel": "Avoid:",
+  "surveyDoneTitle": "All Set!",
+  "surveyDoneSubtitle": "Your profile is saved. Let's start cooking!",
+  "foundRecipesForYou": "Found {count} recipes matched for you!",
+  "@foundRecipesForYou": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pleaseFillAllRequired": "Please fill in all required fields",
+  "serverConnectionRetry": "Server connection error. Please try again!",
+  "personalizedMenuBanner": "Personalized menu for you",
+  "helloGreeting": "Hello,",
+  "aiMenuTodayTitle": "Today's AI Menu",
+  "suggestionTag": "Suggested",
+  "suggestionForMeal": "Suggested for {meal}",
+  "@suggestionForMeal": {
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSearchHint": "Search dishes (Vietnamese, Korean, Italian...)...",
+  "shoppingBagMenu": "Shopping List",
+  "dishNotFoundTitle": "No dishes found",
+  "dishNotFoundDesc": "No recipes matched \"{query}\". Try searching for something else!",
+  "@dishNotFoundDesc": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "clearSearch": "Clear Search",
+  "noRecipesYetTitle": "No recipes yet",
+  "noFilteredRecipesDesc": "No recipes match the selected filters.",
+  "noSharedRecipesDesc": "No community recipes have been shared yet.",
+  "resetFilterBtn": "Reset Filters",
+  "reloadListBtn": "Reload List",
+  "communitySharedTitle": "Community Recipes",
+  "savedToast": "Saved!",
+  "unsavedToast": "Removed from saved",
+  "searchFilterTitle": "Search Filters",
+  "difficultyLabel": "Difficulty",
+  "mealTimeLabel": "Meal Time",
+  "dietFilterLabel": "Dietary Preference",
+  "cuisineRegionLabel": "Cuisine / Region",
+  "cookingMethodLabel": "Cooking Method",
+  "updatingText": "Updating...",
+  "viewResultsCount": "View ({count}) results",
+  "@viewResultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsTitle": "Notifications",
+  "markAllRead": "Mark all read",
+  "allNotificationsMarkedRead": "All notifications marked as read",
+  "unreadTab": "Unread",
+  "noNotificationsTitle": "No notifications yet",
+  "noUnreadNotificationsTitle": "No unread notifications",
+  "noNotificationsDesc": "Recipe updates, approvals, and kitchen tips will appear here.",
+  "noUnreadNotificationsDesc": "You've caught up on all your notifications!",
+  "newNotificationTitle": "New Notification",
+  "justNow": "Just now",
+  "minutesAgo": "{count} mins ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count} hrs ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count} days ago",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeDetailNotFound": "Recipe details could not be found.",
+  "aboutSubtitle": "Smart AI kitchen companion for every home cook",
+  "ourStoryTitle": "Our Story",
+  "ourStoryP1": "Founded in 2025, Cooking Recipes was built to make everyday home cooking simpler, healthier, and more inspiring using ingredients already in your kitchen.",
+  "ourStoryP2": "We combine AI ingredient recognition, accurate nutrition analysis, and a growing library of Vietnamese and international dishes.",
+  "ourValuesTitle": "Our Values",
+  "valueInnovationTitle": "Innovation",
+  "valueInnovationDesc": "Applying smart AI to personalize meal suggestions and reduce food waste.",
+  "valueCustomerTitle": "User First",
+  "valueCustomerDesc": "Every feature is designed around convenience and healthy family meals.",
+  "valueCollabTitle": "Community Sharing",
+  "valueCollabDesc": "Connecting home cooks to share and discover cherished recipes together.",
+  "contactHeadline": "Get in Touch With Us",
+  "contactIntro": "We'd love to hear your thoughts and feedback. Send us any questions or suggestions about Cooking Recipes, and our support team will respond as soon as possible.",
+  "contactFormTitle": "Send Us a Message",
+  "yourNameLabel": "Your Name",
+  "yourNameHint": "Enter your name",
+  "yourNameRequired": "Please enter your name",
+  "yourEmailLabel": "Your Email",
+  "yourEmailHint": "Enter your email",
+  "yourEmailRequired": "Please enter your email",
+  "yourEmailInvalid": "Please enter a valid email address",
+  "yourMessageLabel": "Message",
+  "yourMessageHint": "Type your message here...",
+  "yourMessageRequired": "Please enter your message",
+  "sendMessageBtn": "Send Message",
+  "messageSentSuccess": "Message sent successfully!",
+  "privacyLastUpdated": "Last updated: December 15, 2024",
+  "privacyS1Title": "Information We Collect",
+  "privacyS1Body": "We collect information you provide directly, such as when creating an account, updating your health profile, managing pantry items, or contacting us.",
+  "privacyS2Title": "How We Use Your Information",
+  "privacyS2Body": "We use collected information to operate, maintain, and improve AI recipe suggestions, nutrition analysis, and account support.",
+  "privacyS3Title": "Information Sharing",
+  "privacyS3Body": "We do not sell, trade, or transfer your personally identifiable information to outside parties without advance notice.",
+  "privacyS4Title": "Data Security",
+  "privacyS4Body": "We implement appropriate technical and organizational measures to protect your personal data against unauthorized access, loss, or alteration.",
+  "privacyS5Title": "Your Rights",
+  "privacyS5Body": "You have the right to access, update, or permanently delete your account and personal data anytime in Settings.",
+  "privacyS6Title": "Local Storage & Sessions",
+  "privacyS6Body": "The app uses secure local storage to persist your login session, language preference, and shopping list.",
+  "privacyS7Title": "Children's Privacy",
+  "privacyS7Body": "Our services are not intended for children under 13, and we do not knowingly collect personal information from children under 13.",
+  "privacyS8Title": "Changes to This Policy",
+  "privacyS8Body": "We may update this privacy policy from time to time and will post any changes on this page with the updated date.",
+  "privacyContactIntro": "If you have any questions about this Privacy Policy, please contact us:",
+  "difficultyEasy": "Easy",
+  "difficultyMedium": "Medium",
+  "difficultyHard": "Hard",
+  "statusApproved": "Approved",
+  "statusPending": "Pending",
+  "statusRejected": "Rejected",
+  "timeUnder15": "Under 15 mins",
+  "time15to30": "15-30 mins",
+  "time30to60": "30-60 mins",
+  "timeOver60": "Over 1 hour",
+  "createRecipeTitle": "Create Recipe",
+  "editRecipeTitle": "Edit Recipe",
+  "dishNameLabel": "Dish Name",
+  "dishNameHint": "e.g. Beef Pho",
+  "enterDishNameHint": "Enter dish name",
+  "shortDescLabel": "Short Description",
+  "shortDescHint": "Briefly describe this dish...",
+  "timeFieldLabel": "Time",
+  "tagsCategoryTitle": "Categories (Tags)",
+  "addRowBtn": "Add Row",
+  "stepsMethodLabel": "Instructions (Steps)",
+  "stepsHint": "One step per line.\ne.g.\nStep 1: Wash vegetables\nStep 2: Boil meat...",
+  "stepsEditLabel": "Steps",
+  "stepsEditHint": "One step per line...",
+  "tutorialVideoLabel": "Tutorial Video",
+  "tapSelectCoverImage": "Tap to select cover photo",
+  "videoSelectedFromDevice": "Video selected from device",
+  "newVideoSelected": "New video selected",
+  "uploadVideoFromGallery": "Upload video from gallery",
+  "changeVideoFromDevice": "Change video (Upload from device)",
+  "tapSelectVideoReplaceYoutube": "Tap to select (replaces YouTube link if set)",
+  "tapSelectVideoKeepOld": "Tap to select (keeps current video if unchanged)",
+  "youtubeTiktokLinkLabel": "YouTube/TikTok Link",
+  "ingredientNotFound": "Ingredient not found!",
+  "ingredientNameLabel": "Ingredient Name",
+  "ingredientShortLabel": "Name",
+  "ingredientHint": "e.g. Chicken breast",
+  "qtyShortLabel": "Qty",
+  "unitLabel": "Unit",
+  "mealSectionLabel": "Meal Time",
+  "dietSectionLabel": "Diet",
+  "requiredFieldMsg": "Required",
+  "enterFieldMsg": "Enter {label}",
+  "@enterFieldMsg": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "publishRecipeBtn": "Publish Recipe",
+  "saveChangesBtn": "Save Changes",
+  "loadTagsError": "Failed to load tags: {error}",
+  "@loadTagsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "selectValidIngredientError": "Please select valid ingredients from the suggestion list!",
+  "addAtLeastOneIngredientError": "Please enter at least 1 ingredient",
+  "enterIngredientsToAnalyze": "Please enter ingredients to analyze",
+  "nutritionAnalyzedSuccess": "Analysis complete!",
+  "nutritionUpdatedSuccess": "Nutrition updated!",
+  "analyzeFailedError": "Analysis failed: {error}",
+  "@analyzeFailedError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConnectionError": "AI connection error: {error}",
+  "@aiConnectionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "checkInputsError": "Please check the highlighted input fields",
+  "selectDishImageError": "Please select a dish photo",
+  "analyzeNutritionBeforePostError": "Please tap 'Analyze Nutrition (AI)' before publishing!",
+  "uploadingRecipeText": "Uploading recipe...",
+  "uploadingVideoText": "Uploading video...",
+  "uploadVideoFailedError": "Failed to upload video to server",
+  "createRecipeSuccess": "Recipe created successfully!",
+  "updateRecipeSuccess": "Updated successfully!",
+  "reanalyzeNutritionBtn": "Re-analyze Nutrition (AI)",
+  "nutritionAnalyzedBtn": "Analyzed (Tap to re-run)",
+  "analyzeNutritionBtn": "Analyze Nutrition (AI)",
+  "analysisResultTitle": "Analysis Result",
+  "dividedByServings": "Per {count} servings",
+  "@dividedByServings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "totalPotLabel": "Total (Pot)",
+  "oneServingLabel": "1 Serving",
+  "otherNutritionDetails": "More details (Sugar, Sodium...)",
+  "sugarLabel": "Sugar",
+  "sodiumLabel": "Sodium",
+  "sugarFullLabel": "Sugar",
+  "sodiumFullLabel": "Sodium",
+  "myRecipesTitle": "My Recipes",
+  "noMyRecipesTitle": "No recipes yet",
+  "noMyRecipesDesc": "Share your favorite homemade recipes with the community!",
+  "createRecipeNowBtn": "Create Recipe Now",
+  "recipeUpdatedMsg": "Recipe updated",
+  "confirmDeleteTitle": "Confirm Delete",
+  "confirmDeleteRecipeMsg": "Are you sure you want to delete this recipe?",
+  "collectionTitle": "Saved Collection",
+  "searchSavedHint": "Search saved recipes...",
+  "noSavedRecipesTitle": "No saved recipes",
+  "noSavedRecipesDesc": "Bookmark your favorite recipes to view them here!",
+  "savedBadge": "Saved",
+  "removedFromSavedMsg": "Removed from saved list",
+  "recipeNotSyncedError": "This dish ID isn't synced yet. Please try again later.",
+  "savedToCollectionMsg": "Saved to collection",
+  "actionErrorMsg": "Action failed",
+  "startCookingNowBtn": "Start Cooking Now",
+  "editFeatureUpdatingMsg": "Edit feature is coming soon",
+  "deleteRecipeQuestion": "Delete Recipe?",
+  "cannotUndoWarning": "This action cannot be undone.",
+  "introSectionTitle": "Description",
+  "difficultyValueLabel": "Difficulty: {value}",
+  "@difficultyValueLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "classificationInfoTitle": "Tags & Classification",
+  "chefTipsLabel": "Chef's Tips: {tips}",
+  "@chefTipsLabel": {
+    "placeholders": {
+      "tips": {
+        "type": "String"
+      }
+    }
+  },
+  "videoGuideTitle": "Video Tutorial",
+  "addToShoppingListTooltip": "Add to Shopping List",
+  "addedToShoppingListMsg": "Added {count} ingredients to Shopping List!",
+  "@addedToShoppingListMsg": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "alreadyInShoppingListMsg": "All ingredients are already in your Shopping List!",
+  "viewCartAction": "View List",
+  "deselectAll": "Deselect All",
+  "selectAll": "Select All",
+  "directionsTitle": "Instructions",
+  "stepTimeLabel": "Step {step}: {time}",
+  "@stepTimeLabel": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "setTimerLabel": "Set Timer: {time}",
+  "@setTimerLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stepDefaultNoDesc": "Step has no description",
+  "instructionsUpdating": "Instructions are being updated...",
+  "ingredientsUpdating": "Ingredients are being updated...",
+  "cookingModeTitle": "Cooking Mode",
+  "stepProgress": "Step {current} / {total}",
+  "@stepProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "viewIngredientsTooltip": "View Ingredients",
+  "neededIngredientsTitle": "Ingredients Needed",
+  "noIngredientsInfo": "No ingredient details available",
+  "noInstructionsInfo": "No cooking instructions available",
+  "stepBadge": "STEP {step}",
+  "@stepBadge": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      }
+    }
+  },
+  "timerForStep": "Timer for this step",
+  "suggestedTimeLabel": "Suggested time: {time}",
+  "@suggestedTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "prevStepBtn": "Previous",
+  "finishDishBtn": "Finish Cooking 🎉",
+  "nextStepBtn": "Next Step",
+  "dishCompletedTitle": "Dish Completed!",
+  "dishCompletedDesc": "Congrats on finishing \"{title}\"! Enjoy your delicious homemade meal!",
+  "@dishCompletedDesc": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "backToRecipeBtn": "Back to Recipe",
+  "kitchenTimerTitle": "Kitchen Timer",
+  "timerFinished": "🔔 TIME'S UP!",
+  "timerRunning": "Counting down...",
+  "timerPaused": "Paused",
+  "minusOneMin": "-1 min",
+  "plusOneMin": "+1 min",
+  "plusFiveMin": "+5 min",
+  "shoppingListTitle": "Shopping List",
+  "itemsToBuyCount": "{count} items to buy",
+  "@itemsToBuyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clearBoughtItems": "Clear bought items",
+  "clearAllCart": "Clear all items",
+  "ingredientInputHint": "Ingredient name...",
+  "qtyHintExample": "Qty (e.g. 500g)",
+  "emptyShoppingListTitle": "Your shopping list is empty",
+  "emptyShoppingListDesc": "Add missing ingredients from any recipe or type quickly above.",
+  "toBuySection": "TO BUY ({count})",
+  "@toBuySection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "boughtSection": "BOUGHT ({count})",
+  "@boughtSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savingToPantry": "Saving to pantry...",
+  "moveBoughtToPantryBtn": "Move {count} bought items to Pantry",
+  "@moveBoughtToPantryBtn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transferPantryDialogTitle": "Move to Pantry?",
+  "transferPantryDialogMsg": "This will add {count} bought items to your Pantry with a default 5-day expiry date.",
+  "@transferPantryDialogMsg": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transferPantrySuccess": "🎉 Successfully moved {count} items to your Pantry!",
+  "@transferPantrySuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fromDishLabel": "From: {name}",
+  "@fromDishLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "myPantryTitle": "My Pantry",
+  "shoppingListTooltip": "Shopping List",
+  "suggestDishesBtn": "Suggest Recipes (AI)",
+  "thinkingText": "Thinking...",
+  "emptyPantryTitle": "Your pantry is empty!",
+  "emptyPantryDesc": "Scan barcodes or snap photos of your ingredients to get smart dish suggestions.",
+  "addIngredientBtn": "Add Ingredients",
+  "noExpiringItemsTitle": "No expiring items",
+  "emptyFreezerTitle": "Freezer is empty",
+  "emptyCoolerTitle": "Fridge is empty",
+  "noExpiringItemsDesc": "Great! All your food items are still fresh and safe.",
+  "emptyCategoryDesc": "You don't have any items in this storage category yet.",
+  "addItemFab": "Add Item",
+  "addNewIngredientTitle": "Add New Ingredient",
+  "scanBarcodeMenu": "Scan Barcode",
+  "scanIngredientAiMenu": "Scan Ingredients (AI)",
+  "storageFreezer": "Freezer",
+  "storageFridge": "Fridge",
+  "storagePantry": "Pantry",
+  "expiringSoonTab": "Expiring",
+  "editInfoTitle": "Edit Item Info",
+  "dishItemNameLabel": "Item Name",
+  "quantityLabel": "Quantity",
+  "convertedWeightLabel": "Converted Weight",
+  "expiryDateLabel": "Expiry Date",
+  "expiryDateColonLabel": "Expiry Date:",
+  "storageFreezerEmoji": "❄️ Freezer",
+  "storageFridgeEmoji": "🌱 Fridge",
+  "pantryEmptyToast": "Your pantry is empty!",
+  "aiChefThinkingTitle": "AI Chef is thinking...",
+  "aiChefThinkingDesc": "Combining ingredients from your pantry...",
+  "aiNoDishesError": "AI couldn't generate recipes yet...",
+  "todaySuggestionsTitle": "Suggested For You Today",
+  "suggestionHistoryTitle": "Suggestion History",
+  "deletedItemsCount": "Deleted {count} items",
+  "@deletedItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteCountBtn": "Delete ({count})",
+  "@deleteCountBtn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectToDeleteTooltip": "Select to delete",
+  "historyLoadError": "Failed to load history",
+  "noHistoryYet": "No history yet",
+  "dishesSuggestedCount": "{count} recipes suggested",
+  "@dishesSuggestedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "confirmDeleteQuestion": "Confirm Delete?",
+  "confirmDeleteItemMsg": "Are you sure you want to delete '{name}'?",
+  "@confirmDeleteItemMsg": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteItemErrorMsg": "Failed to delete item: {error}",
+  "@deleteItemErrorMsg": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "dataLoadError": "Failed to load data",
+  "updateSuccessMsg": "Updated successfully!",
+  "expiredStatus": "Expired",
+  "expiresTodayStatus": "Expires today",
+  "daysLeftStatus": "{days}d left",
+  "@daysLeftStatus": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "expDateShortPrefix": "EXP: {date}",
+  "@expDateShortPrefix": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "unnamedItem": "Unnamed Item",
+  "barcodeScannerTitle": "Scan Barcode",
+  "placeBarcodeInFrame": "Place the barcode inside the frame",
+  "galleryLabel": "Gallery",
+  "barcodeLabel": "Barcode",
+  "scanAiLabel": "AI Scan",
+  "noBarcodeFound": "No barcode found in image",
+  "cameraError": "Camera Error",
+  "aiFoodScannerTitle": "AI Food Scanner",
+  "aiAnalyzingMsg": "AI is analyzing...",
+  "takeNewPhotoBtn": "Take New Photo",
+  "pickFromGalleryBtn": "Choose from Gallery",
+  "imageAnalyzeError": "Image analysis failed",
+  "scanResultTitle": "Scan Results",
+  "productNotFound": "Product not found",
+  "notificationTitle": "Notice",
+  "goBackBtn": "Go Back",
+  "barcodeProductFallback": "Barcode Product",
+  "packagedGoodsCategory": "Packaged Food",
+  "otherCategory": "Other",
+  "addedToStorageMsg": "Added {name} to {storage}!",
+  "@addedToStorageMsg": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "storage": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionPer100Title": "Nutrition Facts (per 100g/ml)",
+  "descriptionTitle": "Description",
+  "noDescriptionText": "No description available.",
+  "storeAtLabel": "Storage",
+  "selectDateHint": "Select date",
+  "addToPantryBtn": "Add to Pantry",
+  "unitWeightExampleLabel": "Unit (pcs/g)",
+  "convertedWeightGramsLabel": "Weight (g)",
+  "savedPantryCountMsg": "Saved {saved}/{total} items to pantry!",
+  "@savedPantryCountMsg": {
+    "placeholders": {
+      "saved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "saveToPantryBtn": "Save to Pantry",
+  "productNameFallback": "Product Name"
 }
-

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../localization/l10n_helper.dart';
 import '../utils/cooking_time_helper.dart';
 
 class CookingTimerSheet extends StatefulWidget {
@@ -109,7 +110,7 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
     final double progress = _totalSeconds > 0
         ? (_remainingSeconds / _totalSeconds).clamp(0.0, 1.0)
         : 0.0;
-    const Color primaryColor = Color(0xFF568C4C);
+    const Color primaryColor = Color(0xFF9A3412);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
@@ -148,11 +149,11 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    "Bộ hẹn giờ đứng bếp",
+                    context.l10n.kitchenTimerTitle,
                     style: GoogleFonts.interTight(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF15161E),
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                 ],
@@ -172,7 +173,7 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
                 widget.title!,
                 style: GoogleFonts.inter(
                   fontSize: 14,
-                  color: const Color(0xFF57636C),
+                  color: const Color(0xFF475569),
                   fontWeight: FontWeight.w500,
                 ),
                 maxLines: 2,
@@ -197,7 +198,7 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
                     value: progress,
                     strokeWidth: 10,
                     strokeCap: StrokeCap.round,
-                    backgroundColor: const Color(0xFFE0E3E7),
+                    backgroundColor: const Color(0xFFF2E6E2),
                     valueColor: AlwaysStoppedAnimation<Color>(
                       _isFinished ? Colors.redAccent : primaryColor,
                     ),
@@ -211,19 +212,19 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
                       style: GoogleFonts.interTight(
                         fontSize: 42,
                         fontWeight: FontWeight.bold,
-                        color: _isFinished ? Colors.redAccent : const Color(0xFF15161E),
+                        color: _isFinished ? Colors.redAccent : const Color(0xFF0F172A),
                         letterSpacing: -1,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _isFinished
-                          ? "🔔 ĐÃ HẾT GIỜ!"
-                          : (_isRunning ? "Đang đếm ngược..." : "Tạm dừng"),
+                          ? context.l10n.timerFinished
+                          : (_isRunning ? context.l10n.timerRunning : context.l10n.timerPaused),
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: _isFinished ? Colors.redAccent : const Color(0xFF57636C),
+                        color: _isFinished ? Colors.redAccent : const Color(0xFF475569),
                       ),
                     ),
                   ],
@@ -238,11 +239,11 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _buildAdjustChip("-1 phút", () => _addSeconds(-60)),
+              _buildAdjustChip(context.l10n.minusOneMin, () => _addSeconds(-60)),
               const SizedBox(width: 8),
-              _buildAdjustChip("+1 phút", () => _addSeconds(60)),
+              _buildAdjustChip(context.l10n.plusOneMin, () => _addSeconds(60)),
               const SizedBox(width: 8),
-              _buildAdjustChip("+5 phút", () => _addSeconds(300)),
+              _buildAdjustChip(context.l10n.plusFiveMin, () => _addSeconds(300)),
             ],
           ),
 
@@ -259,8 +260,8 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
                 iconSize: 26,
                 style: IconButton.styleFrom(
                   padding: const EdgeInsets.all(14),
-                  backgroundColor: const Color(0xFFF1F4F8),
-                  foregroundColor: const Color(0xFF15161E),
+                  backgroundColor: const Color(0xFFFFFBEB),
+                  foregroundColor: const Color(0xFF0F172A),
                 ),
               ),
               const SizedBox(width: 24),
@@ -289,7 +290,7 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
                 iconSize: 26,
                 style: IconButton.styleFrom(
                   padding: const EdgeInsets.all(14),
-                  backgroundColor: const Color(0xFFE8F5E9),
+                  backgroundColor: const Color(0xFFFFF1EB),
                   foregroundColor: primaryColor,
                 ),
               ),
@@ -307,16 +308,16 @@ class _CookingTimerSheetState extends State<CookingTimerSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F4F8),
+          color: const Color(0xFFFFFBEB),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE0E3E7)),
+          border: Border.all(color: const Color(0xFFF2E6E2)),
         ),
         child: Text(
           label,
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: const Color(0xFF15161E),
+            color: const Color(0xFF0F172A),
           ),
         ),
       ),

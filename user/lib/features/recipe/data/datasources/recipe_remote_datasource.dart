@@ -5,6 +5,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:mime/mime.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_response.dart';
 import '../models/recipe_model.dart';
@@ -72,7 +73,7 @@ class RecipeRemoteDataSource {
         } else if (data is Map<String, dynamic>) {
           return RecipeModel.fromJson(data);
         }
-        throw Exception('Dữ liệu công thức không hợp lệ');
+        throw Exception(AppL10n.current.errInvalidRecipeData);
       },
     );
   }

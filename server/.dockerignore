@@ -8,4 +8,5 @@ Dockerfile
 .dockerignore
 public/uploads/*
 !public/uploads/default.png
+!public/uploads/default.jpg
 public/videos/*

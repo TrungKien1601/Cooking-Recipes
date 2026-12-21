@@ -22,7 +22,13 @@ const tagSchema = new mongoose.Schema({
       'Thói quen',
       'Mục tiêu dinh dưỡng'
     ]
+  },
+  order: {
+    type: Number,
+    default: 0
   }
 }, { timestamps: true });
+
+tagSchema.index({ type: 1, order: 1 });
 
 module.exports = mongoose.model('Tag', tagSchema);

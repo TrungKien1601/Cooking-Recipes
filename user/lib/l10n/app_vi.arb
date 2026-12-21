@@ -60,6 +60,885 @@
   "deleteAccountSubtitle": "Xóa vĩnh viễn tài khoản và toàn bộ dữ liệu",
   "deleteAccountWarning": "Hành động này không thể hoàn tác. Toàn bộ công thức, tủ lạnh và hồ sơ của bạn sẽ bị xóa vĩnh viễn.",
   "deleteAccountPrompt": "Nhập mật khẩu của bạn (hoặc gõ DELETE nếu dùng tài khoản Google) để xác nhận:",
-  "deleteAccountSuccess": "Tài khoản của bạn đã được xóa."
+  "deleteAccountSuccess": "Tài khoản của bạn đã được xóa.",
+  "proPlanTitle": "Gói Thành Viên & AI",
+  "proBadge": "PRO • Không giới hạn AI",
+  "freeQuotaStatus": "Free • Đã dùng {used}/{limit} lượt AI hôm nay",
+  "@freeQuotaStatus": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "paywallHeadline": "Nâng cấp Chef Pro",
+  "paywallSubtitle": "Mở khóa trợ lý AI không giới hạn mỗi ngày cho căn bếp thông minh của bạn.",
+  "paywallQuotaReachedBanner": "Bạn đã dùng hết lượt AI miễn phí hôm nay. Nâng cấp Pro hoặc quay lại vào ngày mai!",
+  "paywallUpgradeCta": "Nâng cấp lên Pro ngay (Demo)",
+  "paywallAlreadyPro": "Bạn đang sử dụng gói Chef Pro",
+  "paywallUpgradeSuccess": "Chúc mừng! Tài khoản của bạn đã được nâng cấp lên Pro.",
+  "paywallFeatureUnlimitedAi": "Quét nguyên liệu, mã vạch & gợi ý món AI không giới hạn",
+  "paywallFeatureNutrition": "Phân tích dinh dưỡng chuyên sâu cho mọi công thức",
+  "paywallFeatureMealPlan": "Lập thực đơn cá nhân hóa bằng AI bất cứ lúc nào",
+  "paywallFeaturePriority": "Hỗ trợ ưu tiên & trải nghiệm không giới hạn tốc độ",
+  "paywallTodayUsage": "Hạn mức AI hôm nay",
+  "paywallUnlimitedLabel": "Không giới hạn",
+  "paywallLoginRequired": "Vui lòng đăng nhập để nâng cấp tài khoản.",
+  "all": "Tất cả",
+  "back": "Quay lại",
+  "nextStepLabel": "Tiếp theo",
+  "close": "Đóng",
+  "done": "Xong",
+  "reset": "Đặt lại",
+  "refresh": "Làm mới",
+  "apply": "Áp dụng",
+  "ok": "OK",
+  "orSeparator": "- HOẶC -",
+  "loading": "Đang tải...",
+  "noData": "Không có dữ liệu",
+  "notUpdated": "Chưa cập nhật",
+  "untitledDish": "Chưa đặt tên",
+  "unnamedDish": "Món ăn không tên",
+  "tastyDish": "Món ngon",
+  "tastyDishDesc": "Món ngon dinh dưỡng.",
+  "everydayDelicious": "Món ngon mỗi ngày",
+  "defaultRecipeDesc": "Món ăn thơm ngon, bổ dưỡng và dễ làm tại nhà.",
+  "editAction": "Sửa",
+  "viewAll": "Xem tất cả",
+  "plusTab": "Thêm",
+  "myRecipesTab": "Của tôi",
+  "genericError": "Có lỗi xảy ra",
+  "unexpectedError": "Đã có lỗi xảy ra",
+  "connectionError": "Lỗi kết nối",
+  "errorPrefix": "Lỗi: {error}",
+  "@errorPrefix": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionErrorDetail": "Lỗi kết nối: {error}",
+  "@connectionErrorDetail": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "servingsCount": "{count} người",
+  "@servingsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shortMinutes": "{count}p",
+  "@shortMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dishLabelFallback": "Món ăn",
+  "errSessionExpired": "Phiên đăng nhập đã hết hạn",
+  "errNoConnection": "Không có kết nối mạng hoặc server không phản hồi",
+  "errCache": "Lỗi truy xuất bộ nhớ cục bộ",
+  "errNetworkCheck": "Không có kết nối mạng. Vui lòng kiểm tra lại.",
+  "errInvalidCredentials": "Tài khoản hoặc mật khẩu không chính xác.",
+  "errStorageFailure": "Lỗi lưu trữ dữ liệu.",
+  "errServerGeneric": "Đã có lỗi xảy ra trên máy chủ",
+  "errTimeout": "Kết nối máy chủ quá hạn (Timeout). Vui lòng thử lại.",
+  "errCannotConnect": "Không thể kết nối đến máy chủ. Kiểm tra kết nối mạng của bạn.",
+  "errRequestCancelled": "Yêu cầu đã bị hủy.",
+  "errNetworkUnknown": "Lỗi mạng không xác định",
+  "errInvalidData": "Dữ liệu không hợp lệ",
+  "errInvalidRecipeData": "Dữ liệu công thức không hợp lệ",
+  "errAiBusy": "AI đang bận, thử lại sau nhé",
+  "errAiOverloaded": "Kết nối thất bại hoặc AI quá tải",
+  "errUpload": "Lỗi upload: {error}",
+  "@errUpload": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errUploadMulti": "Lỗi upload nhiều ảnh: {error}",
+  "@errUploadMulti": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errNetworkWithDetail": "Lỗi mạng: {error}",
+  "@errNetworkWithDetail": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errServerOffline": "Lỗi mạng hoặc server offline: {error}",
+  "@errServerOffline": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errCannotConnectServer": "Không thể kết nối Server: {error}",
+  "@errCannotConnectServer": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errGoogleSignInCancelled": "Hủy đăng nhập",
+  "errGoogleIdToken": "Không lấy được Google ID Token",
+  "errDeleteSuccess": "Đã xóa thành công",
+  "welcomeBack": "Chào mừng trở lại!",
+  "loginSubtitle": "Đăng nhập để khám phá hàng ngàn công thức ngon",
+  "passwordHint": "Nhập mật khẩu của bạn",
+  "noAccountQuestion": "Bạn chưa có tài khoản? ",
+  "registerNow": "Đăng ký ngay",
+  "fillEmailPasswordError": "Vui lòng nhập đầy đủ email và mật khẩu",
+  "invalidEmailFormat": "Định dạng email không hợp lệ",
+  "invalidLoginData": "Dữ liệu đăng nhập không hợp lệ. Vui lòng thử lại.",
+  "loginFailed": "Đăng nhập thất bại. Vui lòng thử lại",
+  "createNewAccount": "Tạo tài khoản mới",
+  "signupSubtitle": "Tham gia cùng chúng tôi để tìm & lưu công thức ngon!",
+  "fullNameLabel": "Họ và tên",
+  "fullNameRequired": "Vui lòng nhập họ và tên",
+  "fullNameHint": "Nguyễn Văn A",
+  "emailRequired": "Vui lòng nhập email",
+  "invalidEmail": "Email không hợp lệ",
+  "phoneLabel": "Số điện thoại",
+  "phoneRequired": "Vui lòng nhập số điện thoại",
+  "phoneInvalid": "Số điện thoại không hợp lệ",
+  "passwordMin6Error": "Mật khẩu tối thiểu 6 ký tự",
+  "passwordMin6Hint": "Tối thiểu 6 ký tự",
+  "confirmPasswordLabel": "Xác nhận mật khẩu",
+  "passwordMismatchError": "Mật khẩu không khớp",
+  "reenterPasswordHint": "Nhập lại mật khẩu ở trên",
+  "registerAccountBtn": "Đăng ký tài khoản",
+  "alreadyHaveAccountQuestion": "Bạn đã có tài khoản? ",
+  "loginNow": "Đăng nhập ngay",
+  "otpSentEmail": "Mã OTP đã được gửi! Vui lòng kiểm tra email.",
+  "emailExistsOrError": "Email này đã tồn tại hoặc có lỗi từ hệ thống.",
+  "forgotPasswordTitle": "Quên mật khẩu",
+  "forgotPasswordSubtitle": "Chúng tôi sẽ gửi cho bạn một email có mã để đặt lại mật khẩu.",
+  "emailAddressLabel": "Địa chỉ email...",
+  "enterEmailHint": "Nhập email của bạn...",
+  "sendCodeBtn": "Gửi mã",
+  "sendOtpFailed": "Gửi thất bại. Email không tồn tại hoặc lỗi server.",
+  "otpVerifyTitle": "Xác thực OTP",
+  "registerTitle": "Đăng Ký",
+  "otpSentTo": "Mã xác thực đã gửi đến:",
+  "otpRequired6Digits": "Vui lòng nhập đủ 6 số OTP",
+  "registerSuccessLogin": "Đăng ký thành công! Vui lòng đăng nhập.",
+  "otpInvalidOrServerError": "Mã OTP không đúng hoặc lỗi Server!",
+  "resendOtpSending": "Đang gửi lại mã...",
+  "resendOtpSuccess": "Đã gửi mã mới qua Email!",
+  "resendOtpFailed": "Gửi lại thất bại. Vui lòng thử lại sau.",
+  "verifyAndRegisterBtn": "Xác nhận & Đăng ký",
+  "noCodeReceived": "Bạn không nhận được mã? ",
+  "resendNow": "Gửi lại ngay",
+  "resendAfter": "Gửi lại sau {timer}",
+  "@resendAfter": {
+    "placeholders": {
+      "timer": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPasswordTitle": "Đặt Lại Mật Khẩu",
+  "resetPasswordSubtitle": "Thiết lập mật khẩu mới cho tài khoản:",
+  "newPasswordLabel": "Mật khẩu mới",
+  "confirmAndLoginBtn": "Xác Nhận & Đăng Nhập",
+  "fillAllFieldsError": "Vui lòng nhập đầy đủ thông tin",
+  "confirmPasswordMismatchError": "Mật khẩu xác nhận không khớp",
+  "resetPasswordSuccess": "Đổi mật khẩu thành công! Đang vào trang chủ...",
+  "resetPasswordError": "Lỗi hệ thống hoặc OTP hết hạn.",
+  "personalProfileTitle": "Hồ sơ cá nhân",
+  "bodyStatsSection": "Chỉ số cơ thể & Vóc dáng",
+  "contactInfoSection": "Thông tin liên hệ",
+  "aiNutritionNotesSection": "Ghi chú dinh dưỡng & AI",
+  "savingLabel": "Đang lưu...",
+  "saveProfileChanges": "Lưu thay đổi hồ sơ",
+  "chooseFromGallery": "Chọn ảnh từ thư viện",
+  "takePhotoCamera": "Chụp ảnh mới bằng camera",
+  "avatarUpdateSuccess": "Cập nhật ảnh đại diện thành công!",
+  "avatarUpdateError": "Lỗi cập nhật ảnh vào hồ sơ.",
+  "avatarUploadError": "Lỗi upload ảnh lên server.",
+  "profileUpdateSuccess": "Đã cập nhật hồ sơ thành công!",
+  "profileUpdateError": "Lỗi cập nhật hồ sơ từ máy chủ.",
+  "ageYears": "{age} tuổi",
+  "@ageYears": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "heightLabel": "Chiều cao",
+  "weightLabel": "Khối lượng",
+  "bmiLabel": "Chỉ số BMI",
+  "bmiInsufficientData": "Chưa đủ số liệu",
+  "bmiUnderweight": "Thiếu cân",
+  "bmiNormal": "Bình thường",
+  "bmiBalanced": "Cân đối",
+  "bmiOverweight": "Thừa cân",
+  "bmiObese1": "Béo phì loại 1",
+  "bmiObese2": "Béo phì loại 2",
+  "bmiNeedWeightLoss": "Cần giảm cân",
+  "healthFitnessGoalLabel": "Mục tiêu sức khỏe & Vóc dáng",
+  "loginEmailLabel": "Email đăng nhập",
+  "healthConditionLabel": "Tình trạng sức khỏe",
+  "allergiesAvoidLabel": "Dị ứng / Thực phẩm kiêng",
+  "aiPersonalizedAdviceLabel": "Lời khuyên cá nhân hóa từ AI",
+  "deleteAccountConfirmRequired": "Vui lòng nhập xác nhận",
+  "deleteAccountFailed": "Không thể xóa tài khoản",
+  "surveyEnterKitchen": "Vào Bếp",
+  "surveyWelcomeTitle": "Chào Mừng tới CookingRecipes!",
+  "surveyWelcomeSubtitle": "Trước khi bắt đầu, hãy cá nhân hóa trải nghiệm của bạn.",
+  "surveyGenderQuestion": "Giới tính của bạn?",
+  "surveyGenderSubtitle": "Điều này giúp tính toán nhu cầu dinh dưỡng.",
+  "genderLabel": "Giới tính",
+  "genderMale": "Nam",
+  "genderFemale": "Nữ",
+  "genderOther": "Khác",
+  "chooseAnOption": "Chọn một tùy chọn",
+  "surveyAgeQuestion": "Bạn bao nhiêu tuổi?",
+  "surveyAgeSubtitle": "Tuổi tác giúp tùy chỉnh kế hoạch ăn uống.",
+  "ageLabel": "Tuổi",
+  "ageHint": "VD: 25",
+  "ageRequired": "Vui lòng nhập tuổi",
+  "surveyBodyStatsTitle": "Chỉ số cơ thể",
+  "surveyBodyStatsSubtitle": "Nhập chiều cao và cân nặng để tính BMI.",
+  "estimatedBmi": "BMI Tạm tính",
+  "surveyTargetWeightTitle": "Cân nặng mục tiêu?",
+  "surveyTargetWeightSubtitle": "Điều này giúp chúng tôi đề xuất thực đơn phù hợp.",
+  "surveyHealthHabitsTitle": "Sức khỏe & Thói quen",
+  "surveyHealthHabitsSubtitle": "Chọn những mục phù hợp (nếu có).",
+  "allergiesHabitsGroup": "Dị ứng / Kiêng kị",
+  "habitsLabel": "Thói quen ăn uống",
+  "favoriteCuisinesLabel": "Ẩm thực / Món các nước yêu thích",
+  "dietLabel": "Chế độ ăn (Diet)",
+  "dietQuestion": "Bạn theo chế độ nào?",
+  "vegetarianDetailsLabel": "Chi tiết chay (Quan trọng)",
+  "vegetarianDetailsHint": "VD: Kiêng hành tỏi...",
+  "surveyGoalQuestion": "Mục tiêu dinh dưỡng?",
+  "surveyGoalSubtitle": "Hãy cho biết mục tiêu chính của bạn.",
+  "noGoalData": "Không có dữ liệu mục tiêu",
+  "goalLabel": "Mục tiêu",
+  "chooseMainGoal": "Chọn mục tiêu chính",
+  "surveyAnalyzingAi": "AI đang tính toán thực đơn...",
+  "noAnalysisData": "Chưa có dữ liệu phân tích",
+  "aiNutritionAnalysisTitle": "Phân tích Dinh dưỡng AI",
+  "analysisSubtitle": "Kết quả phân tích dựa trên hồ sơ của bạn.",
+  "waterLabel": "Nước",
+  "perDaySuffix": "/ngày",
+  "kcalPerDay": "kcal/ngày",
+  "macrosRatioTitle": "Tỷ lệ dinh dưỡng (Macros)",
+  "sampleMacrosNote": "(Dữ liệu mẫu do AI chưa cung cấp chi tiết macros)",
+  "expertAdviceTitle": "Lời khuyên từ chuyên gia",
+  "shouldDoLabel": "Nên làm:",
+  "shouldAvoidLabel": "Nên tránh:",
+  "surveyDoneTitle": "Hoàn tất!",
+  "surveyDoneSubtitle": "Hồ sơ đã được lưu. Hãy bắt đầu nấu ăn!",
+  "foundRecipesForYou": "Đã tìm thấy {count} món ăn cho bạn!",
+  "@foundRecipesForYou": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pleaseFillAllRequired": "Vui lòng điền đầy đủ thông tin",
+  "serverConnectionRetry": "Lỗi kết nối Server. Vui lòng thử lại!",
+  "personalizedMenuBanner": "Thực đơn được cá nhân hóa cho bạn",
+  "helloGreeting": "Xin chào,",
+  "aiMenuTodayTitle": "Thực đơn hôm nay (AI)",
+  "suggestionTag": "Gợi ý",
+  "suggestionForMeal": "Gợi ý cho {meal}",
+  "@suggestionForMeal": {
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSearchHint": "Tìm món ăn (Việt, Hàn, Nhật, Ý...)...",
+  "shoppingBagMenu": "Giỏ đi chợ",
+  "dishNotFoundTitle": "Không tìm thấy món ăn",
+  "dishNotFoundDesc": "Không có công thức nào phù hợp với \"{query}\". Hãy thử tìm món khác nhé!",
+  "@dishNotFoundDesc": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "clearSearch": "Xóa tìm kiếm",
+  "noRecipesYetTitle": "Chưa có công thức nào",
+  "noFilteredRecipesDesc": "Không có công thức nào phù hợp với bộ lọc đã chọn.",
+  "noSharedRecipesDesc": "Hiện chưa có công thức nấu ăn nào được chia sẻ.",
+  "resetFilterBtn": "Đặt lại bộ lọc",
+  "reloadListBtn": "Tải lại danh sách",
+  "communitySharedTitle": "Cộng đồng chia sẻ",
+  "savedToast": "Đã lưu!",
+  "unsavedToast": "Đã bỏ lưu",
+  "searchFilterTitle": "Bộ lọc tìm kiếm",
+  "difficultyLabel": "Độ khó",
+  "mealTimeLabel": "Giờ ăn",
+  "dietFilterLabel": "Chế độ ăn kiêng",
+  "cuisineRegionLabel": "Ẩm thực / Vùng miền",
+  "cookingMethodLabel": "Cách chế biến",
+  "updatingText": "Đang cập nhật...",
+  "viewResultsCount": "Xem ({count}) kết quả",
+  "@viewResultsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsTitle": "Thông báo",
+  "markAllRead": "Đã đọc tất cả",
+  "allNotificationsMarkedRead": "Đã đánh dấu tất cả là đã đọc",
+  "unreadTab": "Chưa đọc",
+  "noNotificationsTitle": "Chưa có thông báo nào",
+  "noUnreadNotificationsTitle": "Không có thông báo mới",
+  "noNotificationsDesc": "Mọi tin tức mới về công thức nấu ăn và mẹo đứng bếp sẽ xuất hiện tại đây.",
+  "noUnreadNotificationsDesc": "Bạn đã xem hết toàn bộ thông báo rồi!",
+  "newNotificationTitle": "Thông báo mới",
+  "justNow": "Vừa xong",
+  "minutesAgo": "{count} phút trước",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{count} giờ trước",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{count} ngày trước",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeDetailNotFound": "Không tìm thấy thông tin chi tiết bài viết.",
+  "aboutSubtitle": "Trợ lý nấu ăn thông minh cho mọi gian bếp",
+  "ourStoryTitle": "Câu chuyện của chúng tôi",
+  "ourStoryP1": "Ra đời vào năm 2025, Cooking Recipes được xây dựng với mục tiêu giúp việc nấu ăn mỗi ngày trở nên dễ dàng, khoa học và tràn đầy cảm hứng từ nguyên liệu sẵn có trong tủ lạnh.",
+  "ourStoryP2": "Chúng tôi kết hợp công nghệ nhận diện nguyên liệu AI, phân tích dinh dưỡng chuẩn xác và kho công thức đa dạng từ ẩm thực Việt đến quốc tế.",
+  "ourValuesTitle": "Giá trị cốt lõi",
+  "valueInnovationTitle": "Đổi mới sáng tạo",
+  "valueInnovationDesc": "Ứng dụng AI để gợi ý món ăn cá nhân hóa và giảm lãng phí thực phẩm.",
+  "valueCustomerTitle": "Người dùng là trọng tâm",
+  "valueCustomerDesc": "Mọi tính năng đều hướng đến sự tiện lợi và sức khỏe bữa cơm gia đình.",
+  "valueCollabTitle": "Cộng đồng sẻ chia",
+  "valueCollabDesc": "Kết nối những người yêu bếp cùng lưu giữ và lan tỏa công thức ngon.",
+  "contactHeadline": "Hãy Liên Hệ Với Chúng Tôi",
+  "contactIntro": "Chúng tôi rất vui được lắng nghe ý kiến và phản hồi từ bạn. Hãy gửi cho chúng tôi bất kỳ câu hỏi hoặc đề xuất nào về ứng dụng Cooking Recipes. Đội ngũ hỗ trợ sẽ phản hồi bạn sớm nhất có thể.",
+  "contactFormTitle": "Hãy gửi cho chúng tôi lời nhắn",
+  "yourNameLabel": "Tên của bạn",
+  "yourNameHint": "Nhập tên của bạn",
+  "yourNameRequired": "Vui lòng nhập tên của bạn",
+  "yourEmailLabel": "Email của bạn",
+  "yourEmailHint": "Nhập email của bạn",
+  "yourEmailRequired": "Vui lòng nhập email của bạn",
+  "yourEmailInvalid": "Vui lòng nhập địa chỉ email hợp lệ",
+  "yourMessageLabel": "Tin nhắn",
+  "yourMessageHint": "Hãy nhập tin nhắn của bạn ở đây...",
+  "yourMessageRequired": "Vui lòng nhập tin nhắn của bạn",
+  "sendMessageBtn": "Gửi tin nhắn",
+  "messageSentSuccess": "Đã gửi tin nhắn thành công!",
+  "privacyLastUpdated": "Cập nhật lần cuối: 15 tháng 12, 2024",
+  "privacyS1Title": "Thông tin chúng tôi thu thập",
+  "privacyS1Body": "Chúng tôi thu thập thông tin bạn cung cấp trực tiếp như khi tạo tài khoản, cập nhật hồ sơ sức khỏe, lưu nguyên liệu tủ lạnh hoặc liên hệ với chúng tôi.",
+  "privacyS2Title": "Cách chúng tôi sử dụng thông tin",
+  "privacyS2Body": "Chúng tôi sử dụng thông tin để vận hành, cải thiện trải nghiệm gợi ý món ăn AI, phân tích dinh dưỡng và hỗ trợ tài khoản của bạn.",
+  "privacyS3Title": "Chia sẻ thông tin",
+  "privacyS3Body": "Chúng tôi không bán, trao đổi hay chuyển giao thông tin cá nhân định danh của bạn cho bên thứ ba khi chưa có sự đồng ý.",
+  "privacyS4Title": "Bảo mật dữ liệu",
+  "privacyS4Body": "Chúng tôi áp dụng các biện pháp kỹ thuật và mã hóa phù hợp để bảo vệ dữ liệu cá nhân khỏi truy cập trái phép hoặc mất mát.",
+  "privacyS5Title": "Quyền của bạn",
+  "privacyS5Body": "Bạn có quyền xem, chỉnh sửa hoặc xóa vĩnh viễn tài khoản và dữ liệu cá nhân của mình bất kỳ lúc nào ngay trong phần Cài đặt.",
+  "privacyS6Title": "Lưu trữ cục bộ & Phiên đăng nhập",
+  "privacyS6Body": "Ứng dụng sử dụng bộ nhớ cục bộ an toàn để duy trì phiên đăng nhập, tùy chọn ngôn ngữ và danh sách đi chợ.",
+  "privacyS7Title": "Quyền riêng tư trẻ em",
+  "privacyS7Body": "Dịch vụ không hướng tới người dùng dưới 13 tuổi và chúng tôi không cố ý thu thập thông tin cá nhân từ trẻ em dưới độ tuổi này.",
+  "privacyS8Title": "Thay đổi chính sách",
+  "privacyS8Body": "Chúng tôi có thể cập nhật chính sách bảo mật theo thời gian và sẽ thông báo trực tiếp tại trang này kèm ngày cập nhật mới nhất.",
+  "privacyContactIntro": "Nếu bạn có bất kỳ câu hỏi nào về Chính sách Bảo mật này, vui lòng liên hệ:",
+  "difficultyEasy": "Dễ",
+  "difficultyMedium": "Trung bình",
+  "difficultyHard": "Khó",
+  "statusApproved": "Đã duyệt",
+  "statusPending": "Chờ duyệt",
+  "statusRejected": "Từ chối",
+  "timeUnder15": "Dưới 15 phút",
+  "time15to30": "15-30 phút",
+  "time30to60": "30-60 phút",
+  "timeOver60": "Trên 1 giờ",
+  "createRecipeTitle": "Tạo Công Thức",
+  "editRecipeTitle": "Chỉnh sửa công thức",
+  "dishNameLabel": "Tên món ăn",
+  "dishNameHint": "Ví dụ: Phở bò tái",
+  "enterDishNameHint": "Nhập tên món",
+  "shortDescLabel": "Mô tả ngắn",
+  "shortDescHint": "Giới thiệu đôi nét về món ăn này...",
+  "timeFieldLabel": "Thời gian",
+  "tagsCategoryTitle": "Phân loại (Tags)",
+  "addRowBtn": "Thêm dòng",
+  "stepsMethodLabel": "Cách làm (Các bước)",
+  "stepsHint": "Mỗi bước 1 dòng.\nVD:\nB1: Rửa rau\nB2: Luộc thịt...",
+  "stepsEditLabel": "Các bước làm",
+  "stepsEditHint": "Mỗi bước 1 dòng...",
+  "tutorialVideoLabel": "Video hướng dẫn",
+  "tapSelectCoverImage": "Chạm để chọn ảnh bìa",
+  "videoSelectedFromDevice": "Đã chọn video từ máy",
+  "newVideoSelected": "Đã chọn video mới",
+  "uploadVideoFromGallery": "Tải video lên từ thư viện",
+  "changeVideoFromDevice": "Thay đổi video (Tải lên từ máy)",
+  "tapSelectVideoReplaceYoutube": "Chạm để chọn (sẽ xoá link Youtube nếu có)",
+  "tapSelectVideoKeepOld": "Chạm để chọn (Giữ nguyên nếu không chọn)",
+  "youtubeTiktokLinkLabel": "Link YouTube/TikTok",
+  "ingredientNotFound": "Không tìm thấy nguyên liệu này!",
+  "ingredientNameLabel": "Tên nguyên liệu",
+  "ingredientShortLabel": "Tên",
+  "ingredientHint": "VD: Thịt gà",
+  "qtyShortLabel": "SL",
+  "unitLabel": "Đơn vị",
+  "mealSectionLabel": "Bữa ăn",
+  "dietSectionLabel": "Chế độ ăn",
+  "requiredFieldMsg": "Nhập thông tin",
+  "enterFieldMsg": "Nhập {label}",
+  "@enterFieldMsg": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "publishRecipeBtn": "Đăng công thức",
+  "saveChangesBtn": "Lưu thay đổi",
+  "loadTagsError": "Không tải được danh sách thẻ: {error}",
+  "@loadTagsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "selectValidIngredientError": "Vui lòng chọn nguyên liệu hợp lệ từ danh sách gợi ý!",
+  "addAtLeastOneIngredientError": "Vui lòng nhập ít nhất 1 nguyên liệu",
+  "enterIngredientsToAnalyze": "Vui lòng nhập nguyên liệu để phân tích",
+  "nutritionAnalyzedSuccess": "Đã phân tích xong!",
+  "nutritionUpdatedSuccess": "Đã cập nhật dinh dưỡng mới!",
+  "analyzeFailedError": "Lỗi phân tích: {error}",
+  "@analyzeFailedError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "aiConnectionError": "Lỗi kết nối AI: {error}",
+  "@aiConnectionError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "checkInputsError": "Vui lòng kiểm tra lại các ô nhập liệu",
+  "selectDishImageError": "Vui lòng chọn ảnh món ăn",
+  "analyzeNutritionBeforePostError": "Vui lòng nhấn 'Phân tích Dinh dưỡng' trước khi đăng!",
+  "uploadingRecipeText": "Đang tải công thức lên...",
+  "uploadingVideoText": "Đang tải video lên...",
+  "uploadVideoFailedError": "Lỗi tải video lên server",
+  "createRecipeSuccess": "Tạo công thức thành công!",
+  "updateRecipeSuccess": "Cập nhật thành công!",
+  "reanalyzeNutritionBtn": "Phân tích lại dinh dưỡng (AI)",
+  "nutritionAnalyzedBtn": "Đã phân tích (Nhấn để làm lại)",
+  "analyzeNutritionBtn": "Phân tích Dinh dưỡng (AI)",
+  "analysisResultTitle": "Kết quả phân tích",
+  "dividedByServings": "Đang chia cho {count} người",
+  "@dividedByServings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "totalPotLabel": "Tổng (Nồi)",
+  "oneServingLabel": "1 Người",
+  "otherNutritionDetails": "Chi tiết khác (Đường, Muối...)",
+  "sugarLabel": "Đường",
+  "sodiumLabel": "Muối",
+  "sugarFullLabel": "Đường (Sugar)",
+  "sodiumFullLabel": "Muối (Sodium)",
+  "myRecipesTitle": "Công thức của tôi",
+  "noMyRecipesTitle": "Bạn chưa có công thức nào",
+  "noMyRecipesDesc": "Hãy chia sẻ công thức nấu ăn tâm đắc của bạn với cộng đồng nhé!",
+  "createRecipeNowBtn": "Tạo công thức ngay",
+  "recipeUpdatedMsg": "Đã cập nhật bài viết",
+  "confirmDeleteTitle": "Xác nhận xóa",
+  "confirmDeleteRecipeMsg": "Bạn có chắc muốn xóa công thức này không?",
+  "collectionTitle": "Bộ Sưu Tập",
+  "searchSavedHint": "Tìm công thức đã lưu...",
+  "noSavedRecipesTitle": "Chưa lưu món nào",
+  "noSavedRecipesDesc": "Hãy lưu lại các công thức bạn thích nhé!",
+  "savedBadge": "Đã lưu",
+  "removedFromSavedMsg": "Đã xóa khỏi danh sách đã lưu",
+  "recipeNotSyncedError": "Món này chưa được đồng bộ ID. Vui lòng thử lại sau.",
+  "savedToCollectionMsg": "Đã lưu vào bộ sưu tập",
+  "actionErrorMsg": "Lỗi thao tác",
+  "startCookingNowBtn": "Bắt đầu nấu ngay",
+  "editFeatureUpdatingMsg": "Tính năng sửa đang cập nhật",
+  "deleteRecipeQuestion": "Xóa công thức?",
+  "cannotUndoWarning": "Hành động này không thể hoàn tác.",
+  "introSectionTitle": "Giới thiệu",
+  "difficultyValueLabel": "Độ khó: {value}",
+  "@difficultyValueLabel": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "classificationInfoTitle": "Thông tin phân loại",
+  "chefTipsLabel": "Mẹo đầu bếp: {tips}",
+  "@chefTipsLabel": {
+    "placeholders": {
+      "tips": {
+        "type": "String"
+      }
+    }
+  },
+  "videoGuideTitle": "Video Hướng Dẫn",
+  "addToShoppingListTooltip": "Thêm vào giỏ đi chợ",
+  "addedToShoppingListMsg": "Đã thêm {count} nguyên liệu vào Giỏ đi chợ!",
+  "@addedToShoppingListMsg": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "alreadyInShoppingListMsg": "Các nguyên liệu đã có sẵn trong Giỏ đi chợ!",
+  "viewCartAction": "Xem giỏ",
+  "deselectAll": "Bỏ chọn tất cả",
+  "selectAll": "Chọn tất cả",
+  "directionsTitle": "Cách Làm",
+  "stepTimeLabel": "Bước {step}: {time}",
+  "@stepTimeLabel": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "setTimerLabel": "Hẹn giờ: {time}",
+  "@setTimerLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stepDefaultNoDesc": "Bước không có mô tả",
+  "instructionsUpdating": "Hướng dẫn đang cập nhật...",
+  "ingredientsUpdating": "Đang cập nhật nguyên liệu...",
+  "cookingModeTitle": "Chế độ Nấu ăn",
+  "stepProgress": "Bước {current} / {total}",
+  "@stepProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "viewIngredientsTooltip": "Xem nguyên liệu",
+  "neededIngredientsTitle": "Nguyên liệu cần dùng",
+  "noIngredientsInfo": "Chưa có thông tin nguyên liệu",
+  "noInstructionsInfo": "Chưa có hướng dẫn thực hiện",
+  "stepBadge": "BƯỚC {step}",
+  "@stepBadge": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      }
+    }
+  },
+  "timerForStep": "Hẹn giờ cho bước này",
+  "suggestedTimeLabel": "Thời gian đề xuất: {time}",
+  "@suggestedTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "prevStepBtn": "Trước",
+  "finishDishBtn": "Hoàn thành món ăn 🎉",
+  "nextStepBtn": "Bước tiếp theo",
+  "dishCompletedTitle": "Món ăn đã hoàn thành!",
+  "dishCompletedDesc": "Chúc mừng bạn đã hoàn tất \"{title}\". Chúc bạn có một bữa ăn ngon miệng và ấm cúng!",
+  "@dishCompletedDesc": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "backToRecipeBtn": "Trở về công thức",
+  "kitchenTimerTitle": "Bộ hẹn giờ đứng bếp",
+  "timerFinished": "🔔 ĐÃ HẾT GIỜ!",
+  "timerRunning": "Đang đếm ngược...",
+  "timerPaused": "Tạm dừng",
+  "minusOneMin": "-1 phút",
+  "plusOneMin": "+1 phút",
+  "plusFiveMin": "+5 phút",
+  "shoppingListTitle": "Danh sách Đi chợ",
+  "itemsToBuyCount": "{count} món cần mua",
+  "@itemsToBuyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clearBoughtItems": "Xóa các món đã mua",
+  "clearAllCart": "Xóa toàn bộ giỏ",
+  "ingredientInputHint": "Tên nguyên liệu...",
+  "qtyHintExample": "SL (vd: 500g)",
+  "emptyShoppingListTitle": "Giỏ đi chợ đang trống",
+  "emptyShoppingListDesc": "Bạn có thể thêm nguyên liệu còn thiếu từ bất kỳ công thức nấu ăn nào hoặc gõ nhanh ở ô phía trên.",
+  "toBuySection": "CẦN MUA ({count})",
+  "@toBuySection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "boughtSection": "ĐÃ MUA ({count})",
+  "@boughtSection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "savingToPantry": "Đang lưu vào tủ lạnh...",
+  "moveBoughtToPantryBtn": "Chuyển {count} món đã mua vào Tủ lạnh",
+  "@moveBoughtToPantryBtn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transferPantryDialogTitle": "Chuyển vào Tủ lạnh?",
+  "transferPantryDialogMsg": "Hệ thống sẽ thêm {count} món đã mua vào Tủ lạnh với hạn sử dụng mặc định là 5 ngày tới.",
+  "@transferPantryDialogMsg": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transferPantrySuccess": "🎉 Đã chuyển {count} nguyên liệu vào Tủ lạnh thành công!",
+  "@transferPantrySuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fromDishLabel": "Từ món: {name}",
+  "@fromDishLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "myPantryTitle": "Tủ lạnh của tôi",
+  "shoppingListTooltip": "Danh sách đi chợ",
+  "suggestDishesBtn": "Gợi ý món ăn",
+  "thinkingText": "Đang suy nghĩ...",
+  "emptyPantryTitle": "Tủ lạnh đang trống trơn!",
+  "emptyPantryDesc": "Hãy quét mã vạch hoặc chụp ảnh các nguyên liệu bạn có để nhận gợi ý món ngon nhé.",
+  "addIngredientBtn": "Thêm nguyên liệu",
+  "noExpiringItemsTitle": "Không có đồ sắp hết hạn",
+  "emptyFreezerTitle": "Ngăn đông đang trống",
+  "emptyCoolerTitle": "Ngăn mát đang trống",
+  "noExpiringItemsDesc": "Tuyệt vời! Thực phẩm của bạn đều đang còn hạn sử dụng an toàn.",
+  "emptyCategoryDesc": "Bạn chưa có thực phẩm nào trong danh mục này.",
+  "addItemFab": "Thêm đồ",
+  "addNewIngredientTitle": "Thêm nguyên liệu mới",
+  "scanBarcodeMenu": "Quét mã vạch",
+  "scanIngredientAiMenu": "Quét nguyên liệu (AI)",
+  "storageFreezer": "Ngăn đông",
+  "storageFridge": "Ngăn mát",
+  "storagePantry": "Tủ bếp",
+  "expiringSoonTab": "Sắp hết hạn",
+  "editInfoTitle": "Chỉnh sửa thông tin",
+  "dishItemNameLabel": "Tên món",
+  "quantityLabel": "Số lượng",
+  "convertedWeightLabel": "Trọng lượng quy đổi",
+  "expiryDateLabel": "Hạn sử dụng",
+  "expiryDateColonLabel": "Hạn sử dụng:",
+  "storageFreezerEmoji": "❄️ Ngăn đông",
+  "storageFridgeEmoji": "🌱 Ngăn mát",
+  "pantryEmptyToast": "Tủ lạnh trống trơn!",
+  "aiChefThinkingTitle": "Đầu bếp AI đang suy nghĩ...",
+  "aiChefThinkingDesc": "Đang kết hợp các nguyên liệu trong tủ lạnh của bạn...",
+  "aiNoDishesError": "AI chưa nghĩ ra món nào...",
+  "todaySuggestionsTitle": "Gợi ý cho bạn hôm nay",
+  "suggestionHistoryTitle": "Lịch sử Gợi ý",
+  "deletedItemsCount": "Đã xóa {count} mục",
+  "@deletedItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteCountBtn": "Xóa ({count})",
+  "@deleteCountBtn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectToDeleteTooltip": "Chọn để xóa",
+  "historyLoadError": "Lỗi tải lịch sử",
+  "noHistoryYet": "Chưa có lịch sử nào",
+  "dishesSuggestedCount": "{count} món được gợi ý",
+  "@dishesSuggestedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "confirmDeleteQuestion": "Xác nhận xóa?",
+  "confirmDeleteItemMsg": "Bạn có chắc muốn xóa '{name}'?",
+  "@confirmDeleteItemMsg": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteItemErrorMsg": "Lỗi xóa món ăn: {error}",
+  "@deleteItemErrorMsg": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "dataLoadError": "Lỗi tải dữ liệu",
+  "updateSuccessMsg": "Cập nhật thành công!",
+  "expiredStatus": "Đã hết hạn",
+  "expiresTodayStatus": "Hết hạn hôm nay",
+  "daysLeftStatus": "Còn {days} ngày",
+  "@daysLeftStatus": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "expDateShortPrefix": "HSD: {date}",
+  "@expDateShortPrefix": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "unnamedItem": "Món không tên",
+  "barcodeScannerTitle": "Quét Mã Vạch",
+  "placeBarcodeInFrame": "Đặt mã vạch vào khung hình vuông",
+  "galleryLabel": "Thư viện",
+  "barcodeLabel": "Mã vạch",
+  "scanAiLabel": "Soi AI",
+  "noBarcodeFound": "Không tìm thấy mã vạch nào",
+  "cameraError": "Lỗi Camera",
+  "aiFoodScannerTitle": "Soi Thực Phẩm AI",
+  "aiAnalyzingMsg": "AI đang phân tích...",
+  "takeNewPhotoBtn": "Chụp Ảnh Mới",
+  "pickFromGalleryBtn": "Chọn Từ Thư Viện",
+  "imageAnalyzeError": "Lỗi phân tích ảnh",
+  "scanResultTitle": "Kết quả Quét",
+  "productNotFound": "Không tìm thấy sản phẩm này",
+  "notificationTitle": "Thông báo",
+  "goBackBtn": "Quay lại",
+  "barcodeProductFallback": "Sản phẩm mã vạch",
+  "packagedGoodsCategory": "Đồ đóng gói",
+  "otherCategory": "Khác",
+  "addedToStorageMsg": "Đã thêm {name} vào {storage}!",
+  "@addedToStorageMsg": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "storage": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionPer100Title": "Giá trị dinh dưỡng (trên 100g/ml)",
+  "descriptionTitle": "Mô tả",
+  "noDescriptionText": "Không có mô tả.",
+  "storeAtLabel": "Lưu tại",
+  "selectDateHint": "Chọn ngày",
+  "addToPantryBtn": "Thêm vào tủ lạnh",
+  "unitWeightExampleLabel": "Đơn vị (củ/g)",
+  "convertedWeightGramsLabel": "Trọng lượng quy đổi (g)",
+  "savedPantryCountMsg": "Đã lưu {saved}/{total} món vào tủ!",
+  "@savedPantryCountMsg": {
+    "placeholders": {
+      "saved": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "saveToPantryBtn": "Lưu Vào Tủ Lạnh",
+  "productNameFallback": "Tên sản phẩm"
 }
-

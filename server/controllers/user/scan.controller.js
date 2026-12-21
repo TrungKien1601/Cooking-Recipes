@@ -23,7 +23,7 @@ const scanController = {
                 return res.status(400).json({ success: false, message: "Vui lòng cung cấp mã vạch" });
             }
 
-            const data = await ScanService.processBarcodeScan(barcode.trim(), resolveLang(req));
+            const data = await ScanService.processBarcodeScan(barcode.trim(), resolveLang(req), getUserId(req));
 
             if (!data || data.found === false) {
                 return res.status(200).json({
@@ -34,6 +34,14 @@ const scanController = {
 
             return res.status(200).json({ success: true, data });
         } catch (error) {
+            if (error.statusCode === 402 || error.code === 'AI_QUOTA_EXCEEDED') {
+                return res.status(402).json({
+                    success: false,
+                    code: error.code || 'AI_QUOTA_EXCEEDED',
+                    message: error.message,
+                    quota: error.quota
+                });
+            }
             console.error("Scan Barcode Error:", error);
             return res.status(500).json({ success: false, message: "Lỗi hệ thống khi quét mã" });
         }
@@ -56,7 +64,7 @@ const scanController = {
                 imagePath = req.file.path;
             }
 
-            const ingredients = await ScanService.processImageScan(fileInput, req.file.mimetype, resolveLang(req));
+            const ingredients = await ScanService.processImageScan(fileInput, req.file.mimetype, resolveLang(req), getUserId(req));
             
             return res.status(200).json({ 
                 success: true, 
@@ -65,6 +73,14 @@ const scanController = {
             });
 
         } catch (error) {
+            if (error.statusCode === 402 || error.code === 'AI_QUOTA_EXCEEDED') {
+                return res.status(402).json({
+                    success: false,
+                    code: error.code || 'AI_QUOTA_EXCEEDED',
+                    message: error.message,
+                    quota: error.quota
+                });
+            }
             console.error("Scan Image Error:", error);
             let message = "AI đang bận, vui lòng thử lại ảnh rõ nét hơn!";
             if (error.message.includes("format") || error.message.includes("AI format")) {
@@ -222,9 +238,17 @@ const scanController = {
                 return res.status(400).json({ success: false, message: "Hãy nhập ít nhất 1 nguyên liệu" });
             }
             
-            const recipes = await ScanService.getUserSuggestions(null, ingredients, resolveLang(req));
+            const recipes = await ScanService.getUserSuggestions(null, ingredients, resolveLang(req), getUserId(req));
             return res.status(200).json({ success: true, data: recipes || [] });
         } catch (error) {
+            if (error.statusCode === 402 || error.code === 'AI_QUOTA_EXCEEDED') {
+                return res.status(402).json({
+                    success: false,
+                    code: error.code || 'AI_QUOTA_EXCEEDED',
+                    message: error.message,
+                    quota: error.quota
+                });
+            }
             console.error("Guest Suggestion Error:", error);
             return res.status(500).json({ success: false, message: "Đầu bếp AI đang bận, thử lại sau nhé!" });
         }
@@ -240,6 +264,14 @@ const scanController = {
             
             return res.status(200).json({ success: true, data: recipes });
         } catch (error) {
+            if (error.statusCode === 402 || error.code === 'AI_QUOTA_EXCEEDED') {
+                return res.status(402).json({
+                    success: false,
+                    code: error.code || 'AI_QUOTA_EXCEEDED',
+                    message: error.message,
+                    quota: error.quota
+                });
+            }
             let message = "Đầu bếp AI đang bận!";
             if (error.message && error.message.includes("empty")) {
                 message = "Tủ lạnh của bạn đang trống! Hãy thêm nguyên liệu vào trước nhé.";

@@ -10,8 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/localization/language_provider.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../auth/presentation/screens/pro_paywall_screen.dart';
 
 // SỬA ĐỔI: Chuyển về StatelessWidget (không cần quản lý state ở đây)
 class SettingsScreen extends StatelessWidget {
@@ -20,13 +22,13 @@ class SettingsScreen extends StatelessWidget {
 
   // Định nghĩa màu sắc (trích xuất từ theme và các file khác)
   static const Color primaryBackground = Color(0xFFE3ECE1);
-  static const Color appBarColor = Color(0xFF568C4C);
-  static const Color primaryColor = Color(0xFF568C4C);
+  static const Color appBarColor = Color(0xFF9A3412);
+  static const Color primaryColor = Color(0xFF9A3412);
   static const Color secondaryBackground = Colors.white;
-  static const Color primaryText = Color(0xFF15161E);
-  static const Color secondaryText = Color(0xFF57636C);
-  static const Color alternateBorder = Color(0xFFE0E3E7);
-  static const Color errorColor = Color(0xFFFF5963);
+  static const Color primaryText = Color(0xFF0F172A);
+  static const Color secondaryText = Color(0xFF475569);
+  static const Color alternateBorder = Color(0xFFF2E6E2);
+  static const Color errorColor = Color(0xFFDC2626);
   static const Color warningColor = Color(0xFFF57C00); // Màu vàng cảnh báo
   static const Color infoColor = Colors.white;
 
@@ -261,6 +263,11 @@ class SettingsScreen extends StatelessWidget {
   // Xây dựng phần "Account & Security"
   Widget _buildSecuritySection(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final auth = context.watch<AuthProvider>();
+    final planSubtitle = auth.isPro
+        ? (l10n?.proBadge ?? "PRO • Không giới hạn AI")
+        : (l10n?.freeQuotaStatus(auth.aiUsedToday, auth.aiDailyLimit) ??
+            "Free • Đã dùng ${auth.aiUsedToday}/${auth.aiDailyLimit} lượt AI hôm nay");
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,6 +291,16 @@ class SettingsScreen extends StatelessWidget {
           ),
           child: Column(
             children: [
+              _buildSettingsItem(
+                context,
+                icon: Icons.workspace_premium_outlined,
+                iconColor: auth.isPro ? const Color(0xFFD97706) : primaryColor,
+                title: l10n?.proPlanTitle ?? "Gói Thành Viên & AI",
+                subtitle: planSubtitle,
+                showArrow: true,
+                onTap: () => ProPaywallScreen.show(context),
+              ),
+              _buildDivider(),
               _buildSettingsItem(
                 context,
                 icon: Icons.logout,
@@ -420,8 +437,8 @@ class SettingsScreen extends StatelessWidget {
                           final input = controller.text.trim();
                           if (input.isEmpty) {
                             setModalState(() {
-                              localError = l10n?.deleteAccountPrompt ??
-                                  'Vui lòng nhập xác nhận';
+                              localError = l10n?.deleteAccountConfirmRequired ??
+                                  AppL10n.current.deleteAccountConfirmRequired;
                             });
                             return;
                           }
@@ -445,7 +462,9 @@ class SettingsScreen extends StatelessWidget {
                             setModalState(() {
                               isSubmitting = false;
                               localError =
-                                  auth.errorMessage ?? 'Không thể xóa tài khoản';
+                                  auth.errorMessage ??
+                                      (l10n?.deleteAccountFailed ??
+                                          AppL10n.current.deleteAccountFailed);
                             });
                           }
                         },

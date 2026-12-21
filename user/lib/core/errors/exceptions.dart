@@ -2,14 +2,20 @@
 class ServerException implements Exception {
   final String message;
   final int? statusCode;
+  final String? code;
+  final Map<String, dynamic>? details;
 
   const ServerException({
     required this.message,
     this.statusCode,
+    this.code,
+    this.details,
   });
 
+  bool get isQuotaExceeded => statusCode == 402 || code == 'AI_QUOTA_EXCEEDED';
+
   @override
-  String toString() => 'ServerException: $message (code: $statusCode)';
+  String toString() => 'ServerException: $message (code: $statusCode${code != null ? ', $code' : ''})';
 }
 
 class UnauthorizedException implements Exception {

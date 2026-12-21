@@ -2,7 +2,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/scan_service.dart';
+import '../../../auth/presentation/screens/pro_paywall_screen.dart';
 import 'ingredient_identify_screen.dart'; // Import màn hình kết quả
 
 class IngredientScannerScreen extends StatefulWidget {
@@ -18,8 +20,8 @@ class _IngredientScannerScreenState extends State<IngredientScannerScreen> {
   
   // Theme Colors
   final Color kBgColor = const Color(0xFF151522);
-  final Color kPrimaryColor = const Color(0xFF568C4C);
-  final Color kColorSecondaryText = const Color(0xFF57636C);
+  final Color kPrimaryColor = const Color(0xFF9A3412);
+  final Color kColorSecondaryText = const Color(0xFF475569);
 
   // Hàm chọn ảnh và gọi API ngay lập tức
   Future<void> _pickAndAnalyze(ImageSource source) async {
@@ -66,12 +68,17 @@ class _IngredientScannerScreenState extends State<IngredientScannerScreen> {
           }
           
         } else {
-          _showError(result['message'] ?? "Lỗi phân tích ảnh");
+          if (!mounted) return;
+          if (await ProPaywallScreen.showIfQuotaExceeded(context, result)) return;
+          if (!mounted) return;
+          _showError(result['message'] ?? context.l10n.imageAnalyzeError);
         }
       }
     } catch (e) {
       setState(() => _isAnalyzing = false);
-      _showError("Lỗi: $e");
+      if (mounted) {
+        _showError(context.l10n.errorPrefix(e.toString()));
+      }
     }
   }
 
@@ -87,7 +94,7 @@ class _IngredientScannerScreenState extends State<IngredientScannerScreen> {
       appBar: AppBar(
         backgroundColor: kBgColor,
         leading: const BackButton(color: Colors.white),
-        title: Text("Soi Thực Phẩm AI", style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text(context.l10n.aiFoodScannerTitle, style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold)),
         centerTitle: true,
         elevation: 0,
       ),
@@ -98,7 +105,7 @@ class _IngredientScannerScreenState extends State<IngredientScannerScreen> {
                 children: [
                   CircularProgressIndicator(color: kPrimaryColor),
                   const SizedBox(height: 20),
-                  Text("AI đang phân tích...", style: GoogleFonts.inter(color: Colors.white70)),
+                  Text(context.l10n.aiAnalyzingMsg, style: GoogleFonts.inter(color: Colors.white70)),
                 ],
               )
             : Column(
@@ -114,9 +121,9 @@ class _IngredientScannerScreenState extends State<IngredientScannerScreen> {
                     child: const Icon(Icons.center_focus_weak, size: 80, color: Colors.white54),
                   ),
                   const SizedBox(height: 50),
-                  _buildBigButton(Icons.camera_alt, "Chụp Ảnh Mới", kPrimaryColor, () => _pickAndAnalyze(ImageSource.camera)),
+                  _buildBigButton(Icons.camera_alt, context.l10n.takeNewPhotoBtn, kPrimaryColor, () => _pickAndAnalyze(ImageSource.camera)),
                   const SizedBox(height: 16),
-                  _buildBigButton(Icons.photo_library, "Chọn Từ Thư Viện", Colors.blueGrey, () => _pickAndAnalyze(ImageSource.gallery)),
+                  _buildBigButton(Icons.photo_library, context.l10n.pickFromGalleryBtn, Colors.blueGrey, () => _pickAndAnalyze(ImageSource.gallery)),
                 ],
               ),
       ),

@@ -53,6 +53,8 @@ export default function Users() {
   const [banTarget, setBanTarget] = useState(null);
   const [banReason, setBanReason] = useState("");
   const [isBlocking, setIsBlocking] = useState(false);
+  const [changingPlanId, setChangingPlanId] = useState(null);
+  const todayKey = new Date().toISOString().slice(0, 10);
 
   const filterOptions = [
     { value: 'verified', label: 'Đã xác thực' },
@@ -61,6 +63,8 @@ export default function Users() {
     { value: 'survey_pending', label: 'Chưa khảo sát' },
     { value: 'active', label: 'Đang hoạt động' },
     { value: 'blocked', label: 'Đã bị khóa' },
+    { value: 'pro', label: 'Gói Pro' },
+    { value: 'free', label: 'Gói Free' },
   ];
 
   const roleOptions = [
@@ -174,6 +178,30 @@ export default function Users() {
     }
   };
 
+  const apiChangePlan = async (profileId, nextPlan) => {
+    const token = localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token');
+    setChangingPlanId(profileId);
+    try {
+      const res = await axios.patch(
+        `/api/admin/user-profile/change-plan/${profileId}`,
+        { plan: nextPlan },
+        { headers: { "x-access-token": token } }
+      );
+      if (res.data.success) {
+        if (selectedProfile?._id === profileId && res.data.profile) {
+          setSelectedProfile(res.data.profile);
+        }
+        apiLoadUsers();
+      } else {
+        alert(res.data.message);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || "Lỗi cập nhật gói AI");
+    } finally {
+      setChangingPlanId(null);
+    }
+  };
+
   const getRoleLabel = (roleVal) => {
     const option = roleOptions.find(opt => opt.value === roleVal);
     return option ? option.label : (roleVal === 1 ? "Admin" : "Unknown");
@@ -258,6 +286,7 @@ export default function Users() {
                   <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-sm dark:text-gray-400">Người dùng</TableCell>
                   <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-start text-theme-sm dark:text-gray-400">Vai trò</TableCell>
                   <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-center text-theme-sm dark:text-gray-400">Tài khoản</TableCell>
+                  <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-center text-theme-sm dark:text-gray-400">Gói AI</TableCell>
                   <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-center text-theme-sm dark:text-gray-400">Khảo sát</TableCell>
                   <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-center text-theme-sm dark:text-gray-400">Ngày cập nhật</TableCell>
                   <TableCell isHeader className="px-5 py-3 font-medium text-gray-500 text-end text-theme-sm dark:text-gray-400">Thao tác</TableCell>
@@ -265,14 +294,16 @@ export default function Users() {
               </TableHeader>
               <TableBody className="divide-y divide-gray-100 dark:divide-white/[0.05]">
                 {isLoading ? (
-                  <TableRow><TableCell colSpan={6} className="text-center py-8">Đang tải...</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="text-center py-8">Đang tải...</TableCell></TableRow>
                 ) : userData.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="text-center py-8">Không tìm thấy người dùng phù hợp.</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="text-center py-8">Không tìm thấy người dùng phù hợp.</TableCell></TableRow>
                 ) : (
                   userData.map((profile) => {
                     const isSelf = String(profile.user?._id) === String(user?._id);
                     const isTargetAdmin = profile.user?.role === 1;
                     const isBlocked = Boolean(profile.user?.isBlocked);
+                    const isPro = profile.user?.plan === 'pro';
+                    const usedToday = profile.user?.aiUsageDate === todayKey ? (profile.user?.aiUsageCount || 0) : 0;
 
                     return (
                       <TableRow key={profile._id} className="hover:bg-gray-50 dark:hover:bg-white/[0.03]">
@@ -317,6 +348,27 @@ export default function Users() {
                               <span className="text-[11px] text-red-500 max-w-[140px] truncate" title={profile.user.blockedReason}>
                                 {profile.user.blockedReason}
                               </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="px-5 py-3 text-center">
+                          <div className="flex flex-col items-center gap-1.5">
+                            <Badge size="sm" color={isPro ? "primary" : "light"}>
+                              {isPro ? "PRO • Không giới hạn" : `Free • ${usedToday}/5 AI`}
+                            </Badge>
+                            {isAdmin && !isTargetAdmin && (
+                              <button
+                                type="button"
+                                disabled={changingPlanId === profile._id}
+                                onClick={() => apiChangePlan(profile._id, isPro ? 'free' : 'pro')}
+                                className={`px-2 py-0.5 text-[11px] font-medium rounded border transition ${
+                                  isPro
+                                    ? "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700"
+                                    : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30"
+                                }`}
+                              >
+                                {changingPlanId === profile._id ? "Đang lưu..." : (isPro ? "Về Free" : "Lên Pro")}
+                              </button>
                             )}
                           </div>
                         </TableCell>
@@ -422,6 +474,11 @@ export default function Users() {
                     <Badge size="sm" color={selectedProfile.user?.isBlocked ? "error" : selectedProfile.user?.isVerified ? "success" : "warning"}>
                       {selectedProfile.user?.isBlocked ? "Đã bị khóa" : selectedProfile.user?.isVerified ? "Verified" : "Unverified"}
                     </Badge>
+                    <Badge size="sm" color={selectedProfile.user?.plan === 'pro' ? "primary" : "light"}>
+                      {selectedProfile.user?.plan === 'pro'
+                        ? "PRO • Không giới hạn AI"
+                        : `Free • ${selectedProfile.user?.aiUsageDate === todayKey ? (selectedProfile.user?.aiUsageCount || 0) : 0}/5 AI hôm nay`}
+                    </Badge>
                   </div>
                 </div>
               </div>
@@ -464,6 +521,7 @@ export default function Users() {
                       <InfoBlock label="Dị ứng / Cần tránh" isTag tags={selectedProfile.exclusions} tagColor="orange" />
                       <InfoBlock label="Thói quen sinh hoạt" isTag tags={selectedProfile.habits} tagColor="brand" />
                       <InfoBlock label="Phương pháp ăn kiêng" isTag tags={selectedProfile.diets} tagColor="brand" />
+                      <InfoBlock label="Ẩm thực yêu thích" isTag tags={selectedProfile.preferredCuisines} tagColor="brand" />
                     </div>
                   </div>
                 </div>

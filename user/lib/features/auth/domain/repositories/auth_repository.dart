@@ -53,5 +53,9 @@ abstract class AuthRepository {
     String? password,
     String? confirmText,
   });
+
+  Future<ApiResponse<Map<String, dynamic>>> fetchAiQuota();
+
+  Future<ApiResponse<Map<String, dynamic>>> upgradeToProDemo();
 }
 

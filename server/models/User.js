@@ -44,6 +44,23 @@ const userSchema = new mongoose.Schema({
   blockedReason: {
     type: String,
     default: ''
+  },
+  plan: {
+    type: String,
+    enum: ['free', 'pro'],
+    default: 'free'
+  },
+  planExpiresAt: {
+    type: Date,
+    default: null
+  },
+  aiUsageCount: {
+    type: Number,
+    default: 0
+  },
+  aiUsageDate: {
+    type: String,
+    default: ''
   }
 }, { timestamps: true });
 

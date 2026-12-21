@@ -13,8 +13,7 @@ const bcrypt = require('../../utils/BcryptUtils');
 const jwt = require('../../utils/JwtUtils');
 const NotificationService = require('../admin/notification.service');
 const { deleteMediaAsset } = require('../../config/cloudinary');
-
-require("dotenv").config();
+const { getAiQuotaForUser, buildQuotaSnapshot } = require('./quota.service');
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const client = new OAuth2Client(GOOGLE_CLIENT_ID);
@@ -87,7 +86,13 @@ const AuthService = {
                 token: jwt.genToken(prepareUserForToken(user)),
                 userId: user._id,
                 isSurveyDone: user.isSurveyDone,
-                userData: { email: user.email, name: user.username, image: user.image }
+                userData: {
+                    email: user.email,
+                    name: user.username,
+                    image: user.image,
+                    plan: user.plan || 'free',
+                    aiQuota: buildQuotaSnapshot(user)
+                }
             };
         } catch (error) {
             console.error("Google Login Error:", error);
@@ -113,7 +118,11 @@ const AuthService = {
             UserProfile.findOne({ user: user._id }).lean()
         ]);
 
-        const fullData = { ...user.toObject(), ...(userProfile || {}) };
+        const fullData = {
+            ...user.toObject(),
+            ...(userProfile || {}),
+            aiQuota: buildQuotaSnapshot(user)
+        };
         delete fullData.password;
 
         return { token, userId: user._id, isSurveyDone: user.isSurveyDone, data: fullData };
@@ -202,7 +211,8 @@ const AuthService = {
             ...user.toObject(),
             ...(profile || {}),
             _id: user._id,
-            image: finalImage
+            image: finalImage,
+            aiQuota: buildQuotaSnapshot(user)
         };
     },
     async updateUserProfile(userId, updateFields) {
@@ -324,6 +334,38 @@ const AuthService = {
         return {
             success: true,
             message: isEn ? 'Your account and associated data have been permanently deleted.' : 'Tài khoản và dữ liệu liên quan đã được xóa vĩnh viễn.',
+        };
+    },
+
+    async getAiQuota(userId) {
+        return getAiQuotaForUser(userId);
+    },
+
+    async upgradeUserToPro(userId, lang = 'vi') {
+        const isEn = lang === 'en';
+        const updatedUser = await User.findByIdAndUpdate(
+            userId,
+            {
+                $set: {
+                    plan: 'pro',
+                    planExpiresAt: null,
+                    aiUsageCount: 0,
+                    aiUsageDate: null
+                }
+            },
+            { new: true }
+        ).select('-password');
+
+        if (!updatedUser) {
+            throw new Error(isEn ? 'Account not found.' : 'Không tìm thấy tài khoản.');
+        }
+
+        const quota = buildQuotaSnapshot(updatedUser);
+        return {
+            success: true,
+            message: isEn ? 'Upgraded to Pro plan successfully!' : 'Nâng cấp gói Pro thành công!',
+            data: quota,
+            aiQuota: quota
         };
     }
 };

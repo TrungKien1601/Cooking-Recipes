@@ -1,7 +1,14 @@
+# Render Blueprint tách riêng 2 API độc lập:
+#   1. `cooking-recipes-api-staging`: môi trường test cloud trước khi đẩy lên Production (nhánh `dev`)
+#   2. `cooking-recipes-api`:         môi trường Production cho người dùng thật (nhánh `main`)
+# Lưu ý: KHÔNG dùng chung MONGODB_URI hoặc JWT_SECRET giữa 2 service.
+
 services:
+  # --- 1. MÔI TRƯỜNG TEST / STAGING ---
   - type: web
-    name: cooking-recipes-api
+    name: cooking-recipes-api-staging
     runtime: node
+    branch: dev
     rootDir: server
     plan: free
     buildCommand: npm install
@@ -9,9 +16,13 @@ services:
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
-        value: production
+        value: staging
       - key: APP_DEFAULT_LANG
-        value: en
+        value: vi
+      - key: ALLOW_DEMO_PRO_UPGRADE
+        value: "true"
+      - key: FREE_AI_DAILY_LIMIT
+        value: "5"
       - key: AI_CUISINE_FOCUS
         value: Healthy international & fusion home-cooked meals
       - key: JWT_EXPIRES
@@ -35,4 +46,56 @@ services:
       - key: CLOUDINARY_API_KEY
         sync: false
       - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: ADMIN_URL
+        sync: false
+
+  # --- 2. MÔI TRƯỜNG PRODUCTION ---
+  - type: web
+    name: cooking-recipes-api
+    runtime: node
+    branch: main
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_DEFAULT_LANG
+        value: en
+      - key: ALLOW_DEMO_PRO_UPGRADE
+        value: "false"
+      - key: FREE_AI_DAILY_LIMIT
+        value: "5"
+      - key: AI_CUISINE_FOCUS
+        value: Healthy international & fusion home-cooked meals
+      - key: JWT_EXPIRES
+        value: 7d
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash-lite
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: ADMIN_URL
         sync: false

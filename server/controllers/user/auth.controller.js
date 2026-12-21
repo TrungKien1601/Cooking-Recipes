@@ -221,6 +221,41 @@ const authController = {
             else if (msg.includes('Please ') || msg.includes('Vui lòng')) statusCode = 400;
             return res.status(statusCode).json({ success: false, message: msg || 'Server error' });
         }
+    },
+
+    // 7. AI QUOTA & DEMO PRO UPGRADE
+    getAiQuota: async (req, res) => {
+        try {
+            const userId = getUserId(req);
+            if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+            const quota = await authService.getAiQuota(userId);
+            return res.status(200).json({ success: true, data: quota });
+        } catch (error) {
+            return handleError(res, error);
+        }
+    },
+
+    upgradeToPro: async (req, res) => {
+        try {
+            const userId = getUserId(req);
+            const lang = resolveLang(req);
+            if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+            if (process.env.ALLOW_DEMO_PRO_UPGRADE === 'false') {
+                return res.status(403).json({
+                    success: false,
+                    message: lang === 'en'
+                        ? 'Self-service demo upgrade is disabled. Use store billing.'
+                        : 'Tính năng nâng cấp demo đang tắt. Vui lòng thanh toán qua Store.'
+                });
+            }
+
+            const result = await authService.upgradeUserToPro(userId, lang);
+            return res.status(200).json(result);
+        } catch (error) {
+            return handleError(res, error);
+        }
     }
 };
 

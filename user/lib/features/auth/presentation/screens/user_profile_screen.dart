@@ -4,17 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/auth_service.dart';
+import '../../../../core/widgets/app_network_image.dart';
 
 // --- THEME CONSTANTS ---
 const Color kPrimaryBackground = Color(0xFFF4F7F5);
-const Color kPrimaryColor = Color(0xFF568C4C);
+const Color kPrimaryColor = Color(0xFF9A3412);
 const Color kSecondaryBackground = Colors.white;
-const Color kPrimaryText = Color(0xFF15161E);
-const Color kSecondaryText = Color(0xFF57636C);
-const Color kErrorColor = Color(0xFFFF5963);
-const Color kAlternateBorder = Color(0xFFE0E3E7);
-const Color kInputFillColor = Color(0xFFF8FAF9);
+const Color kPrimaryText = Color(0xFF0F172A);
+const Color kSecondaryText = Color(0xFF475569);
+const Color kErrorColor = Color(0xFFDC2626);
+const Color kAlternateBorder = Color(0xFFF2E6E2);
+const Color kInputFillColor = Color(0xFFF8F2F0);
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key});
@@ -227,8 +229,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
                     child: const Icon(Icons.photo_library, color: kPrimaryColor),
                   ),
-                  title: const Text('Chọn ảnh từ thư viện',
-                      style: TextStyle(fontWeight: FontWeight.w500)),
+                  title: Text(context.l10n.chooseFromGallery,
+                      style: const TextStyle(fontWeight: FontWeight.w500)),
                   onTap: () {
                     _pickAndUploadImage(ImageSource.gallery);
                     Navigator.of(context).pop();
@@ -243,8 +245,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     ),
                     child: const Icon(Icons.camera_alt, color: Colors.blue),
                   ),
-                  title: const Text('Chụp ảnh mới bằng camera',
-                      style: TextStyle(fontWeight: FontWeight.w500)),
+                  title: Text(context.l10n.takePhotoCamera,
+                      style: const TextStyle(fontWeight: FontWeight.w500)),
                   onTap: () {
                     _pickAndUploadImage(ImageSource.camera);
                     Navigator.of(context).pop();
@@ -288,18 +290,18 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           });
           _saveToLocalCache({'image': serverPath});
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Cập nhật ảnh đại diện thành công!'),
+            SnackBar(
+              content: Text(context.l10n.avatarUpdateSuccess),
               backgroundColor: kPrimaryColor,
             ),
           );
         } else {
           setState(() => _isLoading = false);
-          _showError('Lỗi cập nhật ảnh vào hồ sơ.');
+          _showError(context.l10n.avatarUpdateError);
         }
       } else {
         setState(() => _isLoading = false);
-        _showError('Lỗi upload ảnh lên server.');
+        _showError(context.l10n.avatarUploadError);
       }
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
@@ -349,12 +351,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Row(
               children: [
-                Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
-                SizedBox(width: 10),
-                Text('Đã cập nhật hồ sơ thành công!'),
+                const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Text(context.l10n.profileUpdateSuccess),
               ],
             ),
             backgroundColor: kPrimaryColor,
@@ -362,11 +364,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           ),
         );
       } else {
-        _showError('Lỗi cập nhật hồ sơ từ máy chủ.');
+        _showError(context.l10n.profileUpdateError);
       }
     } catch (e) {
       if (mounted) setState(() => _isSaving = false);
-      _showError('Lỗi kết nối: $e');
+      _showError(context.l10n.connectionErrorDetail(e.toString()));
     }
   }
 
@@ -389,20 +391,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     return w / (hMeters * hMeters);
   }
 
-  String get _bmiCategory {
-    final bmi = _calculatedBmi;
-    if (bmi == null) return "Chưa đủ số liệu";
-    if (bmi < 18.5) return "Thiếu cân";
-    if (bmi < 24.9) return "Cân đối";
-    if (bmi < 29.9) return "Thừa cân";
-    return "Cần giảm cân";
+  String _getBmiCategory(BuildContext context) {
+    return DomainLocalizer.bmiFromValue(context, _calculatedBmi);
   }
 
   Color get _bmiColor {
     final bmi = _calculatedBmi;
     if (bmi == null) return Colors.grey;
     if (bmi < 18.5) return Colors.orange;
-    if (bmi < 24.9) return const Color(0xFF2E7D32);
+    if (bmi < 24.9) return const Color(0xFF059669);
     if (bmi < 29.9) return Colors.orangeAccent;
     return Colors.redAccent;
   }
@@ -428,7 +425,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               onPressed: () => Navigator.of(context).pop(_isDataChanged),
             ),
             title: Text(
-              'Hồ sơ cá nhân',
+              context.l10n.personalProfileTitle,
               style: GoogleFonts.interTight(
                 color: kPrimaryText,
                 fontWeight: FontWeight.bold,
@@ -451,14 +448,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           _buildProfileHeroCard(),
                           const SizedBox(height: 20),
 
-                          _buildSectionTitle('Chỉ số cơ thể & Vóc dáng', Icons.accessibility_new_rounded),
+                          _buildSectionTitle(context.l10n.bodyStatsSection, Icons.accessibility_new_rounded),
                           const SizedBox(height: 10),
                           _buildHealthStatCards(),
                           const SizedBox(height: 16),
                           _buildGoalCard(),
                           const SizedBox(height: 20),
 
-                          _buildSectionTitle('Thông tin liên hệ', Icons.badge_outlined),
+                          _buildSectionTitle(context.l10n.contactInfoSection, Icons.badge_outlined),
                           const SizedBox(height: 10),
                           _buildContactCard(),
                           const SizedBox(height: 20),
@@ -466,7 +463,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           if (_userData['healthConditions'].isNotEmpty ||
                               _userData['exclusions'].isNotEmpty ||
                               _userData['ai_recommendations'].isNotEmpty) ...[
-                            _buildSectionTitle('Ghi chú dinh dưỡng & AI', Icons.auto_awesome),
+                            _buildSectionTitle(context.l10n.aiNutritionNotesSection, Icons.auto_awesome),
                             const SizedBox(height: 10),
                             _buildDietaryAndAiCard(),
                             const SizedBox(height: 24),
@@ -506,7 +503,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                             )
                           : const Icon(Icons.check_rounded, size: 20),
                       label: Text(
-                        _isSaving ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ',
+                        _isSaving ? context.l10n.savingLabel : context.l10n.saveProfileChanges,
                         style: GoogleFonts.interTight(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -595,13 +592,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   child: ClipOval(
                     child: _imageFile != null
                         ? Image.file(_imageFile!, fit: BoxFit.cover)
-                        : (imgUrl.isNotEmpty
-                            ? Image.network(
-                                imgUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _defaultAvatar(),
-                              )
-                            : _defaultAvatar()),
+                        : AppNetworkImage(
+                            imageUrl: imgUrl,
+                            width: 96,
+                            height: 96,
+                            fit: BoxFit.cover,
+                            fallbackIcon: Icons.person_rounded,
+                          ),
                   ),
                 ),
                 Positioned(
@@ -649,11 +646,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (gender.isNotEmpty)
-                  _buildTagBadge(gender == 'male' || gender == 'Nam' ? 'Nam ♂' : 'Nữ ♀'),
+                  _buildTagBadge(_formatGenderBadge(context, gender)),
                 if (gender.isNotEmpty && age.isNotEmpty)
                   const SizedBox(width: 8),
                 if (age.isNotEmpty)
-                  _buildTagBadge('$age tuổi'),
+                  _buildTagBadge(context.l10n.ageYears(age)),
               ],
             ),
           ],
@@ -680,11 +677,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     );
   }
 
-  Widget _defaultAvatar() => Container(
-        color: Colors.grey[200],
-        child: Icon(Icons.person, size: 50, color: Colors.grey[400]),
-      );
-
   // --- 3 STAT CARDS: HEIGHT, WEIGHT, BMI ---
   Widget _buildHealthStatCards() {
     final bmi = _calculatedBmi;
@@ -694,7 +686,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         // Chiều cao
         Expanded(
           child: _buildMetricCard(
-            title: "Chiều cao",
+            title: context.l10n.heightLabel,
             valueText: _heightController.text.isNotEmpty ? "${_heightController.text} cm" : "--",
             icon: Icons.height_rounded,
             iconColor: Colors.blueAccent,
@@ -726,7 +718,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         // Cân nặng
         Expanded(
           child: _buildMetricCard(
-            title: "Cân nặng",
+            title: context.l10n.weightLabel,
             valueText: _weightController.text.isNotEmpty ? "${_weightController.text} kg" : "--",
             icon: Icons.monitor_weight_outlined,
             iconColor: Colors.orangeAccent,
@@ -781,9 +773,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   children: [
                     Icon(Icons.speed_rounded, size: 16, color: _bmiColor),
                     const SizedBox(width: 4),
-                    Text(
-                      "Chỉ số BMI",
-                      style: GoogleFonts.inter(fontSize: 12, color: kSecondaryText),
+                    Flexible(
+                      child: Text(
+                        context.l10n.bmiLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(fontSize: 12, color: kSecondaryText),
+                      ),
                     ),
                   ],
                 ),
@@ -804,7 +799,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    _bmiCategory,
+                    _getBmiCategory(context),
                     style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
@@ -884,7 +879,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               const Icon(Icons.flag_rounded, color: kPrimaryColor, size: 18),
               const SizedBox(width: 8),
               Text(
-                "Mục tiêu sức khỏe & Vóc dáng",
+                context.l10n.healthFitnessGoalLabel,
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -899,7 +894,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             items: _goalOptions
                 .map((g) => DropdownMenuItem(
                       value: g,
-                      child: Text(g, style: GoogleFonts.inter(fontSize: 14)),
+                      child: Text(
+                        DomainLocalizer.tagOrOption(context, g),
+                        style: GoogleFonts.inter(fontSize: 14),
+                      ),
                     ))
                 .toList(),
             onChanged: (val) => setState(() => _selectedGoal = val),
@@ -944,7 +942,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           // Tên hiển thị
           TextFormField(
             controller: _nameController,
-            decoration: _buildInputDeco("Họ và tên", Icons.person_outline),
+            decoration: _buildInputDeco(context.l10n.fullNameLabel, Icons.person_outline),
             style: GoogleFonts.inter(color: kPrimaryText, fontSize: 14),
           ),
           const SizedBox(height: 12),
@@ -953,7 +951,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           TextFormField(
             controller: _phoneController,
             keyboardType: TextInputType.phone,
-            decoration: _buildInputDeco("Số điện thoại", Icons.phone_outlined),
+            decoration: _buildInputDeco(context.l10n.phoneLabel, Icons.phone_outlined),
             style: GoogleFonts.inter(color: kPrimaryText, fontSize: 14),
           ),
           const SizedBox(height: 12),
@@ -975,7 +973,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Email đăng nhập",
+                        context.l10n.loginEmailLabel,
                         style: GoogleFonts.inter(fontSize: 11, color: kSecondaryText),
                       ),
                       Text(
@@ -1047,8 +1045,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             _buildInfoRow(
               icon: Icons.health_and_safety_outlined,
               iconColor: Colors.redAccent,
-              title: "Tình trạng sức khỏe",
-              content: _userData['healthConditions'],
+              title: context.l10n.healthConditionLabel,
+              content: DomainLocalizer.multilineOrCommaList(context, _userData['healthConditions']),
             ),
             const Divider(height: 20, color: kAlternateBorder),
           ],
@@ -1056,8 +1054,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             _buildInfoRow(
               icon: Icons.no_food_outlined,
               iconColor: Colors.orange,
-              title: "Dị ứng / Thực phẩm kiêng",
-              content: _userData['exclusions'],
+              title: context.l10n.allergiesAvoidLabel,
+              content: DomainLocalizer.multilineOrCommaList(context, _userData['exclusions']),
             ),
             const Divider(height: 20, color: kAlternateBorder),
           ],
@@ -1065,7 +1063,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             _buildInfoRow(
               icon: Icons.tips_and_updates_outlined,
               iconColor: kPrimaryColor,
-              title: "Lời khuyên cá nhân hóa từ AI",
+              title: context.l10n.aiPersonalizedAdviceLabel,
               content: _userData['ai_recommendations'],
               isHighlight: true,
             ),
@@ -1073,6 +1071,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         ],
       ),
     );
+  }
+
+  String _formatGenderBadge(BuildContext context, String rawGender) {
+    final lower = rawGender.trim().toLowerCase();
+    final label = DomainLocalizer.gender(context, rawGender);
+    if (lower == 'male' || lower == 'nam') return '$label ♂';
+    if (lower == 'female' || lower == 'nữ') return '$label ♀';
+    return label;
   }
 
   Widget _buildInfoRow({

@@ -1,6 +1,7 @@
 import 'package:cooking_recipes_books/features/home/presentation/screens/homepage_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/auth_service.dart';
 // ⚠️ Đảm bảo bạn import đúng file Trang chủ của bạn
 
@@ -32,14 +33,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     // Validation cơ bản
     if (newPass.isEmpty || confirmPass.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Vui lòng nhập đầy đủ thông tin")),
+        SnackBar(content: Text(context.l10n.fillAllFieldsError)),
       );
       return;
     }
 
     if (newPass != confirmPass) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Mật khẩu xác nhận không khớp")),
+        SnackBar(content: Text(context.l10n.confirmPasswordMismatchError)),
       );
       return;
     }
@@ -59,10 +60,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (success) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Đổi mật khẩu thành công! Đang vào trang chủ..."),
+        SnackBar(
+          content: Text(context.l10n.resetPasswordSuccess),
           backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
         ),
       );
 
@@ -76,7 +77,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text("Lỗi hệ thống hoặc OTP hết hạn."),
+          content: Text(context.l10n.resetPasswordError),
           backgroundColor: Colors.red.shade400,
         ),
       );
@@ -86,9 +87,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F4F8),
+      backgroundColor: const Color(0xFFFFFBEB),
       appBar: AppBar(
-        title: Text("Đặt Lại Mật Khẩu", style: GoogleFonts.outfit(color: Colors.black)),
+        title: Text(context.l10n.resetPasswordTitle, style: GoogleFonts.outfit(color: Colors.black)),
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
@@ -101,7 +102,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Thiết lập mật khẩu mới cho tài khoản:",
+                context.l10n.resetPasswordSubtitle,
                 style: GoogleFonts.plusJakartaSans(color: Colors.grey[600]),
               ),
               const SizedBox(height: 5),
@@ -117,7 +118,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 controller: _passController,
                 obscureText: _isObscure,
                 decoration: InputDecoration(
-                  labelText: "Mật khẩu mới",
+                  labelText: context.l10n.newPasswordLabel,
                   filled: true,
                   fillColor: Colors.white,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -134,7 +135,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 controller: _confirmPassController,
                 obscureText: _isObscure,
                 decoration: InputDecoration(
-                  labelText: "Xác nhận mật khẩu",
+                  labelText: context.l10n.confirmPasswordLabel,
                   filled: true,
                   fillColor: Colors.white,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -149,8 +150,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _handleResetPassword,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4FB239),
-                    disabledBackgroundColor: const Color(0xFF4FB239).withOpacity(0.6),
+                    backgroundColor: const Color(0xFF9A3412),
+                    disabledBackgroundColor: const Color(0xFF9A3412).withValues(alpha: 0.6),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 3,
                   ),
@@ -161,7 +162,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
                       : Text(
-                          "Xác Nhận & Đăng Nhập",
+                          context.l10n.confirmAndLoginBtn,
                           style: GoogleFonts.plusJakartaSans(
                               fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                         ),

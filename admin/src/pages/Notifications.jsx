@@ -73,16 +73,16 @@ export default function Notifications() {
       <PageMeta title="Thông báo hệ thống" description="Danh sách thông báo quản trị" />
       <PageBreadcrumb pageTitle="Thông báo" />
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] sm:p-6">
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:p-6">
         <div className="flex flex-col gap-3 pb-4 mb-4 border-b border-gray-100 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setFilter("all")}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${
+              className={`cursor-pointer px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors ${
                 filter === "all"
-                  ? "bg-brand-500 text-white"
-                  : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                  ? "bg-brand-500 text-white shadow-xs"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
               }`}
             >
               Tất cả ({notifications.length})

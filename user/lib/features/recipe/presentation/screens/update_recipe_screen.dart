@@ -4,18 +4,21 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:image_picker/image_picker.dart';
 // 👇 Import Service
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/recipe_service.dart';
+import '../../../auth/presentation/screens/pro_paywall_screen.dart';
+import '../widgets/ingredient_input_row.dart';
 
 // --- ĐỒNG BỘ MÀU SẮC ---
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorAppBar = Color(0xFFFFFFFF);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorBorder = Color(0xFFE0E3E7);
-const Color kColorPrimary = Color(0xFF568C4C);
+const Color kColorBorder = Color(0xFFF2E6E2);
+const Color kColorPrimary = Color(0xFF9A3412);
 const Color kColorSecondary = Color(0xFF45B7D1);
-const Color kColorError = Color(0xFFFF5963);
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorSecondaryText = Color(0xFF57636C);
+const Color kColorError = Color(0xFFDC2626);
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorSecondaryText = Color(0xFF475569);
 
 const Color kChartFat = Color(0xFFFBC02D);
 const Color kChartCarbs = Color(0xFF0288D1);
@@ -41,23 +44,6 @@ class UpdateRecipeScreen extends StatefulWidget {
 
   @override
   State<UpdateRecipeScreen> createState() => _UpdateRecipeScreenState();
-}
-
-class IngredientController {
-  final TextEditingController name;
-  final TextEditingController quantity;
-  final TextEditingController unit;
-
-  IngredientController()
-      : name = TextEditingController(),
-        quantity = TextEditingController(),
-        unit = TextEditingController();
-
-  void dispose() {
-    name.dispose();
-    quantity.dispose();
-    unit.dispose();
-  }
 }
 
 class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
@@ -142,16 +128,16 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
     _selectedDifficulty = widget.recipe['difficulty'] ?? 'Trung bình';
 
     // 6. Fill Nguyên liệu
-    if (widget.recipe['ingredients'] != null) {
-      List<dynamic> oldIngredients = widget.recipe['ingredients'];
-      for (var item in oldIngredients) {
-        _addIngredientRow(
-            name: item['name'] ?? '',
-            quantity: item['quantity']?.toString() ?? '',
-            unit: item['unit'] ?? '');
+    if (widget.recipe['ingredients'] is List) {
+      for (final item in widget.recipe['ingredients'] as List) {
+        if (item is Map) {
+          _ingredientRows
+              .add(IngredientController.fromMap(Map<String, dynamic>.from(item)));
+        }
       }
-    } else {
-      _addIngredientRow();
+    }
+    if (_ingredientRows.isEmpty) {
+      _ingredientRows.add(IngredientController(isVerified: true));
     }
 
     // 7. Fill Dinh dưỡng
@@ -199,14 +185,9 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
     setState(() => _newVideoFile = null);
   }
 
-  void _addIngredientRow(
-      {String name = '', String quantity = '', String unit = ''}) {
+  void _addIngredientRow() {
     setState(() {
-      final newController = IngredientController();
-      newController.name.text = name;
-      newController.quantity.text = quantity;
-      newController.unit.text = unit;
-      _ingredientRows.add(newController);
+      _ingredientRows.add(IngredientController(isVerified: true));
     });
   }
 
@@ -218,20 +199,18 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
   }
 
   Future<void> _analyzeNutrition() async {
-    List<Map<String, dynamic>> ingredientsToSend = [];
-    for (var row in _ingredientRows) {
-      if (row.name.text.isNotEmpty) {
-        ingredientsToSend.add({
-          "name": row.name.text,
-          "quantity": double.tryParse(row.quantity.text) ?? 1,
-          "unit": row.unit.text.isEmpty ? "gram" : row.unit.text,
-        });
-      }
-    }
+    final ingredientsToSend = _ingredientRows
+        .where((row) => row.name.text.isNotEmpty)
+        .map((row) => row.toRecipePayload(
+              includeWeight: false,
+              defaultQuantity: 1,
+              defaultUnit: 'gram',
+            ))
+        .toList();
 
     if (ingredientsToSend.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text("Vui lòng nhập nguyên liệu để phân tích")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.l10n.enterIngredientsToAnalyze)));
       return;
     }
 
@@ -242,14 +221,16 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
       if (result['success'] == true) {
         setState(() => _nutritionData = result['data']);
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Đã cập nhật dinh dưỡng mới!")));
+            SnackBar(content: Text(context.l10n.nutritionUpdatedSuccess)));
       } else {
+        if (!mounted) return;
+        if (await ProPaywallScreen.showIfQuotaExceeded(context, result)) return;
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Lỗi phân tích: ${result['message']}")));
+            SnackBar(content: Text(context.l10n.analyzeFailedError(result['message']?.toString() ?? ''))));
       }
     } catch (e) {
        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Lỗi: $e")));
+            SnackBar(content: Text(context.l10n.errorPrefix(e.toString()))));
     } finally {
        if (mounted) setState(() => _isLoading = false);
     }
@@ -269,9 +250,9 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
         
         if (_newVideoFile != null) {
             // Case 1: Upload video mới
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Đang tải video lên...")));
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.uploadingVideoText)));
             finalVideoPath = await RecipeService.uploadVideo(_newVideoFile!);
-            if (finalVideoPath == null) throw "Lỗi upload video";
+            if (finalVideoPath == null) throw context.l10n.uploadVideoFailedError;
         } else if (_videoUrlController.text.isNotEmpty) {
             // Case 2: Link Youtube mới
             finalVideoPath = _videoUrlController.text;
@@ -286,13 +267,9 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
         }
 
         // 2. Map Ingredients
-        final ingredients = _ingredientRows.map((row) {
-          return {
-            'name': row.name.text,
-            'quantity': double.tryParse(row.quantity.text) ?? 0,
-            'unit': row.unit.text
-          };
-        }).toList();
+        final ingredients = _ingredientRows
+            .map((row) => row.toRecipePayload(includeWeight: false))
+            .toList();
 
         // 3. Map Steps
         List<Map<String, String>> steps = _descriptionController.text
@@ -331,15 +308,15 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
 
         if (result['success'] == true) {
           ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Cập nhật thành công!")));
+              SnackBar(content: Text(context.l10n.updateRecipeSuccess)));
           Navigator.of(context).pop(true);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("Lỗi: ${result['message']}")));
+              SnackBar(content: Text(context.l10n.errorPrefix(result['message']?.toString() ?? ''))));
         }
       } catch (e) {
          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("Lỗi: $e")));
+              SnackBar(content: Text(context.l10n.errorPrefix(e.toString()))));
       } finally {
          if (mounted) setState(() => _isLoading = false);
       }
@@ -357,7 +334,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
           elevation: 0,
           leading: const BackButton(color: kColorPrimaryText),
           title: Text(
-            'Chỉnh sửa công thức',
+            context.l10n.editRecipeTitle,
             style: GoogleFonts.interTight(
                 color: kColorPrimaryText, fontWeight: FontWeight.bold),
           ),
@@ -377,14 +354,14 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                     
                     _buildTextField(
                         controller: _nameController,
-                        label: 'Tên món ăn',
-                        hint: 'Nhập tên món'),
+                        label: context.l10n.dishNameLabel,
+                        hint: context.l10n.enterDishNameHint),
                     const SizedBox(height: 12),
 
                     _buildTextField(
                         controller: _shortDescController,
-                        label: 'Mô tả ngắn',
-                        hint: 'Giới thiệu đôi nét về món ăn này...',
+                        label: context.l10n.shortDescLabel,
+                        hint: context.l10n.shortDescHint,
                         minLines: 2,
                         maxLines: 3,
                         textInputAction: TextInputAction.done),
@@ -395,9 +372,10 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                       children: [
                         Expanded(
                           child: _buildDropdownField(
-                            label: 'Khẩu phần',
+                            label: context.l10n.servings,
                             value: _selectedServings,
                             items: kServingsOptions,
+                            itemLabel: (v) => DomainLocalizer.servingsLabel(context, v),
                             onChanged: (v) =>
                                 setState(() => _selectedServings = v),
                           ),
@@ -405,9 +383,10 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: _buildDropdownField(
-                            label: 'Thời gian',
+                            label: context.l10n.timeFieldLabel,
                             value: _selectedTime,
                             items: kTimeOptions,
+                            itemLabel: (v) => DomainLocalizer.tagOrOption(context, v),
                             onChanged: (v) => setState(() => _selectedTime = v),
                           ),
                         ),
@@ -417,18 +396,19 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                     
                     // ✅ Dropdown Độ khó
                     _buildDropdownField(
-                        label: 'Độ khó',
+                        label: context.l10n.difficultyLabel,
                         value: _selectedDifficulty,
                         items: _difficultyOptions,
+                        itemLabel: (v) => DomainLocalizer.difficulty(context, v),
                         onChanged: (v) => setState(() => _selectedDifficulty = v),
                     ),
 
                     const SizedBox(height: 20),
-                    _buildSectionTitle('Nguyên liệu'),
+                    _buildSectionTitle(context.l10n.ingredients),
                     _buildIngredientList(),
                     TextButton.icon(
                       icon: const Icon(Icons.add, color: kColorPrimary),
-                      label: Text('Thêm dòng',
+                      label: Text(context.l10n.addRowBtn,
                           style: GoogleFonts.inter(
                               color: kColorPrimary,
                               fontWeight: FontWeight.bold)),
@@ -437,15 +417,15 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                     const SizedBox(height: 20),
                     _buildTextField(
                       controller: _descriptionController,
-                      label: 'Các bước làm',
-                      hint: 'Mỗi bước 1 dòng...',
+                      label: context.l10n.stepsEditLabel,
+                      hint: context.l10n.stepsEditHint,
                       minLines: 5,
                       maxLines: null,
                       keyboardType: TextInputType.multiline,
                     ),
                     const SizedBox(height: 20),
 
-                    _buildSectionTitle('Video hướng dẫn'),
+                    _buildSectionTitle(context.l10n.tutorialVideoLabel),
                     // ✅ Widget chọn video
                     _buildVideoSelectionSection(),
 
@@ -461,7 +441,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
             ),
             if (_isLoading)
               Container(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
                 child: const Center(
                     child: CircularProgressIndicator(color: kColorPrimary)),
               )
@@ -479,9 +459,9 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
         _buildVideoPicker(), // Nút chọn file
         const SizedBox(height: 12),
         Center(
-            child: Text("- HOẶC -",
+            child: Text(context.l10n.orSeparator,
                 style:
-                    TextStyle(color: kColorSecondaryText, fontSize: 12))),
+                    const TextStyle(color: kColorSecondaryText, fontSize: 12))),
         const SizedBox(height: 12),
         TextFormField(
           controller: _videoUrlController,
@@ -493,7 +473,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
             }
           },
           decoration: InputDecoration(
-            labelText: 'Link YouTube/TikTok',
+            labelText: context.l10n.youtubeTiktokLinkLabel,
             hintText: 'https://youtube.com/...',
             filled: true,
             fillColor: kColorCard,
@@ -523,7 +503,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
           boxShadow: _newVideoFile != null
               ? [
                   BoxShadow(
-                      color: kColorPrimary.withOpacity(0.1),
+                      color: kColorPrimary.withValues(alpha: 0.1),
                       blurRadius: 4,
                       spreadRadius: 2)
                 ]
@@ -535,7 +515,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: _newVideoFile != null
-                    ? kColorPrimary.withOpacity(0.1)
+                    ? kColorPrimary.withValues(alpha: 0.1)
                     : kColorBackground,
                 shape: BoxShape.circle,
               ),
@@ -556,8 +536,8 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                 children: [
                   Text(
                     _newVideoFile != null
-                        ? 'Đã chọn video mới'
-                        : 'Thay đổi video (Tải lên từ máy)',
+                        ? context.l10n.newVideoSelected
+                        : context.l10n.changeVideoFromDevice,
                     style: GoogleFonts.inter(
                         fontWeight: FontWeight.w600,
                         color: kColorPrimaryText,
@@ -567,7 +547,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                   Text(
                     _newVideoFile != null
                         ? _newVideoFile!.path.split('/').last
-                        : 'Chạm để chọn (Giữ nguyên nếu không chọn)',
+                        : context.l10n.tapSelectVideoKeepOld,
                     style: GoogleFonts.inter(
                         color: kColorSecondaryText, fontSize: 13),
                     maxLines: 1,
@@ -629,36 +609,23 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: _ingredientRows.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, __) => const SizedBox(height: 6),
       itemBuilder: (context, index) {
         final row = _ingredientRows[index];
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-                flex: 5,
-                child: _buildTextField(
-                    controller: row.name, label: 'Tên', hint: '')),
-            const SizedBox(width: 8),
-            Expanded(
-                flex: 2,
-                child: _buildTextField(
-                    controller: row.quantity,
-                    label: 'SL',
-                    hint: '',
-                    keyboardType: TextInputType.number)),
-            const SizedBox(width: 8),
-            Expanded(
-                flex: 2,
-                child: _buildTextField(
-                    controller: row.unit, label: 'Đơn vị', hint: '')),
-            if (_ingredientRows.length > 1)
-              IconButton(
-                icon:
-                    const Icon(Icons.remove_circle_outline, color: kColorError),
-                onPressed: () => _removeIngredientRow(index),
-              )
-          ],
+        return IngredientInputRow(
+          key: ObjectKey(row),
+          controller: row,
+          canDelete: _ingredientRows.length > 1,
+          showWeightField: false,
+          showVerificationError: false,
+          validateNameRequired: true,
+          onChanged: () {},
+          onUnitChanged: (String? newValue) {
+            if (newValue != null) {
+              setState(() => row.unit = newValue);
+            }
+          },
+          onDelete: () => _removeIngredientRow(index),
         );
       },
     );
@@ -690,7 +657,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: kColorBorder)),
       ),
-      validator: (val) => (val == null || val.isEmpty) ? 'Nhập $label' : null,
+      validator: (val) => (val == null || val.isEmpty) ? context.l10n.enterFieldMsg(label) : null,
     );
   }
 
@@ -698,13 +665,16 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
     required String label,
     required String? value,
     required List<String> items,
+    String Function(String)? itemLabel,
     required Function(String?) onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      initialValue: value,
+      initialValue: items.contains(value) ? value : null,
       items: items
           .map((e) => DropdownMenuItem(
-              value: e, child: Text(e, style: const TextStyle(fontSize: 14))))
+              value: e,
+              child: Text(itemLabel != null ? itemLabel(e) : e,
+                  style: const TextStyle(fontSize: 14))))
           .toList(),
       onChanged: onChanged,
       decoration: InputDecoration(
@@ -738,7 +708,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
         OutlinedButton.icon(
           onPressed: _analyzeNutrition,
           icon: const Icon(Icons.analytics_outlined, color: kColorSecondary),
-          label: const Text('Phân tích lại dinh dưỡng (AI)'),
+          label: Text(context.l10n.reanalyzeNutritionBtn),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(double.infinity, 50),
             side: const BorderSide(color: kColorSecondary),
@@ -758,16 +728,16 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Kết quả phân tích',
+                    Text(context.l10n.analysisResultTitle,
                         style: GoogleFonts.inter(
                             fontWeight: FontWeight.bold, fontSize: 16)),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                          color: kColorPrimary.withOpacity(0.1),
+                          color: kColorPrimary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8)),
-                      child: Text('Đang chia cho $servings người',
+                      child: Text(context.l10n.dividedByServings(servings),
                           style: const TextStyle(
                               fontSize: 12,
                               color: kColorPrimary,
@@ -785,7 +755,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                 const SizedBox(height: 8),
 
                 _buildNutritionRow(
-                    'Calories', _nutritionData!['calories'], 'kcal', servings),
+                    context.l10n.calories, _nutritionData!['calories'], 'kcal', servings),
                 _buildNutritionRow(
                     'Protein', _nutritionData!['protein'], 'g', servings),
                 _buildNutritionRow(
@@ -800,16 +770,16 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
                   child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: Text(
-                      'Chi tiết khác (Đường, Muối...)',
+                      context.l10n.otherNutritionDetails,
                       style: GoogleFonts.inter(
                           fontSize: 14,
                           color: kColorPrimary,
                           fontWeight: FontWeight.w600),
                     ),
                     children: [
-                      _buildNutritionRow('Đường',
+                      _buildNutritionRow(context.l10n.sugarLabel,
                           _nutritionData!['sugars'] ?? 0, 'g', servings),
-                      _buildNutritionRow('Muối',
+                      _buildNutritionRow(context.l10n.sodiumLabel,
                           _nutritionData!['sodium'] ?? 0, 'mg', servings),
                     ],
                   ),
@@ -831,13 +801,13 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
           const Expanded(flex: 4, child: Text('')),
           Expanded(
               flex: 3,
-              child: Text('Tổng (Nồi)',
-                  style: TextStyle(color: kColorSecondaryText, fontSize: 12),
+              child: Text(context.l10n.totalPotLabel,
+                  style: const TextStyle(color: kColorSecondaryText, fontSize: 12),
                   textAlign: TextAlign.right)),
           Expanded(
               flex: 3,
-              child: Text('1 Người',
-                  style: TextStyle(
+              child: Text(context.l10n.oneServingLabel,
+                  style: const TextStyle(
                       color: kColorPrimary,
                       fontWeight: FontWeight.bold,
                       fontSize: 12),
@@ -931,7 +901,7 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
             style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 50),
                 side: const BorderSide(color: kColorError)),
-            child: const Text('Hủy', style: TextStyle(color: kColorError)),
+            child: Text(context.l10n.cancel, style: const TextStyle(color: kColorError)),
           ),
         ),
         const SizedBox(width: 12),
@@ -940,8 +910,8 @@ class _UpdateRecipeScreenState extends State<UpdateRecipeScreen> {
             onPressed: _updateRecipe,
             style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 50), backgroundColor: kColorPrimary),
-            child: const Text('Lưu thay đổi',
-                style: TextStyle(
+            child: Text(context.l10n.saveChangesBtn,
+                style: const TextStyle(
                     color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ),

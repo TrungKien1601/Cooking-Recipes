@@ -4,13 +4,7 @@ import UserInfoCard from "../components/UserProfile/UserInfoCard";
 // import UserAddressCard from "../components/UserProfile/UserAddressCard";
 import PageMeta from "../components/common/PageMeta";
 
-import { useLocation } from "react-router";
-
 export default function UserProfiles() {
-  const location = useLocation();
-
-  const profileSettings = location.state?.openSettings;
-
   return (
     <>
       <PageMeta

@@ -51,6 +51,12 @@ const UserProfileService = {
             if (hasActive !== hasBlocked) {
                 matchConditions.push({ 'user.isBlocked': hasBlocked ? true : { $ne: true } });
             }
+
+            const hasPro = filters.includes('pro');
+            const hasFree = filters.includes('free');
+            if (hasPro !== hasFree) {
+                matchConditions.push({ 'user.plan': hasPro ? 'pro' : { $ne: 'pro' } });
+            }
         }
 
         const pipeline = [
@@ -111,6 +117,13 @@ const UserProfileService = {
         const profile = await this.selectProfileById(profileId);
         if (!profile || !profile.user) return null;
         await AdminService.toggleBlockById(profile.user._id, isBlocked, blockedReason);
+        return await UserProfile.findById(profileId).populate('user', '-password').exec();
+    },
+
+    async changeUserPlanById(profileId, plan, resetQuota = false) {
+        const profile = await this.selectProfileById(profileId);
+        if (!profile || !profile.user) return null;
+        await AdminService.changePlanById(profile.user._id, plan, resetQuota);
         return await UserProfile.findById(profileId).populate('user', '-password').exec();
     }
 };

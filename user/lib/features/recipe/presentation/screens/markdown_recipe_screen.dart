@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/recipe_service.dart'; // Import Service
+import '../../../../core/widgets/app_network_image.dart';
 // Import các màn hình khác
 import '../../../home/presentation/screens/homepage_screen.dart';
 import 'add_recipe_screen.dart';
@@ -10,13 +12,13 @@ import '../../../home/presentation/screens/settings_screen.dart';
 import 'blog_screen.dart';
 
 // --- Định nghĩa màu sắc ---
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorPrimary = Color(0xFF568C4C);
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorSecondaryText = Color(0xFF57636C);
-const Color kColorBorder = Color(0xFFE0E3E7);
-const Color kColorError = Color(0xFFFF5963);
+const Color kColorPrimary = Color(0xFF9A3412);
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorSecondaryText = Color(0xFF475569);
+const Color kColorBorder = Color(0xFFF2E6E2);
+const Color kColorError = Color(0xFFDC2626);
 const Color kColorRatingStar = Color(0xFFFFA726);
 const Color kColorOverlay = Color(0x80000000);
 const Color kColorShadow = Color(0x1A000000);
@@ -77,7 +79,7 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
               .removeWhere((recipe) => (recipe['_id'] ?? recipe['id']) == id);
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Đã xóa khỏi danh sách đã lưu")),
+          SnackBar(content: Text(context.l10n.removedFromSavedMsg)),
         );
       }
     } catch (e) {
@@ -130,7 +132,7 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
         onPressed: () => Navigator.pop(context),
       ),
       title: Text(
-        'Bộ Sưu Tập',
+        context.l10n.collectionTitle,
         style: GoogleFonts.interTight(
           color: kColorPrimaryText,
           fontWeight: FontWeight.w600,
@@ -152,7 +154,7 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
       child: TextFormField(
         controller: _searchController,
         decoration: InputDecoration(
-          hintText: 'Tìm công thức đã lưu...',
+          hintText: context.l10n.searchSavedHint,
           hintStyle:
               GoogleFonts.inter(color: kColorSecondaryText, fontSize: 14.0),
           filled: true,
@@ -177,15 +179,15 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.bookmark_border,
-                size: 80.0, color: kColorSecondaryText.withOpacity(0.5)),
+                size: 80.0, color: kColorSecondaryText.withValues(alpha: 0.5)),
             const SizedBox(height: 16.0),
-            Text('Chưa lưu món nào',
+            Text(context.l10n.noSavedRecipesTitle,
                 style: GoogleFonts.interTight(
                     color: kColorPrimaryText,
                     fontSize: 20.0,
                     fontWeight: FontWeight.w600)),
             const SizedBox(height: 8.0),
-            Text('Hãy lưu lại các công thức bạn thích nhé!',
+            Text(context.l10n.noSavedRecipesDesc,
                 style: GoogleFonts.inter(color: kColorSecondaryText)),
           ],
         ),
@@ -211,7 +213,7 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
 
           // Lấy ID chuẩn để BlogScreen dùng gọi API chi tiết
           final String id = recipe['_id'] ?? recipe['id'] ?? '';
-          final String name = recipe['name'] ?? 'Món ăn';
+          final String name = recipe['name'] ?? context.l10n.dishLabelFallback;
 
           // --- XỬ LÝ ẢNH FULL URL ---
           String image = recipe['image'] ?? '';
@@ -224,8 +226,9 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
           }
 
           final String difficulty = recipe['difficulty'] ?? 'Dễ';
-          final int time = recipe['cookTimeMinutes'] ?? recipe['time'] ?? 30;
-          final String details = "$difficulty • $time phút";
+          final dynamic timeVal = recipe['cookTimeMinutes'] ?? recipe['time'] ?? 30;
+          final String details =
+              "${DomainLocalizer.difficulty(context, difficulty)} • ${DomainLocalizer.formatCookTime(context, recipe['cookTimeMinutes'], timeVal)}";
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 16.0),
@@ -291,21 +294,12 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
           children: [
             Stack(
               children: [
-                ClipRRect(
+                AppNetworkImage(
+                  imageUrl: imageUrl,
+                  width: double.infinity,
+                  height: 180.0,
+                  fit: BoxFit.cover,
                   borderRadius: BorderRadius.circular(12.0),
-                  child: Image.network(
-                    imageUrl,
-                    width: double.infinity,
-                    height: 180.0,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: double.infinity,
-                      height: 180.0,
-                      color: kColorBorder,
-                      child: const Icon(Icons.broken_image,
-                          color: kColorSecondaryText),
-                    ),
-                  ),
                 ),
                 // Nút Xóa (Thùng rác)
                 Align(
@@ -344,7 +338,7 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
                       const Icon(Icons.bookmark,
                           color: kColorPrimary, size: 16.0),
                       const SizedBox(width: 4.0),
-                      Text("Đã lưu",
+                      Text(context.l10n.savedBadge,
                           style: GoogleFonts.inter(
                               color: kColorPrimary,
                               fontSize: 12.0,
@@ -401,13 +395,13 @@ class _MarkdownRecipeScreenState extends State<MarkdownRecipeScreen> {
             break;
         }
       },
-      items: const <BottomNavigationBarItem>[
-        BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-        BottomNavigationBarItem(icon: Icon(Icons.book), label: 'My Recipe'),
+      items: <BottomNavigationBarItem>[
+        BottomNavigationBarItem(icon: const Icon(Icons.home), label: context.l10n.home),
+        BottomNavigationBarItem(icon: const Icon(Icons.book), label: context.l10n.myRecipesTab),
         BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle_outline), label: 'Plus'),
-        BottomNavigationBarItem(icon: Icon(Icons.kitchen), label: 'Pantry'),
-        BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Setting'),
+            icon: const Icon(Icons.add_circle_outline), label: context.l10n.plusTab),
+        BottomNavigationBarItem(icon: const Icon(Icons.kitchen), label: context.l10n.pantry),
+        BottomNavigationBarItem(icon: const Icon(Icons.settings), label: context.l10n.settings),
       ],
     );
   }

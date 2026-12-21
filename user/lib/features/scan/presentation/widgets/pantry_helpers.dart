@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/util_service.dart';
 
 class PantryColors {
   PantryColors._();
 
-  static const Color kPrimaryColor = Color(0xFF568C4C);
-  static const Color kColorSecondaryText = Color(0xFF57636C);
+  static const Color kPrimaryColor = Color(0xFF9A3412);
+  static const Color kColorSecondaryText = Color(0xFF475569);
   static const Color kCardColor = Color(0xFF222232);
-  static const Color kBgColor = Color(0xFFF5F7FA);
-  static const Color errorColor = Color(0xFFFF5963);
+  static const Color kBgColor = Color(0xFFFFFBEB);
+  static const Color errorColor = Color(0xFFDC2626);
 }
 
 class ImageSearchHelper {
@@ -19,7 +20,7 @@ class ImageSearchHelper {
 
     String? serverImage;
     try {
-      serverImage = await UtilService.searchImage("$query món ăn");
+      serverImage = await UtilService.searchImage(query);
     } catch (_) {}
 
     if (serverImage != null && serverImage.isNotEmpty) {
@@ -27,13 +28,7 @@ class ImageSearchHelper {
       return serverImage;
     }
 
-    final String prompt =
-        "delicious $query cooked dish, professional food photography, cinematic lighting, 8k";
-    final String fallback =
-        "https://image.pollinations.ai/prompt/${Uri.encodeComponent(prompt)}";
-
-    _cache[query] = fallback;
-    return fallback;
+    return '';
   }
 }
 
@@ -74,10 +69,19 @@ class PantryHelper {
           : Colors.green.shade700;
 
   static String getStatusText(DateTime date) {
+    final l10n = AppL10n.current;
     final diff = date.difference(DateTime.now()).inDays;
     return diff < 0
-        ? "Đã hết hạn"
-        : (diff == 0 ? "Hết hạn hôm nay" : "Còn $diff ngày");
+        ? l10n.expiredStatus
+        : (diff == 0 ? l10n.expiresTodayStatus : l10n.daysLeftStatus(diff));
+  }
+
+  static String localizedStatusText(BuildContext context, DateTime date) {
+    final l10n = context.l10n;
+    final diff = date.difference(DateTime.now()).inDays;
+    return diff < 0
+        ? l10n.expiredStatus
+        : (diff == 0 ? l10n.expiresTodayStatus : l10n.daysLeftStatus(diff));
   }
 }
 

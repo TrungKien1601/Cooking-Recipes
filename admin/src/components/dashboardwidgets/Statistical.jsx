@@ -53,83 +53,105 @@ export default function Statiscal({ stats: propStats, loading: propLoading }) {
   const aiRecipeCount = stats.sourceBreakdown?.ai || 0;
   const pendingCount = stats.pendingRecipesCount || 0;
 
+  const cards = [
+    {
+      key: "users",
+      label: t("totalUsers"),
+      value: stats.users || 0,
+      icon: <GroupIcon className="size-6" />,
+      iconWrap: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+      accentBar: "bg-blue-500/70",
+      valueClass: "text-gray-900 dark:text-white",
+    },
+    {
+      key: "recipes",
+      label: t("totalRecipes"),
+      value: stats.recipes || 0,
+      icon: <RecipeIcon className="size-6" />,
+      iconWrap: "bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300",
+      accentBar: "bg-brand-500",
+      valueClass: "text-gray-900 dark:text-white",
+      meta: !loading && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-white/10 dark:text-gray-200 tabular-nums">
+            User: {userRecipeCount}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:bg-brand-500/20 dark:text-brand-300 tabular-nums">
+            AI: {aiRecipeCount}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: "pending",
+      label: t("pendingModeration"),
+      value: pendingCount,
+      icon: <TimeIcon className="size-6" />,
+      iconWrap:
+        pendingCount > 0
+          ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+          : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300",
+      accentBar: pendingCount > 0 ? "bg-orange-500" : "bg-gray-300 dark:bg-gray-700",
+      valueClass:
+        pendingCount > 0
+          ? "text-orange-700 dark:text-orange-300"
+          : "text-gray-900 dark:text-white",
+      badge: pendingCount > 0 && !loading && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700 dark:bg-orange-500/20 dark:text-orange-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-orange-500" aria-hidden="true" />
+          {pendingCount}
+        </span>
+      ),
+    },
+    {
+      key: "ingredients",
+      label: t("totalIngredients"),
+      value: stats.ingredients || 0,
+      icon: <BoxIconLine className="size-6" />,
+      iconWrap: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+      accentBar: "bg-emerald-500/80",
+      valueClass: "text-gray-900 dark:text-white",
+    },
+  ];
+
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6">
-        <div className="flex items-center justify-center w-12 h-12 bg-blue-50 text-blue-600 rounded-xl dark:bg-blue-500/10 dark:text-blue-400">
-          <GroupIcon className="size-6" />
-        </div>
-
-        <div className="flex items-end justify-between mt-5">
-          <div>
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              {t("totalUsers")}
-            </span>
-            <h4 className="mt-2 font-bold text-gray-800 text-title-sm dark:text-white/90">
-              {loading ? "..." : (stats.users || 0).toLocaleString(numberLocale)}
-            </h4>
+      {cards.map((card) => (
+        <div
+          key={card.key}
+          className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-sm motion-reduce:transform-none dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-700 md:p-6"
+        >
+          <span
+            className={`absolute inset-x-0 top-0 h-1 ${card.accentBar}`}
+            aria-hidden="true"
+          />
+          <div className="flex items-start justify-between">
+            <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${card.iconWrap}`}>
+              {card.icon}
+            </div>
+            {card.badge}
           </div>
-        </div>
-      </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6">
-        <div className="flex items-center justify-center w-12 h-12 bg-green-50 text-green-600 rounded-xl dark:bg-green-500/10 dark:text-green-400">
-          <RecipeIcon className="size-6" />
-        </div>
-        <div className="flex items-end justify-between mt-5">
-          <div>
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              {t("totalRecipes")}
+          <div className="mt-5">
+            <span className="text-sm font-medium text-gray-600 dark:text-gray-300">
+              {card.label}
             </span>
-            <h4 className="mt-2 font-bold text-gray-800 text-title-sm dark:text-white/90">
-              {loading ? "..." : (stats.recipes || 0).toLocaleString(numberLocale)}
-            </h4>
-            {!loading && (
-              <p className="mt-1 text-xs text-gray-400">
-                User: {userRecipeCount} • AI: {aiRecipeCount}
-              </p>
+            {loading ? (
+              <div
+                className="mt-2 h-8 w-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700"
+                role="status"
+                aria-busy="true"
+                aria-label={t("loadingData")}
+              />
+            ) : (
+              <h4 className={`mt-1.5 text-title-sm font-bold tabular-nums ${card.valueClass}`}>
+                {card.value.toLocaleString(numberLocale)}
+              </h4>
             )}
+            {card.meta}
           </div>
         </div>
-      </div>
-
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6">
-        <div className={`flex items-center justify-center w-12 h-12 rounded-xl ${
-          pendingCount > 0
-            ? "bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400"
-            : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-        }`}>
-          <TimeIcon className="size-6" />
-        </div>
-        <div className="flex items-end justify-between mt-5">
-          <div>
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              {t("pendingModeration")}
-            </span>
-            <h4 className={`mt-2 font-bold text-title-sm ${
-              pendingCount > 0 ? "text-orange-600 dark:text-orange-400" : "text-gray-800 dark:text-white/90"
-            }`}>
-              {loading ? "..." : pendingCount.toLocaleString(numberLocale)}
-            </h4>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6">
-        <div className="flex items-center justify-center w-12 h-12 bg-purple-50 text-purple-600 rounded-xl dark:bg-purple-500/10 dark:text-purple-400">
-          <BoxIconLine className="size-6" />
-        </div>
-        <div className="flex items-end justify-between mt-5">
-          <div>
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              {t("totalIngredients")}
-            </span>
-            <h4 className="mt-2 font-bold text-gray-800 text-title-sm dark:text-white/90">
-              {loading ? "..." : (stats.ingredients || 0).toLocaleString(numberLocale)}
-            </h4>
-          </div>
-        </div>
-      </div>
+      ))}
     </div>
   );
 }

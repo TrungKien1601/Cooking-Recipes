@@ -47,7 +47,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
-# Environment secrets (keep .env.example tracked)
+# Environment secrets
 .env
 .env.*
-!.env.example

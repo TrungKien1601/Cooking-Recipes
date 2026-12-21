@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import 'pantry_helpers.dart';
 
 class PantryItemTile extends StatelessWidget {
@@ -28,20 +29,21 @@ class PantryItemTile extends StatelessWidget {
     final Color cardColor = PantryHelper.getExpirationColor(expDate);
     final Color statusColor = PantryHelper.getTextColor(expDate);
 
-    final String name = item['name'] ?? "Món không tên";
+    final String name = item['name'] ?? context.l10n.unnamedItem;
     final double weight = double.tryParse(item['weight']?.toString() ?? '0') ?? 0;
     final double quantity = double.tryParse(item['quantity']?.toString() ?? '0') ?? 0;
     final String unit = item['unit'] ?? "cái";
 
     final bool isLiquid = [
-      'nước', 'sữa', 'dầu', 'mắm', 'bia', 'rượu', 'canh', 'súp', 'lít', 'ml', 'l'
+      'nước', 'sữa', 'dầu', 'mắm', 'bia', 'rượu', 'canh', 'súp', 'lít', 'ml', 'l',
+      'water', 'milk', 'oil', 'sauce', 'juice', 'soup', 'broth'
     ].any((k) => name.toLowerCase().contains(k));
     final String subUnit = isLiquid ? "ml" : "g";
 
     final bool isStandardUnit =
         ['kg', 'g', 'gram', 'ml', 'l', 'lít', 'lit'].contains(unit.toLowerCase());
 
-    final String mainQuantityText = "${_fmt(quantity)} $unit";
+    final String mainQuantityText = "${_fmt(quantity)} ${DomainLocalizer.unit(context, unit)}";
     String subWeightText = "";
 
     if (weight > 1 && !isStandardUnit) {
@@ -183,7 +185,7 @@ class PantryItemTile extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          PantryHelper.getStatusText(expDate),
+                          PantryHelper.localizedStatusText(context, expDate),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,

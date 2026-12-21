@@ -1,15 +1,16 @@
 const { GoogleGenAI, Type } = require('@google/genai');
-require('dotenv').config();
 
 // =========================================================================
 // CẤU HÌNH GEMINI AI TẬP TRUNG (SDK CHÍNH THỨC @google/genai)
 // =========================================================================
 // - Model chính mặc định: gemini-3.8-flash (có thể ghi đè qua biến GEMINI_MODEL trong .env)
-// - Model dự phòng (Auto-Fallback): gemini-3.5-flash-lite khi Free Tier chạm giới hạn 429 hoặc quá tải
+// - Model dự phòng (Auto-Fallback): gemini-3.5-flash-lite khi chạm giới hạn 429 hoặc quá tải
 // =========================================================================
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.5-flash-lite';
+const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
+const DEFAULT_TIMEOUT_MS = 30000;
 
 let cachedClient = null;
 let cachedApiKey = null;
@@ -55,6 +56,25 @@ const normalizeContents = (contents) => {
 };
 
 /**
+ * Parse JSON an toàn từ text trả về của model (bóc fence markdown nếu có)
+ */
+const parseJsonResponse = (text, fallback = null) => {
+    if (!text || typeof text !== 'string') return fallback;
+    try {
+        return JSON.parse(text);
+    } catch {
+        try {
+            const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+            const raw = fenced ? fenced[1] : (text.match(/[\{\[][\s\S]*[\}\]]/) || [])[0];
+            if (!raw) return fallback;
+            return JSON.parse(raw);
+        } catch {
+            return fallback;
+        }
+    }
+};
+
+/**
  * Kiểm tra xem lỗi có nên kích hoạt fallback sang model nhẹ hơn hay không
  */
 const shouldFallbackToLite = (error) => {
@@ -70,17 +90,23 @@ const shouldFallbackToLite = (error) => {
         msg.includes('resource_exhausted') ||
         msg.includes('overloaded') ||
         msg.includes('unavailable') ||
-        msg.includes('not found')
+        msg.includes('not found') ||
+        msg.includes('abort') ||
+        msg.includes('timeout')
     );
 };
 
 /**
- * Gọi Gemini Structured Output (trả JSON theo responseSchema) kèm Auto-Fallback khi gặp lỗi 429/quá tải.
+ * Gọi Gemini Structured Output (trả JSON theo responseSchema) kèm systemInstruction,
+ * giới hạn token/timeout và Auto-Fallback khi gặp lỗi 429/quá tải/timeout.
  */
 const generateStructuredContent = async ({
     contents,
     responseSchema,
+    systemInstruction,
     temperature = 0.2,
+    maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
     model = PRIMARY_MODEL,
     fallbackModel = FALLBACK_MODEL,
 }) => {
@@ -88,16 +114,28 @@ const generateStructuredContent = async ({
     const normalizedContents = normalizeContents(contents);
 
     const callModel = async (targetModel) => {
-        const response = await ai.models.generateContent({
-            model: targetModel,
-            contents: normalizedContents,
-            config: {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            const config = {
                 responseMimeType: 'application/json',
                 responseSchema,
                 temperature,
-            },
-        });
-        return response.text;
+                maxOutputTokens,
+                abortSignal: controller.signal,
+            };
+            if (systemInstruction) {
+                config.systemInstruction = systemInstruction;
+            }
+            const response = await ai.models.generateContent({
+                model: targetModel,
+                contents: normalizedContents,
+                config,
+            });
+            return response.text;
+        } finally {
+            clearTimeout(timer);
+        }
     };
 
     try {
@@ -117,6 +155,10 @@ module.exports = {
     Type,
     PRIMARY_MODEL,
     FALLBACK_MODEL,
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    DEFAULT_TIMEOUT_MS,
     getGeminiClient,
+    parseJsonResponse,
+    shouldFallbackToLite,
     generateStructuredContent,
 };

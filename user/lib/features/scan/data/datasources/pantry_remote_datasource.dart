@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_response.dart';
 import '../models/pantry_item_model.dart';
@@ -40,7 +41,7 @@ class PantryRemoteDataSource {
         } else if (data is Map<String, dynamic>) {
           return PantryItemModel.fromJson(data);
         }
-        throw Exception('Dữ liệu không hợp lệ');
+        throw Exception(AppL10n.current.errInvalidData);
       },
     );
   }
@@ -56,7 +57,7 @@ class PantryRemoteDataSource {
         } else if (resData is Map<String, dynamic>) {
           return PantryItemModel.fromJson(resData);
         }
-        throw Exception('Dữ liệu không hợp lệ');
+        throw Exception(AppL10n.current.errInvalidData);
       },
     );
   }

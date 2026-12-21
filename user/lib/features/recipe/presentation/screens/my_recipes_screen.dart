@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/widgets/app_empty_state.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../core/services/recipe_service.dart';
 import 'blog_screen.dart';
@@ -74,7 +76,7 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F4F8),
+      backgroundColor: const Color(0xFFFFFBEB),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -87,7 +89,7 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
                 onPressed: () => Navigator.pop(context),
               ),
         title: Text(
-          'Công thức của tôi',
+          context.l10n.myRecipesTitle,
           style: GoogleFonts.inter(
             color: Colors.black,
             fontWeight: FontWeight.bold,
@@ -97,7 +99,7 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
         actions: [
           IconButton(
             icon:
-                const Icon(Icons.add_circle_outline, color: Color(0xFF568C4C)),
+                const Icon(Icons.add_circle_outline, color: Color(0xFF9A3412)),
             onPressed: () async {
               // Chuyển sang trang thêm và đợi kết quả
               final result = await Navigator.push(
@@ -122,10 +124,9 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
           : _myRecipes.isEmpty
               ? AppEmptyState(
                   icon: Icons.menu_book_rounded,
-                  title: "Bạn chưa có công thức nào",
-                  description:
-                      "Hãy chia sẻ công thức nấu ăn tâm đắc của bạn với cộng đồng nhé!",
-                  buttonText: "Tạo công thức ngay",
+                  title: context.l10n.noMyRecipesTitle,
+                  description: context.l10n.noMyRecipesDesc,
+                  buttonText: context.l10n.createRecipeNowBtn,
                   onButtonPressed: () async {
                     final result = await Navigator.push(
                       context,
@@ -151,7 +152,7 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
   }
 
   Widget _buildRecipeCard(dynamic recipe) {
-    String title = recipe['name'] ?? "Chưa đặt tên";
+    String title = recipe['name'] ?? context.l10n.untitledDish;
     String id = recipe['_id'];
 
     // Xử lý ảnh: Nếu là path upload (không phải http) thì nối thêm domain
@@ -164,11 +165,10 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
       }
     }
 
-    String time = recipe['cookTimeMinutes'] != null
-        ? "${recipe['cookTimeMinutes']} phút"
-        : "30 phút";
+    String time = DomainLocalizer.formatCookTime(
+        context, recipe['cookTimeMinutes'], recipe['time']);
 
-    // Trạng thái bài viết
+    // Trạng thái bài viết (Canonical từ Backend: Chờ duyệt | Đã duyệt | Từ chối)
     String status = recipe['status'] ?? "Chờ duyệt";
 
     return GestureDetector(
@@ -208,22 +208,14 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
         child: Row(
           children: [
             // Ảnh món ăn
-            ClipRRect(
+            AppNetworkImage(
+              imageUrl: imageUrl,
+              width: 120,
+              height: 120,
+              fit: BoxFit.cover,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(16),
                 bottomLeft: Radius.circular(16),
-              ),
-              child: Image.network(
-                imageUrl,
-                width: 120,
-                height: 120,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  width: 120,
-                  height: 120,
-                  color: Colors.grey[200],
-                  child: const Icon(Icons.broken_image, color: Colors.grey),
-                ),
               ),
             ),
             // Thông tin
@@ -247,7 +239,7 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            status,
+                            DomainLocalizer.recipeStatus(context, status),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
@@ -279,28 +271,28 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
                               if (result == true) {
                                 _fetchMyRecipes();
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text("Đã cập nhật bài viết")),
+                                  SnackBar(
+                                      content: Text(context.l10n.recipeUpdatedMsg)),
                                 );
                               }
                             }
                           },
                           itemBuilder: (BuildContext context) =>
                               <PopupMenuEntry<String>>[
-                            const PopupMenuItem<String>(
+                            PopupMenuItem<String>(
                               value: 'edit',
                               child: Row(children: [
-                                Icon(Icons.edit, size: 16),
-                                SizedBox(width: 8),
-                                Text('Sửa')
+                                const Icon(Icons.edit, size: 16),
+                                const SizedBox(width: 8),
+                                Text(context.l10n.editAction)
                               ]),
                             ),
-                            const PopupMenuItem<String>(
+                            PopupMenuItem<String>(
                               value: 'delete',
                               child: Row(children: [
-                                Icon(Icons.delete, color: Colors.red, size: 16),
-                                SizedBox(width: 8),
-                                Text('Xóa', style: TextStyle(color: Colors.red))
+                                const Icon(Icons.delete, color: Colors.red, size: 16),
+                                const SizedBox(width: 8),
+                                Text(context.l10n.delete, style: const TextStyle(color: Colors.red))
                               ]),
                             ),
                           ],
@@ -315,7 +307,7 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF15161E),
+                        color: const Color(0xFF0F172A),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -344,15 +336,15 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Xác nhận xóa"),
-        content: const Text("Bạn có chắc muốn xóa công thức này không?"),
+        title: Text(context.l10n.confirmDeleteTitle),
+        content: Text(context.l10n.confirmDeleteRecipeMsg),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text("Hủy")),
+              child: Text(context.l10n.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Xóa", style: TextStyle(color: Colors.red)),
+            child: Text(context.l10n.delete, style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -366,11 +358,11 @@ class _MyRecipeScreenState extends State<MyRecipeScreen> {
         setState(() => _isLoading = false);
         if (result['success'] == true) {
           ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text("Đã xóa thành công")));
+              .showSnackBar(SnackBar(content: Text(context.l10n.errDeleteSuccess)));
           _fetchMyRecipes(); // Load lại danh sách
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("Lỗi: ${result['message']}")));
+              SnackBar(content: Text(context.l10n.errorPrefix(result['message']?.toString() ?? ''))));
         }
       }
     }

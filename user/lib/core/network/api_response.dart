@@ -4,12 +4,14 @@ class ApiResponse<T> {
   final String message;
   final T? data;
   final int? statusCode;
+  final Map<String, dynamic>? rawJson;
 
   const ApiResponse({
     required this.success,
     required this.message,
     this.data,
     this.statusCode,
+    this.rawJson,
   });
 
   factory ApiResponse.fromJson(
@@ -26,6 +28,7 @@ class ApiResponse<T> {
       message: message,
       data: (rawData != null && fromJsonT != null) ? fromJsonT(rawData) : rawData as T?,
       statusCode: statusCode,
+      rawJson: json,
     );
   }
 

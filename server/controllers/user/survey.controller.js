@@ -8,6 +8,15 @@ const getUserId = (req) => req.decoded?._id || req.user?._id || req.user?.id;
 const handleError = (res, error) => {
     console.error("❌ Survey Controller Error:", error);
 
+    if (error.statusCode === 402 || error.code === 'AI_QUOTA_EXCEEDED') {
+        return res.status(402).json({
+            success: false,
+            code: error.code || 'AI_QUOTA_EXCEEDED',
+            message: error.message,
+            quota: error.quota
+        });
+    }
+
     let statusCode = 500;
     const msg = error.message || "Lỗi hệ thống";
 
@@ -26,7 +35,8 @@ const handleError = (res, error) => {
 const surveyController = {
     getSurveyOptions: async (req, res) => {
         try {
-            const groupedOptions = await SurveyService.getSurveyOptions();
+            const lang = resolveLang(req);
+            const groupedOptions = await SurveyService.getSurveyOptions(lang);
             
             const data = groupedOptions || {
                 healthConditions: [], habits: [], goals: [], diets: [], exclusions: []
@@ -46,7 +56,7 @@ const surveyController = {
             const userId = getUserId(req);
             if (!userId) throw new Error("Unauthorized: Phiên đăng nhập hết hạn.");
             console.log(`📥 User ${userId} đang submit Survey...`);
-            let { weight, height, age, gender, goal, habits, diets, food_restrictions, exclusions, healthConditions } = req.body;
+            let { weight, height, age, gender, goal, habits, diets, preferredCuisines, food_restrictions, exclusions, healthConditions } = req.body;
 
             // Check required fields
             if (!weight || !height || !age || !gender || !goal) {
@@ -76,6 +86,7 @@ const surveyController = {
                 food_restrictions: food_restrictions ? food_restrictions.toString().trim() : "",
                 habits: Array.isArray(habits) ? habits : [],
                 diets: Array.isArray(diets) ? diets : [],
+                preferredCuisines: Array.isArray(preferredCuisines) ? preferredCuisines : [],
                 
                 // Nếu không có dòng này, Service sẽ nhận undefined và lọc không chuẩn
                 exclusions: Array.isArray(exclusions) ? exclusions : [], 

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 // --- Định nghĩa màu sắc (trích xuất từ theme) ---
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorPrimary = Color(0xFF568C4C); // Màu xanh lá chính
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorSecondaryText = Color(0xFF57636C);
-const Color kColorBorder = Color(0xFFE0E3E7);
+const Color kColorPrimary = Color(0xFF9A3412); // Màu xanh lá chính
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorSecondaryText = Color(0xFF475569);
+const Color kColorBorder = Color(0xFFF2E6E2);
 const Color kColorInfo = Colors.white;
 
 class PrivacyPolicyScreen extends StatelessWidget {
@@ -33,7 +34,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24.0),
                     child: Text(
-                      'Privacy Policy',
+                      context.l10n.privacyPolicy,
                       style: GoogleFonts.interTight(
                         color: kColorPrimaryText,
                         fontSize: 28.0, // displaySmall
@@ -44,7 +45,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 32.0),
                     child: Text(
-                      'Last updated: December 15, 2024',
+                      context.l10n.privacyLastUpdated,
                       style: GoogleFonts.inter(
                         color: kColorSecondaryText,
                         fontSize: 14.0, // labelMedium
@@ -65,44 +66,36 @@ class PrivacyPolicyScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildSection(
-                            title: 'Information We Collect',
-                            body:
-                                'We collect information you provide directly to us, such as when you create an account, update your profile, or otherwise communicate with us.',
+                            title: context.l10n.privacyS1Title,
+                            body: context.l10n.privacyS1Body,
                           ),
                           _buildSection(
-                            title: 'How We Use Your Information',
-                            body:
-                                'We use the information we collect to provide, maintain, and improve our services, including to process transactions and send you related information.',
+                            title: context.l10n.privacyS2Title,
+                            body: context.l10n.privacyS2Body,
                           ),
                           _buildSection(
-                            title: 'Information Sharing',
-                            body:
-                                'We do not sell, trade, or otherwise transfer to outside parties your Personally Identifiable Information unless we provide users with advance notice.',
+                            title: context.l10n.privacyS3Title,
+                            body: context.l10n.privacyS3Body,
                           ),
                           _buildSection(
-                            title: 'Data Security',
-                            body:
-                                'We implement appropriate technical and organizational measures to protect the security of your personal information against accidental or unlawful destruction, loss, or alteration.',
+                            title: context.l10n.privacyS4Title,
+                            body: context.l10n.privacyS4Body,
                           ),
                           _buildSection(
-                            title: 'Your Rights',
-                            body:
-                                'You have the right to access, update, or delete the information we have on you. You can also object to processing, request restriction of processing, and request data portability.',
+                            title: context.l10n.privacyS5Title,
+                            body: context.l10n.privacyS5Body,
                           ),
                           _buildSection(
-                            title: 'Cookies and Tracking',
-                            body:
-                                'We use cookies and similar tracking technologies to track activity on our service and hold certain information. You can instruct your browser to refuse all cookies.',
+                            title: context.l10n.privacyS6Title,
+                            body: context.l10n.privacyS6Body,
                           ),
                           _buildSection(
-                            title: 'Children\'s Privacy',
-                            body:
-                                'Our services are not intended for anyone under the age of 13 ("Children"). We do not knowingly collect personal identifiable information from children under 13.',
+                            title: context.l10n.privacyS7Title,
+                            body: context.l10n.privacyS7Body,
                           ),
                           _buildSection(
-                            title: 'Changes to This Policy',
-                            body:
-                                'We may update this privacy policy from time to time. We will notify you of any changes by posting the new privacy policy on this page and updating the "Last updated" date.',
+                            title: context.l10n.privacyS8Title,
+                            body: context.l10n.privacyS8Body,
                           ),
                           // Phần Contact Us (có style khác)
                           _buildContactSection(context),
@@ -176,7 +169,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         const Divider(color: kColorBorder, height: 1.0, thickness: 1.0),
         const SizedBox(height: 24.0),
         Text(
-          'Contact Us',
+          context.l10n.contactUs,
           style: GoogleFonts.interTight(
             color: kColorPrimaryText,
             fontWeight: FontWeight.w600,
@@ -185,7 +178,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12.0),
         Text(
-          'If you have any questions about this Privacy Policy, please contact us:',
+          context.l10n.privacyContactIntro,
           style: GoogleFonts.inter(
             color: kColorSecondaryText,
             fontSize: 14.0, // bodyMedium
@@ -194,7 +187,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16.0),
         _buildContactRow(
-            icon: Icons.email_outlined, text: 'privacy@company.com'),
+            icon: Icons.email_outlined, text: 'support@cookingrecipes.app'),
         const SizedBox(height: 8.0),
         _buildContactRow(
             icon: Icons.phone_outlined, text: '+1 (555) 123-4567'),

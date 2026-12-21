@@ -27,9 +27,17 @@ const userProfileSchema = new mongoose.Schema({
         type: [String], 
         default: [] 
     },
+  allergies: {
+        type: [String],
+        default: []
+    },
   
   goal: { type: String },
   diets: [{ type: String }], 
+  preferredCuisines: {
+    type: [String],
+    default: []
+  },
   
   nutritionTargets: { type: Object }, 
   

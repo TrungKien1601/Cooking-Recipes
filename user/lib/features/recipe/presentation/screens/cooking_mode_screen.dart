@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/utils/cooking_time_helper.dart';
 import '../../../../core/widgets/cooking_timer_sheet.dart';
 
@@ -27,7 +28,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   int _currentPage = 0;
   final Set<int> _completedSteps = {};
 
-  static const Color primaryColor = Color(0xFF568C4C);
+  static const Color primaryColor = Color(0xFF9A3412);
 
   @override
   void initState() {
@@ -88,22 +89,22 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              "Món ăn đã hoàn thành!",
+              context.l10n.dishCompletedTitle,
               textAlign: TextAlign.center,
               style: GoogleFonts.interTight(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF15161E),
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 10),
             Text(
-              "Chúc mừng bạn đã hoàn tất \"${widget.recipeTitle}\". Chúc bạn có một bữa ăn ngon miệng và ấm cúng!",
+              context.l10n.dishCompletedDesc(widget.recipeTitle),
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 14,
                 height: 1.5,
-                color: const Color(0xFF57636C),
+                color: const Color(0xFF475569),
               ),
             ),
             const SizedBox(height: 24),
@@ -123,7 +124,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   ),
                 ),
                 child: Text(
-                  "Trở về công thức",
+                  context.l10n.backToRecipeBtn,
                   style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -170,11 +171,11 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "Nguyên liệu cần dùng",
+                    context.l10n.neededIngredientsTitle,
                     style: GoogleFonts.interTight(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF15161E),
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                   IconButton(
@@ -188,7 +189,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                 child: widget.ingredients.isEmpty
                     ? Center(
                         child: Text(
-                          "Chưa có thông tin nguyên liệu",
+                          context.l10n.noIngredientsInfo,
                           style: GoogleFonts.inter(color: Colors.grey),
                         ),
                       )
@@ -213,7 +214,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                     style: GoogleFonts.inter(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF15161E),
+                                      color: const Color(0xFF0F172A),
                                     ),
                                   ),
                                 ),
@@ -222,7 +223,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                     amount,
                                     style: GoogleFonts.inter(
                                       fontSize: 14,
-                                      color: const Color(0xFF57636C),
+                                      color: const Color(0xFF475569),
                                     ),
                                   ),
                               ],
@@ -244,27 +245,27 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     final double progress = totalSteps > 0 ? (_currentPage + 1) / totalSteps : 1.0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF9),
+      backgroundColor: const Color(0xFFF8F2F0),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Color(0xFF15161E)),
+          icon: const Icon(Icons.close, color: Color(0xFF0F172A)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              "Chế độ Nấu ăn",
+              context.l10n.cookingModeTitle,
               style: GoogleFonts.interTight(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF15161E),
+                color: const Color(0xFF0F172A),
               ),
             ),
             Text(
-              "Bước ${_currentPage + 1} / $totalSteps",
+              context.l10n.stepProgress(_currentPage + 1, totalSteps),
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: primaryColor,
@@ -276,8 +277,8 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: "Xem nguyên liệu",
-            icon: const Icon(Icons.menu_book_outlined, color: Color(0xFF15161E)),
+            tooltip: context.l10n.viewIngredientsTooltip,
+            icon: const Icon(Icons.menu_book_outlined, color: Color(0xFF0F172A)),
             onPressed: _showIngredientsSheet,
           ),
         ],
@@ -285,7 +286,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           preferredSize: const Size.fromHeight(4),
           child: LinearProgressIndicator(
             value: progress,
-            backgroundColor: const Color(0xFFE0E3E7),
+            backgroundColor: const Color(0xFFF2E6E2),
             valueColor: const AlwaysStoppedAnimation<Color>(primaryColor),
             minHeight: 4,
           ),
@@ -294,7 +295,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
       body: widget.instructions.isEmpty
           ? Center(
               child: Text(
-                "Chưa có hướng dẫn thực hiện",
+                context.l10n.noInstructionsInfo,
                 style: GoogleFonts.inter(fontSize: 16, color: Colors.grey),
               ),
             )
@@ -329,7 +330,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                 color: primaryColor, size: 18),
                             const SizedBox(width: 8),
                             Text(
-                              "BƯỚC ${index + 1}",
+                              context.l10n.stepBadge(index + 1),
                               style: GoogleFonts.inter(
                                 color: primaryColor,
                                 fontWeight: FontWeight.bold,
@@ -363,7 +364,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                             fontSize: 22,
                             height: 1.6,
                             fontWeight: FontWeight.w500,
-                            color: const Color(0xFF15161E),
+                            color: const Color(0xFF0F172A),
                           ),
                         ),
                       ),
@@ -375,7 +376,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                           onTap: () => CookingTimerSheet.show(
                             context,
                             initialSeconds: timerSeconds,
-                            title: "Bước ${index + 1}: $timeLabel",
+                            title: context.l10n.stepTimeLabel(index + 1, timeLabel ?? ''),
                           ),
                           borderRadius: BorderRadius.circular(16),
                           child: Container(
@@ -384,7 +385,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                 horizontal: 20, vertical: 16),
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFFE8F5E9), Color(0xFFC8E6C9)],
+                                colors: [Color(0xFFFFF1EB), Color(0xFFFCE2D6)],
                               ),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
@@ -412,19 +413,19 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        "Hẹn giờ cho bước này",
+                                        context.l10n.timerForStep,
                                         style: GoogleFonts.inter(
                                           fontSize: 13,
-                                          color: const Color(0xFF2E7D32),
+                                          color: const Color(0xFF7C2D12),
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                       Text(
-                                        "Thời gian đề xuất: $timeLabel",
+                                        context.l10n.suggestedTimeLabel(timeLabel ?? ''),
                                         style: GoogleFonts.inter(
                                           fontSize: 15,
                                           fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF15161E),
+                                          color: const Color(0xFF0F172A),
                                         ),
                                       ),
                                     ],
@@ -467,11 +468,11 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _prevStep,
                     icon: const Icon(Icons.arrow_back),
-                    label: const Text("Trước"),
+                    label: Text(context.l10n.prevStepBtn),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF15161E),
+                      foregroundColor: const Color(0xFF0F172A),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: Color(0xFFE0E3E7)),
+                      side: const BorderSide(color: Color(0xFFF2E6E2)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -493,8 +494,8 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   ),
                   label: Text(
                     _currentPage == totalSteps - 1
-                        ? "Hoàn thành món ăn 🎉"
-                        : "Bước tiếp theo",
+                        ? context.l10n.finishDishBtn
+                        : context.l10n.nextStepBtn,
                     style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,

@@ -4,7 +4,7 @@ const TagService = {
     //Lấy dữ liệu
     async selectAll() {
         const query = {};
-        const tags = await Tag.find(query).sort({ updatedAt: -1}).exec();
+        const tags = await Tag.find(query).sort({ type: 1, order: 1, updatedAt: -1 }).exec();
         return tags;
     },
 

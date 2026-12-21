@@ -125,16 +125,27 @@ export default function PendingRecipes({
 
           <TableBody className="divide-y divide-gray-100 dark:divide-gray-800">
             {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center text-gray-500 text-sm">{t("loadingData")}</TableCell>
-              </TableRow>
+              Array.from({ length: 3 }).map((_, idx) => (
+                <TableRow key={`skeleton-${idx}`}>
+                  <TableCell colSpan={4} className="py-3">
+                    <div className="flex items-center gap-3 animate-pulse" role="status" aria-busy="true">
+                      <div className="h-[46px] w-[46px] rounded-md bg-gray-200 dark:bg-gray-700 shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3.5 w-2/5 rounded bg-gray-200 dark:bg-gray-700" />
+                        <div className="h-3 w-1/4 rounded bg-gray-100 dark:bg-gray-800" />
+                      </div>
+                      <div className="h-7 w-24 rounded-lg bg-gray-200 dark:bg-gray-700" />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
             ) : recipes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center text-gray-500 text-sm">{t("noPendingRecipes")}</TableCell>
+                <TableCell colSpan={4} className="py-8 text-center text-gray-600 dark:text-gray-300 text-sm">{t("noPendingRecipes")}</TableCell>
               </TableRow>
             ) : (
               recipes.map((product) => (
-                <TableRow key={product._id}>
+                <TableRow key={product._id} className="transition-colors hover:bg-gray-50/80 dark:hover:bg-white/[0.03]">
                   <TableCell className="py-3">
                     <div className="flex items-center gap-3">
                       <div className="h-[46px] w-[46px] overflow-hidden rounded-md border border-gray-100 dark:border-gray-700 shrink-0">
@@ -174,7 +185,7 @@ export default function PendingRecipes({
                         disabled={processingId === product._id}
                         onClick={() => handleModerate(product._id, 'Đã duyệt')}
                         title={t("approveTitle")}
-                        className="px-2.5 py-1 text-xs font-medium rounded-lg bg-green-50 text-green-700 hover:bg-green-100 border border-green-200 disabled:opacity-50"
+                        className="cursor-pointer px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30"
                       >
                         {t("approveBtn")}
                       </button>
@@ -186,7 +197,7 @@ export default function PendingRecipes({
                           setRejectReason("");
                         }}
                         title={t("rejectTitle")}
-                        className="px-2.5 py-1 text-xs font-medium rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 disabled:opacity-50"
+                        className="cursor-pointer px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-colors disabled:opacity-50 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30"
                       >
                         {t("rejectBtn")}
                       </button>

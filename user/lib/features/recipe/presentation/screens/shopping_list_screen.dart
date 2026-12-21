@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/shopping_list_service.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 
@@ -17,7 +18,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   final TextEditingController _addAmountController = TextEditingController();
   bool _isTransferring = false;
 
-  static const Color primaryColor = Color(0xFF568C4C);
+  static const Color primaryColor = Color(0xFF9A3412);
 
   @override
   void initState() {
@@ -58,19 +59,19 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text("Chuyển vào Tủ lạnh?"),
+        title: Text(context.l10n.transferPantryDialogTitle),
         content: Text(
-          "Hệ thống sẽ thêm $boughtCount món đã mua vào Tủ lạnh với hạn sử dụng mặc định là 5 ngày tới.",
+          context.l10n.transferPantryDialogMsg(boughtCount),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Hủy", style: TextStyle(color: Colors.grey)),
+            child: Text(context.l10n.cancel, style: const TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: primaryColor),
-            child: const Text("Xác nhận", style: TextStyle(color: Colors.white)),
+            child: Text(context.l10n.confirm, style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -86,7 +87,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
     if (count > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("🎉 Đã chuyển $count nguyên liệu vào Tủ lạnh thành công!"),
+          content: Text(context.l10n.transferPantrySuccess(count)),
           backgroundColor: primaryColor,
         ),
       );
@@ -100,27 +101,27 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
     final boughtItems = items.where((i) => i.isBought).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F4F8),
+      backgroundColor: const Color(0xFFFFFBEB),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF15161E)),
+          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF0F172A)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              "Danh sách Đi chợ",
+              context.l10n.shoppingListTitle,
               style: GoogleFonts.interTight(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF15161E),
+                color: const Color(0xFF0F172A),
               ),
             ),
             Text(
-              "${_shoppingService.pendingCount} món cần mua",
+              context.l10n.itemsToBuyCount(_shoppingService.pendingCount),
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: primaryColor,
@@ -132,7 +133,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
         centerTitle: true,
         actions: [
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Color(0xFF15161E)),
+            icon: const Icon(Icons.more_vert, color: Color(0xFF0F172A)),
             onSelected: (val) {
               if (val == 'clear_bought') {
                 _shoppingService.clearBought();
@@ -142,15 +143,15 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
             },
             itemBuilder: (ctx) => [
               if (boughtItems.isNotEmpty)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'clear_bought',
-                  child: Text("Xóa các món đã mua"),
+                  child: Text(context.l10n.clearBoughtItems),
                 ),
               if (items.isNotEmpty)
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'clear_all',
-                  child: Text("Xóa toàn bộ giỏ",
-                      style: TextStyle(color: Colors.redAccent)),
+                  child: Text(context.l10n.clearAllCart,
+                      style: const TextStyle(color: Colors.redAccent)),
                 ),
             ],
           ),
@@ -169,11 +170,11 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                   child: TextField(
                     controller: _addItemController,
                     decoration: InputDecoration(
-                      hintText: "Tên nguyên liệu...",
+                      hintText: context.l10n.ingredientInputHint,
                       hintStyle: GoogleFonts.inter(
                           color: Colors.grey.shade400, fontSize: 14),
                       filled: true,
-                      fillColor: const Color(0xFFF1F4F8),
+                      fillColor: const Color(0xFFFFFBEB),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 12),
                       border: OutlineInputBorder(
@@ -190,11 +191,11 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                   child: TextField(
                     controller: _addAmountController,
                     decoration: InputDecoration(
-                      hintText: "SL (vd: 500g)",
+                      hintText: context.l10n.qtyHintExample,
                       hintStyle: GoogleFonts.inter(
                           color: Colors.grey.shade400, fontSize: 13),
                       filled: true,
-                      fillColor: const Color(0xFFF1F4F8),
+                      fillColor: const Color(0xFFFFFBEB),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 12),
                       border: OutlineInputBorder(
@@ -224,24 +225,23 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
           // Danh sách
           Expanded(
             child: items.isEmpty
-                ? const AppEmptyState(
+                ? AppEmptyState(
                     icon: Icons.shopping_basket_outlined,
-                    title: "Giỏ đi chợ đang trống",
-                    description:
-                        "Bạn có thể thêm nguyên liệu còn thiếu từ bất kỳ công thức nấu ăn nào hoặc gõ nhanh ở ô phía trên.",
+                    title: context.l10n.emptyShoppingListTitle,
+                    description: context.l10n.emptyShoppingListDesc,
                   )
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
                       if (pendingItems.isNotEmpty) ...[
                         _buildSectionHeader(
-                            "CẦN MUA (${pendingItems.length})", primaryColor),
+                            context.l10n.toBuySection(pendingItems.length), primaryColor),
                         ...pendingItems.map((item) => _buildItemTile(item)),
                       ],
                       if (boughtItems.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         _buildSectionHeader(
-                            "ĐÃ MUA (${boughtItems.length})", Colors.grey),
+                            context.l10n.boughtSection(boughtItems.length), Colors.grey),
                         ...boughtItems.map((item) => _buildItemTile(item)),
                       ],
                       const SizedBox(height: 80),
@@ -279,8 +279,8 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                       : const Icon(Icons.kitchen_rounded),
                   label: Text(
                     _isTransferring
-                        ? "Đang lưu vào tủ lạnh..."
-                        : "Chuyển ${boughtItems.length} món đã mua vào Tủ lạnh",
+                        ? context.l10n.savingToPantry
+                        : context.l10n.moveBoughtToPantryBtn(boughtItems.length),
                     style: GoogleFonts.interTight(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -346,13 +346,13 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
             decoration:
                 item.isBought ? TextDecoration.lineThrough : TextDecoration.none,
             color: item.isBought
-                ? const Color(0xFF57636C).withValues(alpha: 0.6)
-                : const Color(0xFF15161E),
+                ? const Color(0xFF475569).withValues(alpha: 0.6)
+                : const Color(0xFF0F172A),
           ),
         ),
         subtitle: item.recipeName.isNotEmpty
             ? Text(
-                "Từ món: ${item.recipeName}",
+                context.l10n.fromDishLabel(item.recipeName),
                 style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
               )
             : null,
@@ -363,7 +363,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F4F8),
+                  color: const Color(0xFFFFFBEB),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -371,7 +371,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: const Color(0xFF57636C),
+                    color: const Color(0xFF475569),
                   ),
                 ),
               ),

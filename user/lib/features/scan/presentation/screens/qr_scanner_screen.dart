@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:flutter/services.dart'; 
+import 'package:flutter/services.dart';
+import '../../../../core/localization/l10n_helper.dart';
 
 import 'barcode_identify_screen.dart';
 import 'ingredient_scanner_screen.dart';
@@ -69,7 +70,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> with WidgetsBindingOb
       if (!found) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Không tìm thấy mã vạch nào'), backgroundColor: Colors.red),
+          SnackBar(content: Text(context.l10n.noBarcodeFound), backgroundColor: Colors.red),
         );
       }
     } catch (e) {
@@ -121,13 +122,13 @@ class _QrScannerScreenState extends State<QrScannerScreen> with WidgetsBindingOb
             // Bản 3.5.7 có thể không hỗ trợ scanWindow trực tiếp trong widget này, 
             // nhưng nó vẫn quét toàn màn hình ok.
             errorBuilder: (context, error, child) {
-              return const Center(
+              return Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.error, color: Colors.white, size: 50),
-                    SizedBox(height: 10),
-                    Text('Lỗi Camera', style: TextStyle(color: Colors.white)),
+                    const Icon(Icons.error, color: Colors.white, size: 50),
+                    const SizedBox(height: 10),
+                    Text(context.l10n.cameraError, style: const TextStyle(color: Colors.white)),
                   ],
                 ),
               );
@@ -166,7 +167,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> with WidgetsBindingOb
               onPressed: () => Navigator.pop(context),
             ),
             Text(
-              "Quét Mã Vạch",
+              context.l10n.barcodeScannerTitle,
               style: GoogleFonts.inter(
                 color: Colors.white,
                 fontSize: 18,
@@ -202,7 +203,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> with WidgetsBindingOb
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             Text(
-              'Đặt mã vạch vào khung hình vuông',
+              context.l10n.placeBarcodeInFrame,
               style: GoogleFonts.inter(color: Colors.white70, fontSize: 14),
             ),
             const SizedBox(height: 30),
@@ -211,18 +212,18 @@ class _QrScannerScreenState extends State<QrScannerScreen> with WidgetsBindingOb
               children: [
                 _buildActionButton(
                   icon: Icons.image_rounded,
-                  label: 'Thư viện',
+                  label: context.l10n.galleryLabel,
                   onPressed: _pickImageFromGallery,
                 ),
                 _buildActionButton(
                   icon: Icons.qr_code_scanner, 
-                  label: 'Mã vạch',
+                  label: context.l10n.barcodeLabel,
                   isHighlighted: true,
                   onPressed: () {}, 
                 ),
                 _buildActionButton(
                   icon: Icons.camera_enhance_rounded, 
-                  label: 'Soi AI', 
+                  label: context.l10n.scanAiLabel, 
                   onPressed: () {
                     controller.stop(); 
                     Navigator.pushReplacement(
@@ -255,7 +256,7 @@ class _QrScannerScreenState extends State<QrScannerScreen> with WidgetsBindingOb
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: isHighlighted ? Colors.green : Colors.white.withOpacity(0.15),
+              color: isHighlighted ? Colors.green : Colors.white.withValues(alpha: 0.15),
               shape: BoxShape.circle,
               border: isHighlighted ? Border.all(color: Colors.white, width: 2) : null,
             ),
@@ -286,7 +287,7 @@ class ScannerOverlayPainter extends CustomPainter {
     final backgroundPath = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
     final cutOutPath = Path()..addRRect(RRect.fromRectAndRadius(scanWindow, const Radius.circular(16)));
 
-    final backgroundPaint = Paint()..color = Colors.black.withOpacity(0.6);
+    final backgroundPaint = Paint()..color = Colors.black.withValues(alpha: 0.6);
     final backgroundPathComplete = Path.combine(PathOperation.difference, backgroundPath, cutOutPath);
     canvas.drawPath(backgroundPathComplete, backgroundPaint);
     

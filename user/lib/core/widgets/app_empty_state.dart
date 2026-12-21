@@ -25,7 +25,7 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = iconColor ?? const Color(0xFF568C4C);
+    final effectiveColor = iconColor ?? const Color(0xFF9A3412);
 
     return Center(
       child: Padding(
@@ -62,7 +62,7 @@ class AppEmptyState extends StatelessWidget {
               style: GoogleFonts.interTight(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: titleColor ?? const Color(0xFF15161E),
+                color: titleColor ?? const Color(0xFF0F172A),
               ),
             ),
             if (description != null && description!.isNotEmpty) ...[
@@ -73,7 +73,7 @@ class AppEmptyState extends StatelessWidget {
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   height: 1.4,
-                  color: descriptionColor ?? const Color(0xFF57636C),
+                  color: descriptionColor ?? const Color(0xFF475569),
                 ),
               ),
             ],

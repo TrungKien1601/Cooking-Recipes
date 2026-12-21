@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // --- IMPORTS ---
+import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/l10n_helper.dart';
+import '../../../../core/utils/media_url_helper.dart';
 import '../../../../core/widgets/app_empty_state.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
 import '../../../../core/services/auth_service.dart';
 import '../../../../core/services/recipe_service.dart';
@@ -53,23 +58,33 @@ class _HomePageState extends State<HomePage> {
   String _currentAvatar = "";
   String _currentName = "Chef";
   int _selectedIndex = 0;
+  int _activeAiSlide = 0;
 
   List<dynamic> _aiRecommendations = [];
   List<dynamic> _allRecipes = [];
+  final Map<String, Future<String?>> _aiImageFutures = {};
 
   bool _isLoadingInitial = true;
   bool _hasUnreadNotifications = false;
   String _searchQuery = "";
+  Timer? _searchDebounce;
   Map<String, List<String>> _currentFilters = {};
 
-  // --- COLORS ---
-  final Color primaryBackground = const Color(0xFFF1F4F8);
-  final Color secondaryBackground = Colors.white;
-  final Color primaryColor = const Color(0xFF568C4C);
-  final Color secondaryText = const Color(0xFF57636C);
-  final Color primaryText = const Color(0xFF15161E);
-  final Color orangeAccent = const Color(0xFFFF6B35);
-  final Color errorColor = const Color(0xFFFF5963);
+  // --- COLORS (mapped to shared AppColors tokens) ---
+  Color get primaryBackground => AppColors.background;
+  Color get secondaryBackground => AppColors.surface;
+  Color get primaryColor => AppColors.primary;
+  Color get secondaryText => AppColors.textSecondary;
+  Color get primaryText => AppColors.textPrimary;
+  Color get orangeAccent => AppColors.secondary;
+  Color get errorColor => AppColors.error;
+
+  Future<String?> _getAiImageFuture(String foodName) {
+    return _aiImageFutures.putIfAbsent(
+      foodName,
+      () => UtilService.searchImage(foodName),
+    );
+  }
 
   @override
   void initState() {
@@ -107,6 +122,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _handleRefresh() async {
+    _aiImageFutures.clear();
     await Future.wait([
       _loadUserProfile(),
       _fetchAllRecipes(),
@@ -151,7 +167,9 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _fetchAllRecipes() async {
     try {
+      final trimmedSearch = _searchQuery.trim();
       final result = await RecipeService.getAllRecipes(
+        search: trimmedSearch.isNotEmpty ? trimmedSearch : null,
         mealTimeTags: _currentFilters['mealTimeTags']?.join(','),
         dietTags: _currentFilters['dietTags']?.join(','),
         regionTags: _currentFilters['regionTags']?.join(','),
@@ -180,10 +198,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   String _formatImageUrl(String? img) {
-    if (img == null || img.isEmpty || img.contains('default')) return "";
-    if (img.startsWith('http')) return img;
-    String path = img.startsWith('/') ? img.substring(1) : img;
-    return "$baseUrl/$path";
+    return MediaUrlHelper.resolve(img, domain: baseUrl);
   }
 
   Future<void> _handleLogout() async {
@@ -292,22 +307,24 @@ class _HomePageState extends State<HomePage> {
   Widget _buildSurveyResultBanner() {
     return Container(
       width: double.infinity,
-      color: const Color(0xFFE8F5E9),
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      color: AppColors.accentLight,
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
       child: Row(
         children: [
-          Icon(Icons.check_circle, size: 16, color: primaryColor),
+          const Icon(Icons.verified_rounded, size: 18, color: AppColors.accent),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              "Thực đơn được cá nhân hóa cho bạn",
-              style: GoogleFonts.inter(
-                  color: primaryColor, fontWeight: FontWeight.w600, fontSize: 13),
+              context.l10n.personalizedMenuBanner,
+              style: GoogleFonts.nunitoSans(
+                  color: AppColors.accent, fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
-          InkWell(
-            onTap: _fetchAllRecipes, // Reload lại nếu muốn thoát chế độ lọc
-            child: const Icon(Icons.close, size: 16, color: Colors.grey),
+          IconButton(
+            onPressed: _fetchAllRecipes,
+            icon: const Icon(Icons.close, size: 18, color: AppColors.textSecondary),
+            visualDensity: VisualDensity.compact,
+            tooltip: context.l10n.clearSearch,
           )
         ],
       ),
@@ -321,22 +338,26 @@ class _HomePageState extends State<HomePage> {
       elevation: 0,
       title: Row(
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: primaryColor,
-            backgroundImage: _currentAvatar.isNotEmpty
-                ? NetworkImage(_currentAvatar)
-                : const NetworkImage(
-                    'https://images.unsplash.com/photo-1522075793577-0e6b86be585b?q=80&w=100'),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: primaryColor.withValues(alpha: 0.35), width: 1.5),
+            ),
+            child: AppNetworkAvatar(
+              imageUrl: _currentAvatar,
+              radius: 20,
+              backgroundColor: primaryColor,
+            ),
           ),
           const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Xin chào,',
-                  style: GoogleFonts.inter(color: secondaryText, fontSize: 12)),
+              Text(context.l10n.helloGreeting,
+                  style: GoogleFonts.nunitoSans(color: secondaryText, fontSize: 12, fontWeight: FontWeight.w600)),
               Text(_currentName,
-                  style: GoogleFonts.interTight(
+                  style: GoogleFonts.varelaRound(
                       color: primaryText,
                       fontWeight: FontWeight.bold,
                       fontSize: 18)),
@@ -347,9 +368,10 @@ class _HomePageState extends State<HomePage> {
       actions: [
         _buildCircleIconButton(
           icon: _hasUnreadNotifications
-              ? Icons.notifications_active
-              : Icons.notifications_none,
-          iconColor: _hasUnreadNotifications ? orangeAccent : primaryText,
+              ? Icons.notifications_active_rounded
+              : Icons.notifications_none_rounded,
+          iconColor: _hasUnreadNotifications ? primaryColor : primaryText,
+          showBadge: _hasUnreadNotifications,
           onTap: () async {
             await Navigator.push(
                 context,
@@ -360,7 +382,7 @@ class _HomePageState extends State<HomePage> {
         ),
         const SizedBox(width: 8),
         _buildCircleIconButton(
-          icon: Icons.menu,
+          icon: Icons.menu_rounded,
           onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
         ),
         const SizedBox(width: 16),
@@ -368,61 +390,98 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // --- PHẦN BANNER AI (ĐÃ SỬA LẠI) ---
+  // --- PHẦN BANNER AI ---
   Widget _buildBanner() {
     if (_aiRecommendations.isEmpty) return const SizedBox.shrink();
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Thực đơn hôm nay (AI)",
-                  style: GoogleFonts.interTight(
-                      fontSize: 20, fontWeight: FontWeight.bold)),
-              Icon(Icons.auto_awesome, color: orangeAccent),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.auto_awesome_rounded, color: primaryColor, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  context.l10n.aiMenuTodayTitle,
+                  style: GoogleFonts.varelaRound(
+                      fontSize: 19, fontWeight: FontWeight.bold, color: primaryText),
+                ),
+              ),
             ],
           ),
         ),
         SizedBox(
-          height: 220, // Giảm chiều cao chút cho cân đối
+          height: 224,
           child: PageView.builder(
             controller: _pageController,
             itemCount: _aiRecommendations.length,
+            onPageChanged: (idx) => setState(() => _activeAiSlide = idx),
             itemBuilder: (context, index) {
               final item = _aiRecommendations[index];
               return _buildAiCard(item);
             },
           ),
         ),
+        if (_aiRecommendations.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(_aiRecommendations.length, (i) {
+                final bool active = i == _activeAiSlide;
+                return AnimatedContainer(
+                  duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  height: 6,
+                  width: active ? 20 : 6,
+                  decoration: BoxDecoration(
+                    color: active ? primaryColor : AppColors.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                );
+              }),
+            ),
+          ),
       ],
     );
   }
 
   Widget _buildAiCard(dynamic item) {
-    // 1. Lấy tên món và tên bữa (Sáng/Trưa/Tối)
     String foodName = "";
     String mealTime = "";
+    String metaLabel = "";
 
     if (item is String) {
       foodName = item;
       mealTime = "Gợi ý";
     } else {
-      foodName = item['dishName'] ?? item['name'] ?? item['dish'] ?? "Món ngon";
-      // Các key thường gặp cho bữa ăn từ AI
-      mealTime = item['meal'] ?? item['time'] ?? item['buoi'] ?? "Gợi ý";
+      foodName = item['dishName'] ?? item['name'] ?? item['dish'] ?? context.l10n.tastyDish;
+      mealTime = item['meal'] ?? item['session'] ?? item['time'] ?? item['buoi'] ?? "Gợi ý";
+      final cal = item['calories'];
+      if (cal is num && cal > 0) {
+        metaLabel = "${cal.round()} kcal";
+      }
     }
+    final localizedMealTime = DomainLocalizer.tagOrOption(context, mealTime);
 
     return FutureBuilder<String?>(
-      future: UtilService.searchImage(foodName),
+      future: _getAiImageFuture(foodName),
       builder: (context, snapshot) {
-        // 2. FIX ẢNH: Thêm từ khóa 'cooked food dish photorealistic' để AI vẽ đúng món ăn
-        String safeQuery = Uri.encodeComponent("$foodName cooked food dish photorealistic");
-        String imgUrl = snapshot.data ?? "https://image.pollinations.ai/prompt/$safeQuery";
+        final String imgUrl = snapshot.data ?? "";
 
         return InkWell(
+          borderRadius: BorderRadius.circular(24),
           onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -430,80 +489,110 @@ class _HomePageState extends State<HomePage> {
                         ...((item is Map) ? item : {}),
                         'image': imgUrl,
                         'name': foodName,
-                        'description': "Gợi ý cho $mealTime"
+                        'description': context.l10n.suggestionForMeal(localizedMealTime)
                       }))),
           child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 8), // Margin nhỏ lại để PageView đẹp hơn
+            margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              image: DecorationImage(
-                  image: NetworkImage(imgUrl), 
-                  fit: BoxFit.cover,
-                  // Thêm loadingBuilder để không bị nháy trắng
-                  onError: (_, __) => const AssetImage('assets/images/placeholder_food.png') // Fallback nếu lỗi
-              ),
               boxShadow: [
-                 BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5)
-                 )
-              ]
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.14),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            child: Stack(
-              children: [
-                // Gradient mờ bên dưới để chữ dễ đọc
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(24),
-                    gradient: LinearGradient(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppNetworkImage(
+                    imageUrl: imgUrl,
+                    fit: BoxFit.cover,
+                    fallbackBackground: AppColors.primary,
+                    fallbackIconColor: Colors.white70,
+                  ),
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.45, 1.0],
                         colors: [
+                          Colors.black.withValues(alpha: 0.08),
                           Colors.transparent,
-                          Colors.black.withValues(alpha: 0.7)
-                        ]),
-                  ),
-                ),
-                
-                // 3. HIỂN THỊ TÊN MÓN (Góc dưới)
-                Positioned(
-                  bottom: 20,
-                  left: 20,
-                  right: 20,
-                  child: Text(foodName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.interTight(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold)),
-                ),
-
-                // 4. HIỂN THỊ BỮA ĂN (Sáng/Trưa/Tối) - Góc trên trái
-                Positioned(
-                  top: 20,
-                  left: 20,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: primaryColor.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: const [
-                         BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
-                      ]
-                    ),
-                    child: Text(
-                      mealTime.toUpperCase(), // VIẾT HOA BỮA ĂN
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12
+                          const Color(0xCC2C1308),
+                        ],
                       ),
                     ),
                   ),
-                ),
-              ],
+                  Positioned(
+                    bottom: 18,
+                    left: 18,
+                    right: 18,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          foodName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.varelaRound(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                            height: 1.2,
+                          ),
+                        ),
+                        if (metaLabel.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              metaLabel,
+                              style: GoogleFonts.nunitoSans(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    top: 16,
+                    left: 16,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
+                        ],
+                      ),
+                      child: Text(
+                        localizedMealTime.toUpperCase(),
+                        style: GoogleFonts.nunitoSans(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -517,15 +606,43 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: TextFormField(
         controller: _searchController,
-        onChanged: (v) => setState(() => _searchQuery = v),
+        textInputAction: TextInputAction.search,
+        onFieldSubmitted: (_) {
+          _searchDebounce?.cancel();
+          _fetchAllRecipes();
+        },
+        onChanged: (v) {
+          setState(() => _searchQuery = v);
+          _searchDebounce?.cancel();
+          _searchDebounce = Timer(const Duration(milliseconds: 450), () {
+            if (mounted) _fetchAllRecipes();
+          });
+        },
         decoration: InputDecoration(
-          hintText: 'Tìm món ăn...',
+          hintText: context.l10n.homeSearchHint,
           filled: true,
           fillColor: secondaryBackground,
-          prefixIcon: Icon(Icons.search, color: secondaryText),
+          prefixIcon: Icon(Icons.search_rounded, color: primaryColor),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: Icon(Icons.close_rounded, color: secondaryText, size: 20),
+                  onPressed: () {
+                    _searchDebounce?.cancel();
+                    _searchController.clear();
+                    setState(() => _searchQuery = "");
+                    _fetchAllRecipes();
+                  },
+                )
+              : null,
           border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(30),
-              borderSide: BorderSide.none),
+              borderSide: const BorderSide(color: AppColors.border)),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(30),
+              borderSide: const BorderSide(color: AppColors.border)),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(30),
+              borderSide: BorderSide(color: primaryColor, width: 1.5)),
           contentPadding:
               const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
         ),
@@ -539,45 +656,50 @@ class _HomePageState extends State<HomePage> {
         padding: EdgeInsets.zero,
         children: [
           UserAccountsDrawerHeader(
-            decoration: BoxDecoration(color: primaryColor),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [primaryColor, orangeAccent],
+              ),
+            ),
             accountName: Text(_currentName,
-                style:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                style: GoogleFonts.varelaRound(
+                    fontWeight: FontWeight.bold, fontSize: 19)),
             accountEmail: null,
-            currentAccountPicture: CircleAvatar(
-              backgroundImage: _currentAvatar.isNotEmpty
-                  ? NetworkImage(_currentAvatar)
-                  : const NetworkImage(
-                      'https://images.unsplash.com/photo-1522075793577-0e6b86be585b?q=80&w=100'),
+            currentAccountPicture: AppNetworkAvatar(
+              imageUrl: _currentAvatar,
+              radius: 36,
+              backgroundColor: Colors.white24,
             ),
           ),
-          _buildDrawerItem(Icons.shopping_bag_outlined, "Giỏ đi chợ", () {
+          _buildDrawerItem(Icons.shopping_bag_outlined, context.l10n.shoppingBagMenu, () {
             Navigator.pop(context);
             Navigator.push(
                 context,
                 MaterialPageRoute(
                     builder: (context) => const ShoppingListScreen()));
           }),
-          _buildDrawerItem(Icons.settings_outlined, "Cài đặt", () {
+          _buildDrawerItem(Icons.settings_outlined, context.l10n.settings, () {
             Navigator.pop(context); // Đóng Drawer
             setState(() => _selectedIndex = 4); // Chuyển sang Tab Cài đặt
           }),
           _buildDrawerItem(
               Icons.info_outline,
-              "Về chúng tôi",
+              context.l10n.aboutUs,
               () => Navigator.push(
                   context,
                   MaterialPageRoute(
                       builder: (context) => const AboutUsScreen()))),
           _buildDrawerItem(
               Icons.contact_support_outlined,
-              "Liên hệ",
+              context.l10n.contactUs,
               () => Navigator.push(
                   context,
                   MaterialPageRoute(
                       builder: (context) => const ContactUsScreen()))),
           const Divider(),
-          _buildDrawerItem(Icons.logout, "Đăng xuất", _handleLogout,
+          _buildDrawerItem(Icons.logout, context.l10n.logout, _handleLogout,
               color: errorColor),
         ],
       ),
@@ -588,10 +710,11 @@ class _HomePageState extends State<HomePage> {
     return Container(
       decoration: BoxDecoration(
         color: secondaryBackground,
+        border: const Border(top: BorderSide(color: AppColors.border)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 10,
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 12,
             offset: const Offset(0, -3),
           ),
         ],
@@ -625,15 +748,15 @@ class _HomePageState extends State<HomePage> {
           }
         },
         items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home_rounded),
-            label: 'Trang chủ',
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.home_outlined),
+            activeIcon: const Icon(Icons.home_rounded),
+            label: context.l10n.home,
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.book_outlined),
-            activeIcon: Icon(Icons.menu_book_rounded),
-            label: 'Của tôi',
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.book_outlined),
+            activeIcon: const Icon(Icons.menu_book_rounded),
+            label: context.l10n.myRecipesTab,
           ),
           BottomNavigationBarItem(
             icon: Container(
@@ -653,15 +776,15 @@ class _HomePageState extends State<HomePage> {
             ),
             label: '',
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.kitchen_outlined),
-            activeIcon: Icon(Icons.kitchen_rounded),
-            label: 'Tủ lạnh',
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.kitchen_outlined),
+            activeIcon: const Icon(Icons.kitchen_rounded),
+            label: context.l10n.pantry,
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            activeIcon: Icon(Icons.settings_rounded),
-            label: 'Cài đặt',
+          BottomNavigationBarItem(
+            icon: const Icon(Icons.settings_outlined),
+            activeIcon: const Icon(Icons.settings_rounded),
+            label: context.l10n.settings,
           ),
         ],
       ),
@@ -669,26 +792,54 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildCircleIconButton(
-      {required IconData icon, Color? iconColor, required VoidCallback onTap}) {
+      {required IconData icon,
+      Color? iconColor,
+      bool showBadge = false,
+      required VoidCallback onTap}) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
+      margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-          color: secondaryBackground, borderRadius: BorderRadius.circular(12)),
-      child: IconButton(
-          icon: Icon(icon, color: iconColor ?? primaryText, size: 24),
-          onPressed: onTap),
+        color: secondaryBackground,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          IconButton(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            icon: Icon(icon, color: iconColor ?? primaryText, size: 22),
+            onPressed: onTap,
+          ),
+          if (showBadge)
+            Positioned(
+              right: 10,
+              top: 10,
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: errorColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.2),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _buildActionButtons() {
     bool isFilterActive = _currentFilters.values.any((l) => l.isNotEmpty);
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: Row(
         children: [
           _buildSquareBtn(
-              icon: Icons.filter_list,
-              color: isFilterActive ? primaryColor : null,
+              icon: Icons.tune_rounded,
+              tooltip: context.l10n.searchFilterTitle,
+              isActive: isFilterActive,
               onTap: () async {
                 final res = await Navigator.push(
                     context,
@@ -702,7 +853,8 @@ class _HomePageState extends State<HomePage> {
               }),
           const SizedBox(width: 12),
           _buildSquareBtn(
-              icon: Icons.bookmark_border,
+              icon: Icons.bookmark_outline_rounded,
+              tooltip: context.l10n.savedRecipes,
               onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -713,39 +865,66 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildSquareBtn(
-      {required IconData icon, Color? color, required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        width: 60,
-        height: 60,
-        decoration: BoxDecoration(
-            color: secondaryBackground,
+      {required IconData icon,
+      String? tooltip,
+      bool isActive = false,
+      required VoidCallback onTap}) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: isActive ? AppColors.primaryLight : secondaryBackground,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: color ?? const Color(0xFFE0E3E7),
-                width: color != null ? 2 : 1)),
-        child: Icon(icon, color: primaryText),
+              color: isActive ? primaryColor : AppColors.border,
+              width: isActive ? 1.8 : 1,
+            ),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, color: isActive ? primaryColor : primaryText, size: 22),
+              if (isActive)
+                Positioned(
+                  right: 9,
+                  top: 9,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: AppColors.accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildRecipeList() {
-    final filtered = _allRecipes
-        .where((r) => (r['name'] ?? r['title'] ?? "")
-            .toString()
-            .toLowerCase()
-            .contains(_searchQuery.toLowerCase()))
-        .toList();
+    final normalizedQuery = MediaUrlHelper.normalizeSearchText(_searchQuery);
+    final filtered = _allRecipes.where((r) {
+      if (normalizedQuery.isEmpty) return true;
+      final nameNorm = MediaUrlHelper.normalizeSearchText((r['name'] ?? r['title'] ?? "").toString());
+      final descNorm = MediaUrlHelper.normalizeSearchText((r['description'] ?? "").toString());
+      return nameNorm.contains(normalizedQuery) || descNorm.contains(normalizedQuery);
+    }).toList();
 
     if (filtered.isEmpty) {
       if (_searchQuery.isNotEmpty) {
         return AppEmptyState(
           icon: Icons.search_off_rounded,
-          title: "Không tìm thấy món ăn",
-          description:
-              "Không có công thức nào phù hợp với \"$_searchQuery\". Hãy thử tìm món khác nhé!",
-          buttonText: "Xóa tìm kiếm",
+          title: context.l10n.dishNotFoundTitle,
+          description: context.l10n.dishNotFoundDesc(_searchQuery),
+          buttonText: context.l10n.clearSearch,
           onButtonPressed: () {
             _searchController.clear();
             setState(() => _searchQuery = "");
@@ -755,11 +934,11 @@ class _HomePageState extends State<HomePage> {
       final bool isFilterActive = _currentFilters.values.any((l) => l.isNotEmpty);
       return AppEmptyState(
         icon: Icons.restaurant_menu_rounded,
-        title: "Chưa có công thức nào",
+        title: context.l10n.noRecipesYetTitle,
         description: isFilterActive
-            ? "Không có công thức nào phù hợp với bộ lọc đã chọn."
-            : "Hiện chưa có công thức nấu ăn nào được chia sẻ.",
-        buttonText: isFilterActive ? "Đặt lại bộ lọc" : "Tải lại danh sách",
+            ? context.l10n.noFilteredRecipesDesc
+            : context.l10n.noSharedRecipesDesc,
+        buttonText: isFilterActive ? context.l10n.resetFilterBtn : context.l10n.reloadListBtn,
         onButtonPressed: () {
           if (isFilterActive) {
             setState(() => _currentFilters = {});
@@ -777,13 +956,16 @@ class _HomePageState extends State<HomePage> {
         if (i == 0)
           return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              child: Text("Cộng đồng chia sẻ",
+              child: Text(context.l10n.communitySharedTitle,
                   style: GoogleFonts.interTight(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: primaryText)));
         final recipe = filtered[i - 1];
         String img = _formatImageUrl(recipe['image']);
+        final int servingsCount = (recipe['servings'] is num)
+            ? (recipe['servings'] as num).toInt()
+            : int.tryParse(recipe['servings']?.toString() ?? '2') ?? 2;
 
         return InkWell(
           onTap: () => Navigator.push(
@@ -794,21 +976,25 @@ class _HomePageState extends State<HomePage> {
               .then((_) => _fetchAllRecipes()),
           child: _buildRecipeCard(
             imageUrl: img,
-            title: recipe['name'] ?? "Chưa đặt tên",
-            description: recipe['description'] ?? "Món ngon mỗi ngày",
-            time: recipe['cookTimeMinutes'] != null
-                ? "${recipe['cookTimeMinutes']} phút"
-                : (recipe['time'] ?? "30 phút"),
-            servings: "${recipe['servings'] ?? 2} người",
+            title: recipe['name'] ?? context.l10n.untitledDish,
+            description: (recipe['description'] != null &&
+                    recipe['description'].toString().trim().isNotEmpty)
+                ? recipe['description']
+                : context.l10n.everydayDelicious,
+            time: DomainLocalizer.formatCookTime(
+                context, recipe['cookTimeMinutes'], recipe['time']),
+            servings: context.l10n.servingsCount(servingsCount),
+            calories: (recipe['nutritionAnalysis']?['calories'] as num?)?.round(),
             isSaved: recipe['isSaved'] ?? recipe['isFavorite'] ?? false,
             onBookmark: () async {
               String id = recipe['_id'] ?? recipe['id'];
               final result = await RecipeService.toggleSave(id);
-              if (mounted && result['success'] == false) {
+              if (mounted && result['success'] == true) {
                 bool isSavedNow = result['isSaved'] ?? false;
                 ScaffoldMessenger.of(context).clearSnackBars();
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(isSavedNow ? "Đã lưu!" : "Đã bỏ lưu",
+                  content: Text(
+                      isSavedNow ? context.l10n.savedToast : context.l10n.unsavedToast,
                       style: const TextStyle(color: Colors.white)),
                   backgroundColor: isSavedNow ? primaryColor : secondaryText,
                   behavior: SnackBarBehavior.floating,
@@ -837,62 +1023,157 @@ class _HomePageState extends State<HomePage> {
       required String description,
       required String time,
       required String servings,
+      int? calories,
       required bool isSaved,
       required VoidCallback onBookmark}) {
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-          color: secondaryBackground,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-                color: const Color(0x1A000000),
-                blurRadius: 4,
-                offset: const Offset(0, 2))
-          ]),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(imageUrl,
-                height: 160,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                    height: 160,
-                    color: Colors.grey[200],
-                    child: const Icon(Icons.broken_image)))),
-        const SizedBox(height: 12),
-        Text(title,
-            style: GoogleFonts.interTight(
-                fontWeight: FontWeight.bold, fontSize: 16)),
-        Text(description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: secondaryText, fontSize: 12)),
-        const SizedBox(height: 12),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Row(children: [
-            Icon(Icons.access_time, size: 16, color: orangeAccent),
-            const SizedBox(width: 4),
-            Text(time, style: const TextStyle(fontSize: 12)),
-            const SizedBox(width: 12),
-            const Icon(Icons.people_outline,
-                size: 16, color: Color(0xFF4FB239)),
-            const SizedBox(width: 4),
-            Text(servings, style: const TextStyle(fontSize: 12)),
-          ]),
-          IconButton(
-              icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_border,
-                  color: isSaved ? primaryColor : secondaryText),
-              onPressed: onBookmark),
-        ])
-      ]),
+        color: secondaryBackground,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Stack(
+              children: [
+                AppNetworkImage(
+                  imageUrl: imageUrl,
+                  width: double.infinity,
+                  height: 170,
+                  fit: BoxFit.cover,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                if (calories != null && calories > 0)
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC0F172A),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        "$calories kcal",
+                        style: GoogleFonts.nunitoSans(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.varelaRound(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: primaryText,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.nunitoSans(color: secondaryText, fontSize: 12.5, height: 1.35),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _buildMetaPill(
+                      icon: Icons.schedule_rounded,
+                      label: time,
+                      bgColor: AppColors.primaryLight,
+                      fgColor: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    _buildMetaPill(
+                      icon: Icons.people_outline_rounded,
+                      label: servings,
+                      bgColor: AppColors.accentLight,
+                      fgColor: AppColors.accent,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      tooltip: isSaved ? context.l10n.unsavedToast : context.l10n.savedToast,
+                      icon: Icon(
+                        isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                        color: isSaved ? primaryColor : secondaryText,
+                      ),
+                      onPressed: onBookmark,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetaPill({
+    required IconData icon,
+    required String label,
+    required Color bgColor,
+    required Color fgColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: fgColor),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: GoogleFonts.nunitoSans(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: fgColor,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _pageController.dispose();
     super.dispose();

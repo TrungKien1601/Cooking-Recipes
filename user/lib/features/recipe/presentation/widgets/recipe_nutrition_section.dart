@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 
 class RecipeNutritionSection extends StatelessWidget {
   final Map<String, dynamic>? nutritionData;
@@ -8,11 +9,11 @@ class RecipeNutritionSection extends StatelessWidget {
   final int servings;
   final VoidCallback onAnalyzePressed;
 
-  static const Color primaryColor = Color(0xFF568C4C);
-  static const Color secondaryColor = Color(0xFF57636C);
+  static const Color primaryColor = Color(0xFF9A3412);
+  static const Color secondaryColor = Color(0xFF475569);
   static const Color cardColor = Colors.white;
   static const Color borderColor = Color(0xFFE2E8F0);
-  static const Color proteinColor = Color(0xFF4CAF50);
+  static const Color proteinColor = Color(0xFF059669);
   static const Color carbsColor = Color(0xFFFF9800);
   static const Color fatColor = Color(0xFFE91E63);
 
@@ -38,8 +39,8 @@ class RecipeNutritionSection extends StatelessWidget {
           ),
           label: Text(
             isNutritionAnalyzed
-                ? 'Đã phân tích (Nhấn để làm lại)'
-                : 'Phân tích Dinh dưỡng (AI)',
+                ? context.l10n.nutritionAnalyzedBtn
+                : context.l10n.analyzeNutritionBtn,
             style: TextStyle(
               color: isNutritionAnalyzed ? primaryColor : secondaryColor,
               fontWeight: FontWeight.bold,
@@ -68,7 +69,7 @@ class RecipeNutritionSection extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Kết quả phân tích',
+                      context.l10n.analysisResultTitle,
                       style: GoogleFonts.inter(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
@@ -81,7 +82,7 @@ class RecipeNutritionSection extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'Đang chia cho $safeServings người',
+                        context.l10n.dividedByServings(safeServings),
                         style: const TextStyle(
                           fontSize: 12,
                           color: primaryColor,
@@ -99,9 +100,9 @@ class RecipeNutritionSection extends StatelessWidget {
                 const SizedBox(height: 16),
                 _buildPieChartLegend(),
                 const Divider(height: 30),
-                _buildHeaderRow(),
+                _buildHeaderRow(context),
                 const SizedBox(height: 8),
-                _buildNutritionRow('Calories', nutritionData!['calories'], 'kcal', safeServings),
+                _buildNutritionRow(context.l10n.calories, nutritionData!['calories'], 'kcal', safeServings),
                 _buildNutritionRow('Protein', nutritionData!['protein'], 'g', safeServings),
                 _buildNutritionRow('Carbs', nutritionData!['carbs'], 'g', safeServings),
                 _buildNutritionRow('Fat', nutritionData!['fat'], 'g', safeServings),
@@ -111,7 +112,7 @@ class RecipeNutritionSection extends StatelessWidget {
                   child: ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: Text(
-                      'Chi tiết khác (Đường, Muối...)',
+                      context.l10n.otherNutritionDetails,
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         color: primaryColor,
@@ -119,8 +120,8 @@ class RecipeNutritionSection extends StatelessWidget {
                       ),
                     ),
                     children: [
-                      _buildNutritionRow('Đường', nutritionData!['sugars'] ?? 0, 'g', safeServings),
-                      _buildNutritionRow('Muối', nutritionData!['sodium'] ?? 0, 'mg', safeServings),
+                      _buildNutritionRow(context.l10n.sugarLabel, nutritionData!['sugars'] ?? 0, 'g', safeServings),
+                      _buildNutritionRow(context.l10n.sodiumLabel, nutritionData!['sodium'] ?? 0, 'mg', safeServings),
                     ],
                   ),
                 ),
@@ -132,26 +133,27 @@ class RecipeNutritionSection extends StatelessWidget {
     );
   }
 
-  Widget _buildHeaderRow() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 4),
+  Widget _buildHeaderRow(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(flex: 4, child: Text('')),
+          const Expanded(flex: 4, child: Text('')),
           Expanded(
             flex: 3,
             child: Text(
-              'Tổng (Nồi)',
-              style: TextStyle(color: secondaryColor, fontSize: 12),
+              l10n.totalPotLabel,
+              style: const TextStyle(color: secondaryColor, fontSize: 12),
               textAlign: TextAlign.right,
             ),
           ),
           Expanded(
             flex: 3,
             child: Text(
-              '1 Người',
-              style: TextStyle(
+              l10n.oneServingLabel,
+              style: const TextStyle(
                 color: primaryColor,
                 fontWeight: FontWeight.bold,
                 fontSize: 12,

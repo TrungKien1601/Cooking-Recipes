@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/services/recipe_service.dart';
 import '../../../recipe/presentation/screens/blog_screen.dart';
 
 // --- THEME CONSTANTS ---
 const Color kPrimaryBackground = Color(0xFFF4F7F5);
-const Color kPrimaryColor = Color(0xFF568C4C);
-const Color kPrimaryText = Color(0xFF15161E);
-const Color kSecondaryText = Color(0xFF57636C);
+const Color kPrimaryColor = Color(0xFF9A3412);
+const Color kPrimaryText = Color(0xFF0F172A);
+const Color kSecondaryText = Color(0xFF475569);
 const Color kCardBackground = Colors.white;
-const Color kBorderColor = Color(0xFFE0E3E7);
-const Color kErrorColor = Color(0xFFFF5963);
+const Color kBorderColor = Color(0xFFF2E6E2);
+const Color kErrorColor = Color(0xFFDC2626);
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -77,8 +78,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Đã đánh dấu tất cả là đã đọc"),
+      SnackBar(
+        content: Text(context.l10n.allNotificationsMarkedRead),
         backgroundColor: kPrimaryColor,
         behavior: SnackBarBehavior.floating,
       ),
@@ -111,8 +112,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Không tìm thấy thông tin chi tiết bài viết."),
+          SnackBar(
+            content: Text(context.l10n.recipeDetailNotFound),
             backgroundColor: kErrorColor,
             behavior: SnackBarBehavior.floating,
           ),
@@ -123,16 +124,17 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     }
   }
 
-  String _formatTime(String? dateString) {
+  String _formatTime(BuildContext context, String? dateString) {
     if (dateString == null || dateString.isEmpty) return "";
     try {
+      final l10n = context.l10n;
       final date = DateTime.parse(dateString).toLocal();
       final diff = DateTime.now().difference(date);
 
-      if (diff.inMinutes < 1) return "Vừa xong";
-      if (diff.inMinutes < 60) return "${diff.inMinutes} phút trước";
-      if (diff.inHours < 24) return "${diff.inHours} giờ trước";
-      if (diff.inDays < 7) return "${diff.inDays} ngày trước";
+      if (diff.inMinutes < 1) return l10n.justNow;
+      if (diff.inMinutes < 60) return l10n.minutesAgo(diff.inMinutes);
+      if (diff.inHours < 24) return l10n.hoursAgo(diff.inHours);
+      if (diff.inDays < 7) return l10n.daysAgo(diff.inDays);
       return "${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}";
     } catch (_) {
       return "";
@@ -154,7 +156,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Thông báo',
+          context.l10n.notificationsTitle,
           style: GoogleFonts.interTight(
             color: kPrimaryText,
             fontWeight: FontWeight.bold,
@@ -167,7 +169,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             TextButton(
               onPressed: _markAllAsRead,
               child: Text(
-                'Đã đọc tất cả',
+                context.l10n.markAllRead,
                 style: GoogleFonts.inter(
                   color: kPrimaryColor,
                   fontWeight: FontWeight.w600,
@@ -177,7 +179,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: kSecondaryText),
-            tooltip: "Làm mới",
+            tooltip: context.l10n.refresh,
             onPressed: _fetchNotifications,
           ),
           const SizedBox(width: 4),
@@ -206,7 +208,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text('Tất cả'),
+                      Text(context.l10n.all),
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -226,7 +228,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text('Chưa đọc'),
+                      Text(context.l10n.unreadTab),
                       if (unreadNotifications.isNotEmpty) ...[
                         const SizedBox(width: 6),
                         Container(
@@ -269,11 +271,13 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     if (notifications.isEmpty) {
       return AppEmptyState(
         icon: Icons.notifications_none_rounded,
-        title: isAllTab ? "Chưa có thông báo nào" : "Không có thông báo mới",
+        title: isAllTab
+            ? context.l10n.noNotificationsTitle
+            : context.l10n.noUnreadNotificationsTitle,
         description: isAllTab
-            ? "Mọi tin tức mới về công thức nấu ăn và mẹo đứng bếp sẽ xuất hiện tại đây."
-            : "Bạn đã xem hết toàn bộ thông báo rồi!",
-        buttonText: "Làm mới",
+            ? context.l10n.noNotificationsDesc
+            : context.l10n.noUnreadNotificationsDesc,
+        buttonText: context.l10n.refresh,
         onButtonPressed: _fetchNotifications,
       );
     }
@@ -296,9 +300,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   }
 
   Widget _buildNotificationCard(Map<String, dynamic> item, bool isRead) {
-    final title = item['title'] ?? 'Thông báo mới';
+    final title = item['title'] ?? context.l10n.newNotificationTitle;
     final message = item['message'] ?? '';
-    final timeStr = _formatTime(item['createdAt']);
+    final timeStr = _formatTime(context, item['createdAt']);
 
     // Xác định icon và màu theo nội dung
     IconData icon = Icons.notifications_outlined;

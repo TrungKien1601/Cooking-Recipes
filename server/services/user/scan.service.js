@@ -1,7 +1,6 @@
 const fs = require("fs").promises;
 const axios = require('axios');
 const FormData = require('form-data');
-require("dotenv").config();
 
 // Models
 const Recipe = require("../../models/Recipe");
@@ -9,35 +8,29 @@ const PantryItem = require("../../models/PantryItem");
 const ProductCache = require("../../models/ProductCache");
 const RecipeHistory = require("../../models/RecipeHistory");
 const MasterIngredient = require("../../models/MasterIngredients");
+const UserProfile = require("../../models/UserProfile");
 
 // Utils & Schemas
-const { generateStructuredContent } = require("../../config/gemini");
+const { generateStructuredContent, parseJsonResponse } = require("../../config/gemini");
+const { assertAiQuotaAvailable, consumeAiQuota } = require("./quota.service");
+const { escapeRegExp } = require("../../utils/textNormalize");
+const {
+    buildRestrictionList,
+    filterSafeRecipes,
+    formatProfilePromptContext,
+} = require("../../utils/personalization");
 const {
     barcodeSchema,
     imageScanSchema,
     recipeSuggestionSchema,
+    getRecipeSuggestionSystemInstruction,
     getBarcodePrompt,
     getImageScanPrompt,
     getRecipeSuggestionPrompt
 } = require("../../utils/scanPrompts");
 
 // --- HELPER FUNCTIONS ---
-const safeParseJSON = (text, fallback = null) => {
-    if (!text) return fallback;
-    try {
-        return JSON.parse(text);
-    } catch (e) {
-        // Fallback phòng vệ nếu có bọc code block
-        try {
-            const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || text.match(/[\{\[][\s\S]*[\}\]]/);
-            const jsonString = jsonMatch ? (jsonMatch[1] || jsonMatch[0]) : text;
-            return JSON.parse(jsonString);
-        } catch (err) {
-            console.error("❌ JSON Parse Error:", err.message, text.substring(0, 100));
-            return fallback;
-        }
-    }
-};
+const safeParseJSON = parseJsonResponse;
 
 const parseNumber = (val) => {
     if (typeof val === 'number') return val;
@@ -67,7 +60,7 @@ const mapStorageToVietnamese = (storageInput) => {
 };
 
 const ScanService = {
-    async processBarcodeScan(barcode, lang) {
+    async processBarcodeScan(barcode, lang, userId = null) {
         const cachedProduct = await ProductCache.findOne({ barcode });
         if (cachedProduct) {
             return { ...cachedProduct.toObject(), found: true, is_food: true, source: "Cache" };
@@ -95,6 +88,7 @@ const ScanService = {
         }
 
         if (!aiData) {
+            await assertAiQuotaAvailable(userId, lang);
             const prompt = getBarcodePrompt(barcode, knownName, lang);
             const text = await generateStructuredContent({
                 contents: prompt,
@@ -102,7 +96,10 @@ const ScanService = {
                 temperature: 0.2
             });
             aiData = safeParseJSON(text);
-            if (aiData) aiData.source = "Gemini AI";
+            if (aiData && typeof aiData === 'object') {
+                await consumeAiQuota(userId, lang);
+                aiData.source = "Gemini AI";
+            }
         }
 
         if (aiData && aiData.found !== false) {
@@ -111,7 +108,7 @@ const ScanService = {
         return aiData;
     },
 
-    async processImageScan(fileInput, mimeType, lang) {
+    async processImageScan(fileInput, mimeType, lang, userId = null) {
         // Hỗ trợ cả fileBuffer (từ memoryStorage) lẫn filePath (từ diskStorage)
         const fileBuffer = Buffer.isBuffer(fileInput) ? fileInput : await fs.readFile(fileInput);
 
@@ -140,6 +137,7 @@ const ScanService = {
 
         console.log("🧠 Sending Image to Gemini Structured Model...");
         try {
+            await assertAiQuotaAvailable(userId, lang);
             const imageBase64 = fileBuffer.toString("base64");
             const prompt = getImageScanPrompt(detectedHints, lang);
 
@@ -156,9 +154,11 @@ const ScanService = {
             if (!ingredients || !Array.isArray(ingredients)) {
                 throw new Error("AI response format invalid");
             }
+            await consumeAiQuota(userId, lang);
             return ingredients;
 
         } catch (error) {
+            if (error.code === 'AI_QUOTA_EXCEEDED' || error.statusCode === 402) throw error;
             console.error("❌ Gemini Scan Error:", error.message);
             throw new Error("Không thể phân tích hình ảnh lúc này. Vui lòng thử lại.");
         }
@@ -172,8 +172,8 @@ const ScanService = {
         if (masterIngredientId) {
             masterItem = await MasterIngredient.findById(masterIngredientId);
         } else if (name) {
-            // Tìm theo tên hoặc từ đồng nghĩa (Case insensitive)
-            const regexName = new RegExp(`^${name}$`, 'i');
+            // Tìm theo tên hoặc từ đồng nghĩa (escape ký tự đặc biệt để tránh lỗi Regex)
+            const regexName = new RegExp(`^${escapeRegExp(name.trim())}$`, 'i');
             masterItem = await MasterIngredient.findOne({
                 $or: [{ name: { $regex: regexName } }, { synonyms: { $regex: regexName } }]
             });
@@ -258,11 +258,23 @@ const ScanService = {
     },
 
     // --- 3. GET RECIPE SUGGESTIONS ---
-    async getUserSuggestions(userId, ingredientsInput, lang) {
+    async getUserSuggestions(userId, ingredientsInput, lang, quotaUserId = null) {
         let ingredientsListForAI = [];
         let masterIngredientIds = [];
 
-        // 3.1. Chuẩn bị dữ liệu nguyên liệu
+        // 3.1. Nạp hồ sơ khảo sát (dị ứng, chế độ ăn, mục tiêu calo, bệnh lý) để cá nhân hóa gợi ý
+        let userProfile = null;
+        if (userId) {
+            try {
+                userProfile = await UserProfile.findOne({ user: userId }).lean();
+            } catch (profileErr) {
+                console.warn("⚠️ Could not load user profile for suggestions:", profileErr.message);
+            }
+        }
+        const restrictions = buildRestrictionList(userProfile, userProfile?.ai_foods_to_avoid || []);
+        const userContext = formatProfilePromptContext(userProfile, lang);
+
+        // 3.2. Chuẩn bị dữ liệu nguyên liệu
         if (!ingredientsInput || ingredientsInput.length === 0) {
             const items = await PantryItem.find({ user: userId, quantity: { $gt: 0 } })
                 .populate('masterIngredient', 'name synonyms');
@@ -274,7 +286,7 @@ const ScanService = {
             ingredientsListForAI = items.map(item => {
                 const finalName = item.name || item.masterIngredient?.name || "";
                 const synonyms = item.masterIngredient?.synonyms || [];
-                if (item.masterIngredient?.name === "Other") {
+                if (item.masterIngredient?.name === "Khác" || item.masterIngredient?.name === "Other") {
                     return finalName;
                 }
                 return finalName + (synonyms.length ? ` (${synonyms.join(', ')})` : "");
@@ -286,18 +298,22 @@ const ScanService = {
         console.log("🔍 Checking ingredients:", ingredientsListForAI);
         let localRecipes = [];
         if (masterIngredientIds.length > 0) {
-            localRecipes = await Recipe.find({
+            const candidates = await Recipe.find({
                 "ingredients.masterIngredient": { $in: masterIngredientIds },
-                status: 'Đã duyệt',
-                isPublic: true
+                status: 'Đã duyệt'
             })
-                .limit(5)
+                .limit(20)
                 .lean();
+            localRecipes = filterSafeRecipes(candidates, restrictions, {
+                preferredCuisines: userProfile?.preferredCuisines || [],
+                pantryIngredientIds: masterIngredientIds,
+                limit: 5,
+            });
         }
 
-        // Nếu tìm thấy món trong DB, trả về luôn để tiết kiệm token
+        // Nếu tìm thấy món an toàn trong DB, trả về luôn để tiết kiệm token
         if (localRecipes.length > 0) {
-            console.log(`✅ Found ${localRecipes.length} recipes in DB. Skipping AI.`);
+            console.log(`✅ Found ${localRecipes.length} safe recipes in DB. Skipping AI.`);
             const mappedDbRecipes = localRecipes.map(r => ({
                 _id: r._id,
                 name: r.name,
@@ -318,10 +334,20 @@ const ScanService = {
             return mappedDbRecipes;
         }
 
-        // 3.3. Gọi AI với Structured Output Schema
+        // 3.3. Gọi AI với Structured Output Schema + hồ sơ khảo sát + dị ứng nghiêm ngặt
         console.log("🤖 DB not enough. Calling Gemini Structured Model for suggestions...");
-        const prompt = getRecipeSuggestionPrompt(ingredientsListForAI, "", [], 4, lang);
+        const quotaTarget = quotaUserId || userId;
+        await assertAiQuotaAvailable(quotaTarget, lang);
+        const prompt = getRecipeSuggestionPrompt(
+            ingredientsListForAI,
+            userContext,
+            [],
+            4,
+            lang,
+            restrictions
+        );
         const text = await generateStructuredContent({
+            systemInstruction: getRecipeSuggestionSystemInstruction(lang),
             contents: prompt,
             responseSchema: recipeSuggestionSchema,
             temperature: 0.4
@@ -331,6 +357,7 @@ const ScanService = {
         if (!rawRecipes || !Array.isArray(rawRecipes)) {
             throw new Error("AI không trả về danh sách công thức hợp lệ");
         }
+        await consumeAiQuota(quotaTarget, lang);
 
         const formattedRecipes = rawRecipes.map(r => {
             let fullDescription = r.description || "";

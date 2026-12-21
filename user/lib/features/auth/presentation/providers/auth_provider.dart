@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../../../../core/errors/exceptions.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/storage_service.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository_impl.dart';
@@ -28,6 +30,10 @@ class AuthProvider extends ChangeNotifier {
   bool get isAuthenticated => _storageService.token != null && _storageService.token!.isNotEmpty;
   bool get isSurveyDone => _currentUser?.isSurveyDone ?? _storageService.isSurveyDone;
   String? get currentUserId => _currentUser?.id ?? _storageService.userId;
+  bool get isPro => _currentUser?.isPro ?? false;
+  int get aiUsedToday => _currentUser?.aiUsageCount ?? 0;
+  int get aiDailyLimit => _currentUser?.effectiveDailyLimit ?? 5;
+  int get aiRemainingToday => _currentUser?.effectiveRemaining ?? 5;
 
   void clearError() {
     _errorMessage = null;
@@ -80,7 +86,7 @@ class AuthProvider extends ChangeNotifier {
       final String? idToken = auth.idToken;
 
       if (idToken == null) {
-        _errorMessage = 'Không lấy được Google ID Token';
+        _errorMessage = AppL10n.current.errGoogleIdToken;
         _setLoading(false);
         return false;
       }
@@ -281,6 +287,65 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      _setLoading(false);
+      return false;
+    }
+  }
+
+  // --- 11. GÓI PRO & HẠN MỨC AI ---
+  void syncQuotaMap(Map<String, dynamic>? quotaMap) {
+    if (quotaMap == null || _currentUser == null) return;
+    _currentUser = _currentUser!.applyQuotaMap(quotaMap);
+    notifyListeners();
+  }
+
+  void syncQuotaFromError(dynamic error) {
+    if (error is ServerException && error.details != null) {
+      syncQuotaMap(error.details);
+    }
+  }
+
+  Future<void> fetchAiQuota() async {
+    if (!isAuthenticated) return;
+    if (_currentUser == null) {
+      await fetchProfile();
+    }
+    try {
+      final response = await _repository.fetchAiQuota();
+      if (response.success && response.data != null && _currentUser != null) {
+        _currentUser = _currentUser!.applyQuotaMap(response.data!);
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<bool> upgradeToProDemo() async {
+    _setLoading(true);
+    try {
+      final response = await _repository.upgradeToProDemo();
+      if (response.success) {
+        final quota = response.data ??
+            const <String, dynamic>{
+              'plan': 'pro',
+              'usedToday': 0,
+              'dailyLimit': null,
+              'remaining': null,
+            };
+        if (_currentUser != null) {
+          _currentUser = _currentUser!.applyQuotaMap(quota);
+        } else {
+          await fetchProfile();
+        }
+        _errorMessage = null;
+        _setLoading(false);
+        return true;
+      } else {
+        _errorMessage = response.message;
+        _setLoading(false);
+        return false;
+      }
+    } catch (e) {
+      _errorMessage = e is ServerException ? e.message : e.toString().replaceFirst('Exception: ', '');
       _setLoading(false);
       return false;
     }

@@ -10,18 +10,34 @@ class AuthRemoteDataSource {
   AuthRemoteDataSource({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();
 
+  Future<ApiResponse<UserModel>> _postAuthUser(
+    String endpoint,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _apiClient.post<dynamic>(endpoint, data: body);
+    final Map<String, dynamic>? root = response.rawJson;
+    final Map<String, dynamic>? payload = root ??
+        (response.data is Map ? Map<String, dynamic>.from(response.data as Map) : null);
+    return ApiResponse<UserModel>(
+      success: response.success,
+      message: response.message,
+      data: payload != null ? UserModel.fromJson(payload) : null,
+      statusCode: response.statusCode,
+      rawJson: root,
+    );
+  }
+
   /// Đăng nhập Email & Mật khẩu
   Future<ApiResponse<UserModel>> login({
     required String email,
     required String password,
   }) async {
-    return await _apiClient.post<UserModel>(
+    return await _postAuthUser(
       ApiEndpoints.login,
-      data: {
+      {
         'email': email.trim(),
         'password': password,
       },
-      fromJsonT: (data) => UserModel.fromJson(data as Map<String, dynamic>),
     );
   }
 
@@ -29,10 +45,9 @@ class AuthRemoteDataSource {
   Future<ApiResponse<UserModel>> loginWithGoogle({
     required String idToken,
   }) async {
-    return await _apiClient.post<UserModel>(
+    return await _postAuthUser(
       ApiEndpoints.googleLogin,
-      data: {'idToken': idToken},
-      fromJsonT: (data) => UserModel.fromJson(data as Map<String, dynamic>),
+      {'idToken': idToken},
     );
   }
 
@@ -58,16 +73,15 @@ class AuthRemoteDataSource {
     required String username,
     required String phone,
   }) async {
-    return await _apiClient.post<UserModel>(
+    return await _postAuthUser(
       ApiEndpoints.register,
-      data: {
+      {
         'email': email.trim(),
         'otp': otp.trim(),
         'password': password,
         'username': username.trim(),
         'phone': phone.trim(),
       },
-      fromJsonT: (data) => UserModel.fromJson(data as Map<String, dynamic>),
     );
   }
 
@@ -131,6 +145,22 @@ class AuthRemoteDataSource {
         if (password != null && password.isNotEmpty) 'password': password,
         if (confirmText != null && confirmText.isNotEmpty) 'confirmText': confirmText,
       },
+    );
+  }
+
+  /// Lấy thông tin gói hiện tại & lượt AI hôm nay
+  Future<ApiResponse<Map<String, dynamic>>> fetchAiQuota() async {
+    return await _apiClient.get<Map<String, dynamic>>(
+      ApiEndpoints.aiQuota,
+      fromJsonT: (data) => data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{},
+    );
+  }
+
+  /// Nâng cấp gói Pro demo (test / sandbox)
+  Future<ApiResponse<Map<String, dynamic>>> upgradeToProDemo() async {
+    return await _apiClient.post<Map<String, dynamic>>(
+      ApiEndpoints.upgradePro,
+      fromJsonT: (data) => data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{},
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:mime/mime.dart';
 import '../constants/api_endpoints.dart';
 import '../constants/app_constants.dart';
 import '../errors/exceptions.dart';
+import '../localization/l10n_helper.dart';
 import 'api_response.dart';
 import 'auth_interceptor.dart';
 
@@ -262,10 +263,20 @@ class ApiClient {
     if (e.response != null) {
       final statusCode = e.response?.statusCode;
       final data = e.response?.data;
-      String message = 'Đã có lỗi xảy ra trên máy chủ';
+      String message = AppL10n.current.errServerGeneric;
+      String? code;
+      Map<String, dynamic>? details;
 
-      if (data is Map<String, dynamic> && data['message'] != null) {
-        message = data['message'].toString();
+      if (data is Map<String, dynamic>) {
+        if (data['message'] != null) {
+          message = data['message'].toString();
+        }
+        if (data['code'] != null) {
+          code = data['code'].toString();
+        }
+        if (data['quota'] is Map) {
+          details = Map<String, dynamic>.from(data['quota'] as Map);
+        }
       } else if (e.response?.statusMessage != null) {
         message = e.response!.statusMessage!;
       }
@@ -277,6 +288,8 @@ class ApiClient {
       return ServerException(
         message: message,
         statusCode: statusCode,
+        code: code,
+        details: details,
       );
     }
 
@@ -285,17 +298,17 @@ class ApiClient {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return const NetworkException(
-          message: 'Kết nối máy chủ quá hạn (Timeout). Vui lòng thử lại.',
+        return NetworkException(
+          message: AppL10n.current.errTimeout,
         );
       case DioExceptionType.connectionError:
-        return const NetworkException(
-          message: 'Không thể kết nối đến máy chủ. Kiểm tra kết nối mạng của bạn.',
+        return NetworkException(
+          message: AppL10n.current.errCannotConnect,
         );
       case DioExceptionType.cancel:
-        return const NetworkException(message: 'Yêu cầu đã bị hủy.');
+        return NetworkException(message: AppL10n.current.errRequestCancelled);
       default:
-        return NetworkException(message: e.message ?? 'Lỗi mạng không xác định');
+        return NetworkException(message: e.message ?? AppL10n.current.errNetworkUnknown);
     }
   }
 }

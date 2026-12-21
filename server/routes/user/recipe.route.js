@@ -6,8 +6,7 @@ const recipeController = require('../../controllers/user/recipe.controller');
 const { uploadVideo, uploadImage, uploadMixed } = require('../../config/multer'); 
 const { aiLimiter } = require('../../middlewares/rateLimiter'); 
 
-const JwtUtil = require('../../utils/JwtUtils'); 
-require("dotenv").config();
+const JwtUtil = require('../../utils/JwtUtils');
 
 // 1. Middleware Bắt buộc đăng nhập
 const JWT = JwtUtil.checkToken;

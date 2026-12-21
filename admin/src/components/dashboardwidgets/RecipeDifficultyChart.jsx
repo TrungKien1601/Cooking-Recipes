@@ -54,7 +54,7 @@ export default function RecipeDifficultyChart({ difficultyBreakdown, loading: pr
       fontFamily: "Outfit, sans-serif",
     },
     labels: labels,
-    colors: ["#10B981", "#F59E0B", "#EF4444"],
+    colors: ["#059669", "#D97706", "#DC2626"],
     legend: {
       position: "bottom",
       fontFamily: "Outfit, sans-serif",
@@ -104,13 +104,13 @@ export default function RecipeDifficultyChart({ difficultyBreakdown, loading: pr
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pb-3 pt-4 dark:border-gray-800 dark:bg-white/[0.03] sm:px-6">
+    <div className="flex flex-col h-full overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 pb-3 pt-4 shadow-theme-xs dark:border-gray-800 dark:bg-white/[0.03] sm:px-6">
       <div className="flex flex-col gap-2 mb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
             {t("difficultyTitle")}
           </h3>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">
             {t("difficultySubtitle")}
           </p>
         </div>
@@ -118,9 +118,14 @@ export default function RecipeDifficultyChart({ difficultyBreakdown, loading: pr
 
       <div className="flex-1 flex items-center justify-center min-h-[300px]">
         {loading ? (
-          <div className="text-gray-400 text-sm animate-pulse">{t("analyzingData")}</div>
+          <div
+            className="h-48 w-48 rounded-full border-[24px] border-gray-200 dark:border-gray-700 animate-pulse"
+            role="status"
+            aria-busy="true"
+            aria-label={t("analyzingData")}
+          />
         ) : series.every(val => val === 0) ? (
-          <div className="text-gray-400 text-sm">{t("noRecipeData")}</div>
+          <div className="text-gray-600 dark:text-gray-300 text-sm">{t("noRecipeData")}</div>
         ) : (
           <div className="w-full max-w-[350px]">
             <Chart options={options} series={series} type="donut" height={320} />

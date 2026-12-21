@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Recipe = require('../../models/Recipe');
 const Notification = require('../../models/Notification');
 const MasterIngredient = require('../../models/MasterIngredients');
@@ -5,7 +6,27 @@ const Tag = require('../../models/Tag');
 const Collection = require('../../models/Collection');
 const { getNutritionAnalysisPrompt, nutritionAnalysisSchema } = require("../../utils/RecipePrompt");
 const { deleteMediaAsset } = require('../../config/cloudinary');
-const { generateStructuredContent } = require('../../config/gemini');
+const { generateStructuredContent, parseJsonResponse } = require('../../config/gemini');
+const { assertAiQuotaAvailable, consumeAiQuota } = require('./quota.service');
+const ExternalRecipeService = require('./externalRecipe.service');
+const { escapeRegExp, normalizeSearchText } = require('../../utils/textNormalize');
+
+const NUTRITION_CACHE_MAX = 200;
+const nutritionCache = new Map();
+
+const buildNutritionCacheKey = (ingredients, servings, lang) => {
+    const normalized = (ingredients || [])
+        .map((i) => {
+            const name = normalizeSearchText(i?.name || '');
+            const qty = Number(i?.quantity) || 0;
+            const weight = Number(i?.weight) || 0;
+            const unit = String(i?.unit || 'g').trim().toLowerCase();
+            return `${name}|${qty}|${weight}|${unit}`;
+        })
+        .sort()
+        .join(';');
+    return `${lang || 'vi'}::${servings}::${normalized}`;
+};
 
 const DIFFICULTY_ENUM = {
     EASY: 'Dễ',
@@ -13,10 +34,49 @@ const DIFFICULTY_ENUM = {
     HARD: 'Khó'
 };
 
-// --- Helper Functions ---
-function escapeRegExp(string) {
-    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+const buildRecipeListQuery = (filters = {}) => {
+    const query = { status: 'Đã duyệt' };
+
+    if (filters.authorId) {
+        query.author = filters.authorId;
+        if (filters.status) query.status = filters.status;
+    }
+
+    if (filters.search && String(filters.search).trim()) {
+        const rawSearch = String(filters.search).trim();
+        const normalized = normalizeSearchText(rawSearch);
+        const tokens = normalized ? normalized.split(' ').filter(Boolean) : [];
+        if (tokens.length > 0) {
+            query.$and = tokens.map((token) => {
+                const tokenRegex = new RegExp(escapeRegExp(token), 'i');
+                return {
+                    $or: [
+                        { searchNormalized: tokenRegex },
+                        { nameNormalized: tokenRegex },
+                        { name: tokenRegex },
+                        { search_ingredients: tokenRegex }
+                    ]
+                };
+            });
+        } else {
+            const fallbackRegex = new RegExp(escapeRegExp(rawSearch), 'i');
+            query.$or = [{ name: fallbackRegex }, { search_ingredients: fallbackRegex }];
+        }
+    }
+
+    if (filters.excludeAi === 'true') {
+        query.isAiGenerated = { $ne: true };
+    }
+
+    if (filters.dietTags && filters.dietTags.length > 0) query.dietTags = { $in: filters.dietTags };
+    if (filters.mealTimeTags && filters.mealTimeTags.length > 0) query.mealTimeTags = { $in: filters.mealTimeTags };
+    if (filters.regionTags && filters.regionTags.length > 0) query.regionTags = { $in: filters.regionTags };
+    if (filters.dishtypeTags && filters.dishtypeTags.length > 0) query.dishtypeTags = { $in: filters.dishtypeTags };
+
+    if (filters.difficulty) query.difficulty = filters.difficulty;
+
+    return query;
+};
 
 const convertToGrams = (quantity, unit) => {
     if (!unit || !quantity) return 0;
@@ -44,7 +104,7 @@ const recipeService = {
     async getTagsForCreateRecipe() {
         const tags = await Tag.find({
             type: { $in: ['Độ khó', 'Giờ ăn', 'Chế độ ăn kiêng', 'Vùng miền', 'Cách chế biến'] }
-        }).lean();
+        }).sort({ order: 1, createdAt: 1 }).lean();
 
         return {
             difficultyTags: tags.filter(tag => tag.type === 'Độ khó'),
@@ -209,41 +269,62 @@ const recipeService = {
         await Notification.deleteMany({ targetId: id });
         return true;
     },
-    async analyzeNutrition(ingredients, servings, lang) {
+    clearNutritionCache() {
+        nutritionCache.clear();
+    },
+
+    async analyzeNutrition(ingredients, servings, lang, userId = null, aiCaller = generateStructuredContent) {
         const emptyData = { calories: 0, protein: 0, carbs: 0, fat: 0, sugars: 0, sodium: 0 };
         try {
             if (!ingredients || ingredients.length === 0) return emptyData;
 
             const numServings = servings && servings > 0 ? servings : 1;
-            const prompt = getNutritionAnalysisPrompt(ingredients, numServings, lang);
+            const cacheKey = buildNutritionCacheKey(ingredients, numServings, lang);
+            if (nutritionCache.has(cacheKey)) {
+                return { ...nutritionCache.get(cacheKey) };
+            }
 
-            // 2. Gọi Gemini với Structured Output Schema
-            const text = await generateStructuredContent({
+            await assertAiQuotaAvailable(userId, lang);
+
+            const prompt = getNutritionAnalysisPrompt(ingredients, numServings, lang);
+            const systemInstruction = lang === 'en'
+                ? 'You are a registered dietitian. Return strictly valid JSON matching the schema with numeric per-serving values.'
+                : 'Bạn là chuyên gia dinh dưỡng. Chỉ trả JSON hợp lệ đúng schema với chỉ số số học tính cho 1 khẩu phần.';
+
+            const text = await aiCaller({
+                systemInstruction,
                 contents: prompt,
                 responseSchema: nutritionAnalysisSchema,
                 temperature: 0.1
             });
 
-            try {
-                return JSON.parse(text);
-            } catch (e) {
-                const jsonMatch = text.match(/\{[\s\S]*\}/);
-                if (jsonMatch) return JSON.parse(jsonMatch[0]);
+            const parsed = parseJsonResponse(text);
+            if (!parsed || typeof parsed !== 'object') {
                 return emptyData;
             }
 
+            await consumeAiQuota(userId, lang);
+
+            if (nutritionCache.size >= NUTRITION_CACHE_MAX) {
+                const oldestKey = nutritionCache.keys().next().value;
+                nutritionCache.delete(oldestKey);
+            }
+            nutritionCache.set(cacheKey, parsed);
+            return { ...parsed };
         } catch (error) {
+            if (error.code === 'AI_QUOTA_EXCEEDED' || error.statusCode === 402) throw error;
             console.error("🔥 Gemini Nutrition AI Error:", error.message);
             return emptyData;
         }
     },
 
     async searchIngredients(query) {
-        if (!query) return [];
+        if (!query || !String(query).trim()) return [];
+        const safeRegex = escapeRegExp(String(query).trim());
         return await MasterIngredient.find({
             $or: [
-                { name: { $regex: query, $options: 'i' } },
-                { synonyms: { $regex: query, $options: 'i' } }
+                { name: { $regex: safeRegex, $options: 'i' } },
+                { synonyms: { $regex: safeRegex, $options: 'i' } }
             ]
         }).select('name unit category image nutritionPer100g').limit(10);
     },
@@ -277,24 +358,35 @@ const recipeService = {
         return await Notification.findOneAndDelete({ _id: notificationId, recipient: userId });
     },
 
+    buildRecipeListQuery,
+
     async toggleSaveRecipe(userId, recipeId) {
+        let targetRecipeId = recipeId;
+        if (ExternalRecipeService.isExternalRecipeId(recipeId)) {
+            const materialized = await ExternalRecipeService.getOrMaterializeExternalRecipe(recipeId);
+            if (!materialized) {
+                throw new Error('Không tìm thấy công thức quốc tế để lưu');
+            }
+            targetRecipeId = materialized._id;
+        }
+
         let collection = await Collection.findOne({ owner: userId });
         if (!collection) {
             collection = await Collection.create({
                 owner: userId,
-                recipes: [recipeId]
+                recipes: [targetRecipeId]
             });
-            return { message: 'Đã lưu bài viết', isSaved: true };
+            return { message: 'Đã lưu bài viết', isSaved: true, recipeId: targetRecipeId };
         }
 
-        const isExist = collection.recipes.some(r => r.toString() === recipeId.toString());
+        const isExist = collection.recipes.some(r => r.toString() === targetRecipeId.toString());
 
         if (isExist) {
-            await Collection.findByIdAndUpdate(collection._id, { $pull: { recipes: recipeId } });
-            return { message: 'Đã bỏ lưu', isSaved: false };
+            await Collection.findByIdAndUpdate(collection._id, { $pull: { recipes: targetRecipeId } });
+            return { message: 'Đã bỏ lưu', isSaved: false, recipeId: targetRecipeId };
         } else {
-            await Collection.findByIdAndUpdate(collection._id, { $addToSet: { recipes: recipeId } });
-            return { message: 'Đã lưu bài viết', isSaved: true };
+            await Collection.findByIdAndUpdate(collection._id, { $addToSet: { recipes: targetRecipeId } });
+            return { message: 'Đã lưu bài viết', isSaved: true, recipeId: targetRecipeId };
         }
     },
 
@@ -311,7 +403,7 @@ const recipeService = {
         const pagedIds = allRecipeIds.slice(skip, skip + limit);
 
         const recipes = await Recipe.find({ _id: { $in: pagedIds } })
-            .select('name image cookTime difficulty author nutritionAnalysis')
+            .select('name image cookTimeMinutes cookTime difficulty author nutritionAnalysis')
             .populate('author', 'name avatar')
             .lean();
 
@@ -328,32 +420,13 @@ const recipeService = {
         return collection.recipes.some(r => r.toString() === recipeId.toString());
     },
 
-    async getAllRecipes(filters, page = 1, limit = 10, userId = null) {
+    async getAllRecipes(filters = {}, page = 1, limit = 10, userId = null) {
         const skip = (page - 1) * limit;
-        const query = { status: 'Đã duyệt' };
-
-        if (filters.authorId) {
-            query.author = filters.authorId;
-            if (filters.status) query.status = filters.status;
-        }
-
-        if (filters.search) {
-            query.$text = { $search: filters.search };
-        }
-
-        if (filters.excludeAi === 'true') {
-            query.isAiGenerated = { $ne: true };
-        }
-
-        if (filters.dietTags && filters.dietTags.length > 0) query.dietTags = { $in: filters.dietTags };
-        if (filters.mealTimeTags && filters.mealTimeTags.length > 0) query.mealTimeTags = { $in: filters.mealTimeTags };
-        if (filters.regionTags && filters.regionTags.length > 0) query.regionTags = { $in: filters.regionTags };
-        if (filters.dishtypeTags && filters.dishtypeTags.length > 0) query.dishtypeTags = { $in: filters.dishtypeTags };
-
-        if (filters.difficulty) query.difficulty = filters.difficulty;
+        const query = buildRecipeListQuery(filters);
 
         const [recipes, total] = await Promise.all([
             Recipe.find(query)
+                .select('-steps')
                 .populate('author', 'name avatar')
                 .populate('mealTimeTags dietTags regionTags dishtypeTags')
                 .sort({ createdAt: -1 })
@@ -376,15 +449,66 @@ const recipeService = {
             isSaved: savedRecipeIds.has(recipe._id.toString())
         }));
 
+        // Hybrid Search + Lazy Cache: khi tìm theo tên hoặc lọc theo quốc gia ở trang 1 mà DB ít hơn 5 món,
+        // tự động lấy thêm công thức quốc tế từ TheMealDB (chỉ materialize khi user bấm xem/lưu).
+        const hasSearchOrRegion = Boolean(
+            (filters.search && String(filters.search).trim()) ||
+            (Array.isArray(filters.regionTags) && filters.regionTags.length > 0)
+        );
+        const hasStrictLocalOnlyFilter = Boolean(
+            filters.authorId ||
+            filters.excludeAi === 'true' ||
+            filters.difficulty ||
+            (Array.isArray(filters.dietTags) && filters.dietTags.length > 0) ||
+            (Array.isArray(filters.mealTimeTags) && filters.mealTimeTags.length > 0) ||
+            (Array.isArray(filters.dishtypeTags) && filters.dishtypeTags.length > 0)
+        );
+
+        let mergedRecipes = recipesWithStatus;
+        let finalTotal = total;
+
+        if (page === 1 && hasSearchOrRegion && !hasStrictLocalOnlyFilter && recipesWithStatus.length < 5) {
+            let regionTagNames = [];
+            if (Array.isArray(filters.regionTags) && filters.regionTags.length > 0) {
+                const validIds = filters.regionTags.filter((id) => mongoose.Types.ObjectId.isValid(id));
+                if (validIds.length > 0) {
+                    const matchedTags = await Tag.find({ _id: { $in: validIds } }).select('name').lean();
+                    regionTagNames = matchedTags.map((t) => t.name);
+                }
+            }
+
+            const excludeExternalIds = new Set(
+                recipesWithStatus.map((r) => r.externalId).filter(Boolean)
+            );
+            const needed = Math.max(4, limit - recipesWithStatus.length);
+            const externalRecipes = await ExternalRecipeService.searchExternalRecipes({
+                search: filters.search,
+                regionTagNames,
+                excludeExternalIds,
+                limit: needed
+            });
+
+            if (externalRecipes.length > 0) {
+                mergedRecipes = [...recipesWithStatus, ...externalRecipes].slice(0, Math.max(limit, recipesWithStatus.length + externalRecipes.length));
+                finalTotal = Math.max(total, mergedRecipes.length);
+            }
+        }
+
         return {
-            recipes: recipesWithStatus,
-            total,
-            totalPages: Math.ceil(total / limit),
+            recipes: mergedRecipes,
+            total: finalTotal,
+            totalPages: Math.ceil(finalTotal / limit) || 1,
             currentPage: page
         };
     },
 
     async getRecipeById(id) {
+        if (ExternalRecipeService.isExternalRecipeId(id)) {
+            return await ExternalRecipeService.getOrMaterializeExternalRecipe(id);
+        }
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return null;
+        }
         return await Recipe.findById(id)
             .populate('author', 'name avatar email')
             .populate('ingredients.masterIngredient', 'name image category nutritionPer100g')

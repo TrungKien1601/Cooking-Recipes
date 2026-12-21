@@ -1,3 +1,6 @@
+# Stack mặc định (đọc ./server/.env -> cổng API 3000, Admin 4000).
+# Để chạy môi trường Test/Ảo cô lập với DB cục bộ riêng (cổng 3001 / 4001), dùng:
+#   docker compose -f docker-compose.staging.yml up --build -d
 services:
   mongo:
     image: mongo:7

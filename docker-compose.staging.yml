@@ -1,0 +1,72 @@
+# Môi trường ẢO / TEST (Staging Local) hoàn toàn cô lập khỏi DB thật!
+# Dùng chung key (GEMINI_API_KEY, EMAIL_USER...) trong `server/.env`,
+# nhưng ép chạy với MongoDB cục bộ riêng `cooking_recipes_dev` bên trong Docker.
+#   1. Khởi chạy: docker compose -f docker-compose.staging.yml up --build -d
+#   2. Truy cập:
+#      - API Test (Host):             http://localhost:3001/api
+#      - API Test (Android Emulator): http://10.0.2.2:3001/api
+#      - Admin Web Test:              http://localhost:4001/admin/signin
+#      - MongoDB Test:                localhost:27018 (DB: cooking_recipes_dev)
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: cooking_recipes_mongo_staging
+    restart: unless-stopped
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_staging_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cooking_staging_net
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: cooking_recipes_server_staging
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - ./server/.env
+    environment:
+      PORT: 3000
+      NODE_ENV: development
+      ALLOW_DEMO_PRO_UPGRADE: "true"
+      MONGODB_URI: mongodb://mongo:27017/cooking_recipes_dev
+    ports:
+      - "3001:3000"
+    volumes:
+      - uploads_staging_data:/app/public/uploads
+      - videos_staging_data:/app/public/videos
+    networks:
+      - cooking_staging_net
+
+  admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+    container_name: cooking_recipes_admin_staging
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "4001:80"
+    networks:
+      - cooking_staging_net
+
+volumes:
+  mongo_staging_data:
+  uploads_staging_data:
+  videos_staging_data:
+
+networks:
+  cooking_staging_net:
+    driver: bridge

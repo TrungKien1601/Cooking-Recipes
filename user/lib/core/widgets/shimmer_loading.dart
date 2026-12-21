@@ -63,7 +63,7 @@ class _ShimmerBoxState extends State<ShimmerBox>
               end: Alignment(-1.0 + 4.0 * _controller.value, 0),
               colors: const [
                 Color(0xFFE2E6EB),
-                Color(0xFFF5F7FA),
+                Color(0xFFF8F2F0),
                 Color(0xFFE2E6EB),
               ],
             ),

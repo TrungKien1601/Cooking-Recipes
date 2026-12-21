@@ -20,12 +20,13 @@ const addNewTag = async (req, res) => {
         const user = req.adminUser;
         const name = req.body.name?.trim();
         const type = req.body.type;
+        const order = Number.isFinite(Number(req.body.order)) ? Number(req.body.order) : 0;
 
         if (!name || !type) {
             return res.status(400).json({ success: false, message: "Vui lòng nhập đầy đủ tên thẻ và loại thẻ" });
         }
 
-        const result = await TagService.createTag({ name, type });
+        const result = await TagService.createTag({ name, type, order });
 
         ActivityLogService.createLog({
             adminId: req.decoded._id,
@@ -53,12 +54,16 @@ const updateTagById = async (req, res) => {
         const tag_id = req.params.id;
         const tag_name = req.body.name?.trim();
         const tag_type = req.body.type;
+        const updatePayload = { name: tag_name, type: tag_type };
+        if (req.body.order !== undefined && Number.isFinite(Number(req.body.order))) {
+            updatePayload.order = Number(req.body.order);
+        }
 
         if (!tag_name || !tag_type) {
             return res.status(400).json({ success: false, message: "Vui lòng nhập đầy đủ tên thẻ và loại thẻ" });
         }
 
-        const updatedTag = await TagService.updateTagById(tag_id, { name: tag_name, type: tag_type });
+        const updatedTag = await TagService.updateTagById(tag_id, updatePayload);
         if (!updatedTag) return res.status(404).json({ success: false, message: "Thẻ không tồn tại" });
 
         ActivityLogService.createLog({

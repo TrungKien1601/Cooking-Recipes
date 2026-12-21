@@ -33,9 +33,11 @@ router.get('/survey-options', surveyController.getSurveyOptions);
 // B. PROTECTED ROUTES (Yêu cầu Token)
 // ============================================================
 
-// 1. User Profile & Account Deletion
+// 1. User Profile, Quota & Account Deletion
 router.get('/profile', protect, authController.getProfile);
 router.put('/profile', protect, authController.updateProfile);
+router.get('/quota', protect, authController.getAiQuota);
+router.post('/upgrade-pro', protect, authController.upgradeToPro);
 router.delete('/account', protect, authController.deleteAccount);
 
 // 2. Features - SURVEY & MEAL PLAN (Gọi AI tạo kế hoạch dinh dưỡng)

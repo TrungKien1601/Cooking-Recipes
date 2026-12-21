@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/scan_service.dart';
 import 'pantry_screen.dart'; // Để navigate về pantry sau khi lưu
 
@@ -27,7 +28,7 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
   // Theme Colors
   final Color kBgColor = const Color(0xFF151522);
   final Color kCardColor = const Color(0xFF222232);
-  final Color kPrimaryColor = const Color(0xFF568C4C);
+  final Color kPrimaryColor = const Color(0xFF9A3412);
 
   @override
   void initState() {
@@ -84,7 +85,7 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text("Đã lưu $successCount/${_ingredients.length} món vào tủ!"),
+      content: Text(context.l10n.savedPantryCountMsg(successCount, _ingredients.length)),
       backgroundColor: kPrimaryColor,
     ));
 
@@ -137,8 +138,8 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
 
               return AlertDialog(
                 backgroundColor: kCardColor,
-                title: const Text("Chỉnh sửa thông tin",
-                    style: TextStyle(color: Colors.white)),
+                title: Text(context.l10n.editInfoTitle,
+                    style: const TextStyle(color: Colors.white)),
                 content: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -147,9 +148,9 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                       TextField(
                         controller: nameCtrl,
                         style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                            labelText: "Tên món",
-                            labelStyle: TextStyle(color: Colors.grey)),
+                        decoration: InputDecoration(
+                            labelText: context.l10n.dishItemNameLabel,
+                            labelStyle: const TextStyle(color: Colors.grey)),
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -161,9 +162,9 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                               controller: qtyCtrl,
                               keyboardType: TextInputType.number,
                               style: const TextStyle(color: Colors.white),
-                              decoration: const InputDecoration(
-                                  labelText: "SL",
-                                  labelStyle: TextStyle(color: Colors.grey)),
+                              decoration: InputDecoration(
+                                  labelText: context.l10n.qtyShortLabel,
+                                  labelStyle: const TextStyle(color: Colors.grey)),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -173,9 +174,9 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                             child: TextField(
                               controller: unitCtrl,
                               style: const TextStyle(color: Colors.white),
-                              decoration: const InputDecoration(
-                                  labelText: "Đơn vị (củ/g)",
-                                  labelStyle: TextStyle(color: Colors.grey)),
+                              decoration: InputDecoration(
+                                  labelText: context.l10n.unitWeightExampleLabel,
+                                  labelStyle: const TextStyle(color: Colors.grey)),
                             ),
                           ),
                         ],
@@ -186,18 +187,21 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                         controller: weightCtrl,
                         keyboardType: TextInputType.number,
                         style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                            labelText: "Trọng lượng quy đổi (g)",
-                            labelStyle: TextStyle(color: Colors.grey),
+                        decoration: InputDecoration(
+                            labelText: context.l10n.convertedWeightGramsLabel,
+                            labelStyle: const TextStyle(color: Colors.grey),
                             suffixText: "g"),
                       ),
                       const SizedBox(height: 10),
                       // Storage Switch
                       SwitchListTile(
-                        title: Text(isFrozen ? "❄️ Ngăn đông" : "🌱 Ngăn mát",
+                        title: Text(
+                            isFrozen
+                                ? context.l10n.storageFreezerEmoji
+                                : context.l10n.storageFridgeEmoji,
                             style: const TextStyle(color: Colors.white)),
                         value: isFrozen,
-                        activeColor: Colors.blue,
+                        activeThumbColor: Colors.blue,
                         onChanged: (val) =>
                             setStateDialog(() => isFrozen = val),
                       ),
@@ -206,10 +210,10 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                         controller: dateCtrl,
                         readOnly: true,
                         style: const TextStyle(color: Colors.orange),
-                        decoration: const InputDecoration(
-                            labelText: "Hết hạn ngày",
-                            labelStyle: TextStyle(color: Colors.grey),
-                            prefixIcon: Icon(Icons.calendar_today,
+                        decoration: InputDecoration(
+                            labelText: context.l10n.expiryDateColonLabel,
+                            labelStyle: const TextStyle(color: Colors.grey),
+                            prefixIcon: const Icon(Icons.calendar_today,
                                 color: Colors.orange, size: 18)),
                         onTap: pickDate,
                       ),
@@ -219,8 +223,8 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx),
-                      child: const Text("Hủy",
-                          style: TextStyle(color: Colors.white54))),
+                      child: Text(context.l10n.cancel,
+                          style: const TextStyle(color: Colors.white54))),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                         backgroundColor: kPrimaryColor),
@@ -239,8 +243,8 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                       });
                       Navigator.pop(ctx);
                     },
-                    child: const Text("Xong",
-                        style: TextStyle(color: Colors.white)),
+                    child: Text(context.l10n.done,
+                        style: const TextStyle(color: Colors.white)),
                   )
                 ],
               );
@@ -260,7 +264,7 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
       appBar: AppBar(
         backgroundColor: kBgColor,
         elevation: 0,
-        title: Text("Kết quả Quét",
+        title: Text(context.l10n.scanResultTitle,
             style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
         centerTitle: true,
         leading: const BackButton(color: Colors.white),
@@ -321,10 +325,11 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                                     fontWeight: FontWeight.bold)),
                             const SizedBox(height: 4),
                             // HIỂN THỊ ĐÚNG FORMAT: 1 củ / 200g
-                            Text("${item['quantity']} ${item['unit']}",
+                            Text("${item['quantity']} ${DomainLocalizer.unit(context, item['unit']?.toString())}",
                                 style: const TextStyle(color: Colors.grey)),
                             Text(
-                                "HSD: ${DateFormat('dd/MM').format(DateTime.parse(item['expiryDate']))}",
+                                context.l10n.expDateShortPrefix(
+                                    DateFormat('dd/MM').format(DateTime.parse(item['expiryDate']))),
                                 style: TextStyle(
                                     color: item['storage'] == 'Ngăn đông'
                                         ? Colors.blueAccent
@@ -364,8 +369,8 @@ class _IngredientIdentifyScreenState extends State<IngredientIdentifyScreen> {
                     borderRadius: BorderRadius.circular(12))),
             child: _isSaving
                 ? const CircularProgressIndicator(color: Colors.white)
-                : const Text("Lưu Vào Tủ Lạnh",
-                    style: TextStyle(
+                : Text(context.l10n.saveToPantryBtn,
+                    style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: Colors.white)),

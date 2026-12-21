@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 
 // --- Định nghĩa màu sắc (trích xuất từ theme) ---
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorPrimary = Color(0xFF568C4C); // Màu xanh lá chính
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorSecondaryText = Color(0xFF57636C);
-const Color kColorBorder = Color(0xFFE0E3E7);
+const Color kColorPrimary = Color(0xFF9A3412); // Màu xanh lá chính
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorSecondaryText = Color(0xFF475569);
+const Color kColorBorder = Color(0xFFF2E6E2);
 const Color kColorInfo = Colors.white; // Màu chữ trắng
 const Color kColorOverlay = Color(0x4D000000); // Lớp phủ đen 30%
 
@@ -29,11 +30,11 @@ class AboutUsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 24.0),
-                _buildHeaderImage(),
+                _buildHeaderImage(context),
                 const SizedBox(height: 32.0),
-                _buildOurStorySection(),
+                _buildOurStorySection(context),
                 const SizedBox(height: 32.0),
-                _buildOurValuesSection(),
+                _buildOurValuesSection(context),
                 const SizedBox(height: 32.0),
               ],
             ),
@@ -56,7 +57,7 @@ class AboutUsScreen extends StatelessWidget {
         onPressed: () => Navigator.of(context).pop(),
       ),
       title: Text(
-        'About Us',
+        context.l10n.aboutUs,
         style: GoogleFonts.interTight(
           color: kColorPrimaryText,
           fontWeight: FontWeight.w600,
@@ -67,7 +68,8 @@ class AboutUsScreen extends StatelessWidget {
   }
 
   // Header Image
-  Widget _buildHeaderImage() {
+  Widget _buildHeaderImage(BuildContext context) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Container(
@@ -79,7 +81,7 @@ class AboutUsScreen extends StatelessWidget {
             fit: BoxFit.cover,
             // Sửa lỗi: Dùng placeholder hợp lệ
             image: NetworkImage(
-              'https://placehold.co/800x400/568C4C/FFFFFF?text=Our+Team',
+              'https://placehold.co/800x400/568C4C/FFFFFF.png?text=Cooking+Recipes',
             ),
           ),
           borderRadius: BorderRadius.circular(16),
@@ -97,18 +99,18 @@ class AboutUsScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  'About Us',
+                  l10n.aboutUs,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.interTight(
                     color: kColorInfo,
-                    fontSize: 44.0, // displayMedium
+                    fontSize: 38.0,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8.0),
                   child: Text(
-                    'Building the future together',
+                    l10n.aboutSubtitle,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       color: kColorInfo,
@@ -125,14 +127,15 @@ class AboutUsScreen extends StatelessWidget {
   }
 
   // Phần "Our Story"
-  Widget _buildOurStorySection() {
+  Widget _buildOurStorySection(BuildContext context) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Our Story',
+            l10n.ourStoryTitle,
             style: GoogleFonts.interTight(
               color: kColorPrimaryText,
               fontSize: 28.0, // headlineMedium
@@ -141,7 +144,7 @@ class AboutUsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24.0),
           Text(
-            'Founded in 2025, we started with a simple idea: to make digital solutions accessible and impactful. Our journey has been one of passion, persistence, and partnership.',
+            l10n.ourStoryP1,
             style: GoogleFonts.inter(
               color: kColorPrimaryText,
               fontSize: 16.0, // bodyLarge
@@ -150,7 +153,7 @@ class AboutUsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16.0),
           Text(
-            'Today, we serve thousands of customers worldwide, helping them achieve their goals with our innovative technology and dedicated support.',
+            l10n.ourStoryP2,
             style: GoogleFonts.inter(
               color: kColorPrimaryText,
               fontSize: 16.0,
@@ -163,14 +166,15 @@ class AboutUsScreen extends StatelessWidget {
   }
 
   // Phần "Our Values"
-  Widget _buildOurValuesSection() {
+  Widget _buildOurValuesSection(BuildContext context) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Our Values',
+            l10n.ourValuesTitle,
             style: GoogleFonts.interTight(
               color: kColorPrimaryText,
               fontSize: 28.0, // headlineMedium
@@ -180,23 +184,20 @@ class AboutUsScreen extends StatelessWidget {
           const SizedBox(height: 24.0),
           _buildValueItem(
             icon: Icons.lightbulb_outlined,
-            title: 'Innovation',
-            subtitle:
-                'We constantly push boundaries to find better solutions.',
+            title: l10n.valueInnovationTitle,
+            subtitle: l10n.valueInnovationDesc,
           ),
           const SizedBox(height: 16.0),
           _buildValueItem(
             icon: Icons.favorite_outlined,
-            title: 'Customer First',
-            subtitle:
-                'Every decision we make is guided by our customers\' needs.',
+            title: l10n.valueCustomerTitle,
+            subtitle: l10n.valueCustomerDesc,
           ),
           const SizedBox(height: 16.0),
           _buildValueItem(
             icon: Icons.groups_outlined,
-            title: 'Collaboration',
-            subtitle:
-                'We believe the best results come from working together.',
+            title: l10n.valueCollabTitle,
+            subtitle: l10n.valueCollabDesc,
           ),
         ],
       ),

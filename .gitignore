@@ -11,4 +11,7 @@ Thumbs.db
 
 # Environment files
 .env
-.env.local
+.env.*
+
+# Local analysis cache
+graphify-out/

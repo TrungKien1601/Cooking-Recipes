@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/errors/exceptions.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/auth_service.dart';
+import '../../../auth/presentation/screens/pro_paywall_screen.dart';
 import '../../../home/presentation/screens/homepage_screen.dart'; // Đảm bảo import đúng đường dẫn
 
 // --- ĐỊNH NGHĨA MÀU SẮC ---
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorPrimary = Color(0xFF568C4C);
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorSecondaryText = Color(0xFF57636C);
-const Color kColorBorder = Color(0xFFE0E3E7);
-const Color kColorError = Color(0xFFFF5963);
+const Color kColorPrimary = Color(0xFF9A3412);
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorSecondaryText = Color(0xFF475569);
+const Color kColorBorder = Color(0xFFF2E6E2);
+const Color kColorError = Color(0xFFDC2626);
 const Color kColorInfo = Colors.white;
 const Color kChartFat = Color(0xFFFBC02D);
 const Color kChartCarbs = Color(0xFF0288D1);
@@ -45,6 +48,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     'goal': null,
     'diets': null,
     'habits': <String>[],
+    'preferredCuisines': <String>[],
     'exclusions': <String>[],
     'food_restrictions': '',
   };
@@ -63,12 +67,14 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   List<String> _goalOptions = [];
   List<String> _dietOptions = [];
   List<String> _exclusionOptions = [];
+  List<String> _cuisineOptions = [];
   final List<String> _genderOptions = ['Nam', 'Nữ', 'Khác'];
 
   // --- STATE ---
+  bool _isLoadingOptions = true;
   bool _isAnalyzing = false;
   Map<String, dynamic>? _aiData;
-  String _bmiResult = "";
+  double? _bmiValue;
 
   @override
   void initState() {
@@ -102,18 +108,25 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           _goalOptions = List<String>.from(options['goals'] ?? []);
           _dietOptions = List<String>.from(options['diets'] ?? []);
           _exclusionOptions = List<String>.from(options['exclusions'] ?? []);
+          _cuisineOptions = List<String>.from(options['cuisines'] ?? []);
+          _isLoadingOptions = false;
 
           // Set default values if available
-          if (_formData['goal'] == null && _goalOptions.isNotEmpty) {
+          if ((_formData['goal'] == null || !_goalOptions.contains(_formData['goal'])) &&
+              _goalOptions.isNotEmpty) {
             _formData['goal'] = _goalOptions.first;
           }
-          if (_formData['diets'] == null && _dietOptions.isNotEmpty) {
+          if ((_formData['diets'] == null || !_dietOptions.contains(_formData['diets'])) &&
+              _dietOptions.isNotEmpty) {
             _formData['diets'] = _dietOptions.first;
           }
         });
       }
     } catch (e) {
       debugPrint("Lỗi fetch options: $e");
+      if (mounted) {
+        setState(() => _isLoadingOptions = false);
+      }
     }
   }
 
@@ -125,21 +138,8 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       final double heightInMeters = height / 100.0;
       final double bmi = weight / (heightInMeters * heightInMeters);
 
-      String category;
-      if (bmi < 18.5) {
-        category = "Thiếu cân";
-      } else if (bmi >= 18.5 && bmi < 24.9) {
-        category = "Bình thường";
-      } else if (bmi >= 25 && bmi < 29.9) {
-        category = "Thừa cân";
-      } else if (bmi >= 30 && bmi < 34.9) {
-        category = "Béo phì loại 1";
-      } else {
-        category = "Béo phì loại 2";
-      }
-
       setState(() {
-        _bmiResult = "${bmi.toStringAsFixed(1)} ($category)";
+        _bmiValue = bmi;
       });
     }
   }
@@ -182,8 +182,8 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     }
 
     if (!isValid) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Vui lòng điền đầy đủ thông tin'),
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.l10n.pleaseFillAllRequired),
           backgroundColor: kColorError));
       return;
     }
@@ -220,7 +220,17 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     }
 
     // Gọi Service (đã được sửa trả về full data gồm cả nutrition & filteredRecipes)
-    final result = await _authService.submitSurvey(dataToSend);
+    Map<String, dynamic>? result;
+    try {
+      result = await _authService.submitSurvey(dataToSend);
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() => _isAnalyzing = false);
+        if (await ProPaywallScreen.showIfQuotaExceeded(context, e)) return;
+      }
+    }
+
+    if (!mounted) return;
 
     if (result != null) {
       setState(() {
@@ -228,8 +238,8 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text("Lỗi kết nối Server. Vui lòng thử lại!"),
+        SnackBar(
+            content: Text(context.l10n.serverConnectionRetry),
             backgroundColor: kColorError),
       );
     }
@@ -320,7 +330,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12.0)),
                 ),
-                child: Text('Back',
+                child: Text(context.l10n.back,
                     style: GoogleFonts.interTight(
                         fontWeight: FontWeight.w600, fontSize: 16.0)),
               ),
@@ -336,7 +346,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                     borderRadius: BorderRadius.circular(12.0)),
               ),
               child: Text(
-                _currentPage == _totalPages - 1 ? 'Vào Bếp' : 'Next',
+                _currentPage == _totalPages - 1 ? context.l10n.surveyEnterKitchen : context.l10n.nextStepLabel,
                 style: GoogleFonts.interTight(
                     fontWeight: FontWeight.w600, fontSize: 16.0),
               ),
@@ -358,14 +368,14 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           const Icon(Icons.restaurant_menu_rounded,
               color: kColorPrimary, size: 80.0),
           const SizedBox(height: 24.0),
-          Text('Chào Mừng tới CookingRecipes!',
+          Text(context.l10n.surveyWelcomeTitle,
               textAlign: TextAlign.center,
               style: GoogleFonts.interTight(
                   color: kColorPrimaryText,
                   fontSize: 28.0,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 16.0),
-          Text('Trước khi bắt đầu, hãy cá nhân hóa trải nghiệm của bạn.',
+          Text(context.l10n.surveyWelcomeSubtitle,
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                   color: kColorSecondaryText, fontSize: 16.0, height: 1.5)),
@@ -381,14 +391,15 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           key: _page2Key,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _buildHeader("Giới tính của bạn?",
-                "Điều này giúp tính toán nhu cầu dinh dưỡng."),
+            _buildHeader(context.l10n.surveyGenderQuestion,
+                context.l10n.surveyGenderSubtitle),
             const SizedBox(height: 32.0),
             _buildDropdownField(
-                label: 'Giới tính',
-                hint: 'Chọn một tùy chọn',
+                label: context.l10n.genderLabel,
+                hint: context.l10n.chooseAnOption,
                 value: _formData['gender'],
                 items: _genderOptions,
+                itemLabel: (val) => DomainLocalizer.gender(context, val),
                 onChanged: (value) =>
                     setState(() => _formData['gender'] = value))
           ])),
@@ -402,17 +413,17 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           key: _page3Key,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _buildHeader("Bạn bao nhiêu tuổi?",
-                "Tuổi tác giúp tùy chỉnh kế hoạch ăn uống."),
+            _buildHeader(context.l10n.surveyAgeQuestion,
+                context.l10n.surveyAgeSubtitle),
             const SizedBox(height: 32.0),
             _buildTextField(
                 controller: _ageController,
-                label: 'Tuổi',
-                hint: 'VD: 25',
+                label: context.l10n.ageLabel,
+                hint: context.l10n.ageHint,
                 icon: Icons.cake_outlined,
                 keyboardType: TextInputType.number,
                 validator: (value) => (value == null || value.isEmpty)
-                    ? 'Vui lòng nhập tuổi'
+                    ? context.l10n.ageRequired
                     : null)
           ])),
     );
@@ -422,7 +433,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _buildHeader("Chỉ số cơ thể", "Nhập chiều cao và cân nặng để tính BMI.",
+        _buildHeader(context.l10n.surveyBodyStatsTitle, context.l10n.surveyBodyStatsSubtitle,
             isDark: false),
         const SizedBox(height: 32.0),
         _buildNumberSlider(
@@ -447,7 +458,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
               _calculateBmi();
             }),
         const SizedBox(height: 32.0),
-        if (_bmiResult.isNotEmpty)
+        if (_bmiValue != null)
           Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16.0),
@@ -456,11 +467,11 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                   borderRadius: BorderRadius.circular(12.0),
                   border: Border.all(color: kColorPrimary, width: 1.0)),
               child: Column(children: [
-                Text("BMI Tạm tính",
+                Text(context.l10n.estimatedBmi,
                     style: GoogleFonts.inter(
                         color: kColorSecondaryText, fontSize: 14.0)),
                 const SizedBox(height: 8.0),
-                Text(_bmiResult,
+                Text("${_bmiValue!.toStringAsFixed(1)} (${DomainLocalizer.surveyBmiFromValue(context, _bmiValue!)})",
                     style: GoogleFonts.interTight(
                         color: kColorPrimary,
                         fontSize: 22.0,
@@ -474,8 +485,8 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _buildHeader("Cân nặng mục tiêu?",
-            "Điều này giúp chúng tôi đề xuất thực đơn phù hợp.",
+        _buildHeader(context.l10n.surveyTargetWeightTitle,
+            context.l10n.surveyTargetWeightSubtitle,
             isDark: false),
         const SizedBox(height: 40.0),
         _buildNumberSlider(
@@ -494,13 +505,16 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       padding: const EdgeInsets.all(24.0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _buildHeader(
-            "Sức khỏe & Thói quen", "Chọn những mục phù hợp (nếu có)."),
+            context.l10n.surveyHealthHabitsTitle, context.l10n.surveyHealthHabitsSubtitle),
         const SizedBox(height: 32.0),
-        _buildSectionTitle('Tình trạng sức khỏe'),
+        _buildSectionTitle(context.l10n.healthConditionLabel),
         _healthConditionOptions.isEmpty
-            ? const Center(
-                child:
-                    Text("Đang tải...", style: TextStyle(color: Colors.grey)))
+            ? (_isLoadingOptions
+                ? Center(
+                    child:
+                        Text(context.l10n.loading, style: const TextStyle(color: Colors.grey)))
+                : Text(context.l10n.noData,
+                    style: const TextStyle(color: Colors.grey)))
             : _buildChipGroup(
                 _healthConditionOptions, _formData['healthConditions'],
                 (isSelected, option) {
@@ -511,10 +525,10 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                 });
               }),
         const SizedBox(height: 24.0),
-        _buildSectionTitle('Dị ứng / Kiêng kị'),
+        _buildSectionTitle(context.l10n.allergiesHabitsGroup),
         _exclusionOptions.isEmpty
-            ? const Text("Không có dữ liệu",
-                style: TextStyle(color: Colors.grey))
+            ? Text(context.l10n.noData,
+                style: const TextStyle(color: Colors.grey))
             : _buildChipGroup(_exclusionOptions, _formData['exclusions'],
                 (isSelected, option) {
                 setState(() {
@@ -524,7 +538,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                 });
               }),
         const SizedBox(height: 24.0),
-        _buildSectionTitle('Thói quen ăn uống'),
+        _buildSectionTitle(context.l10n.habitsLabel),
         _habitOptions.isEmpty
             ? const SizedBox.shrink()
             : _buildChipGroup(_habitOptions, _formData['habits'],
@@ -536,9 +550,22 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                 });
               }),
         const SizedBox(height: 24.0),
-        _buildSectionTitle('Chế độ ăn (Diet)'),
+        _buildSectionTitle(context.l10n.favoriteCuisinesLabel),
+        _cuisineOptions.isEmpty
+            ? const SizedBox.shrink()
+            : _buildChipGroup(
+                _cuisineOptions, _formData['preferredCuisines'],
+                (isSelected, option) {
+                setState(() {
+                  isSelected
+                      ? _formData['preferredCuisines'].add(option)
+                      : _formData['preferredCuisines'].remove(option);
+                });
+              }),
+        const SizedBox(height: 24.0),
+        _buildSectionTitle(context.l10n.dietLabel),
         _buildRadioGroup(
-            label: 'Bạn theo chế độ nào?',
+            label: context.l10n.dietQuestion,
             options: _dietOptions,
             groupValue: _formData['diets'] ??
                 (_dietOptions.isNotEmpty ? _dietOptions.first : ''),
@@ -563,8 +590,8 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
               child: TextFormField(
                   controller: _restrictionsController,
                   decoration: InputDecoration(
-                      labelText: 'Chi tiết chay (Quan trọng)',
-                      hintText: 'VD: Kiêng hành tỏi...',
+                      labelText: context.l10n.vegetarianDetailsLabel,
+                      hintText: context.l10n.vegetarianDetailsHint,
                       prefixIcon:
                           const Icon(Icons.edit_note, color: kColorPrimary),
                       filled: true,
@@ -584,17 +611,21 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _buildHeader(
-                "Mục tiêu dinh dưỡng?", "Hãy cho biết mục tiêu chính của bạn."),
+                context.l10n.surveyGoalQuestion, context.l10n.surveyGoalSubtitle),
             const SizedBox(height: 32.0),
-            _goalOptions.isEmpty
-                ? const CircularProgressIndicator()
-                : _buildDropdownField(
-                    label: 'Mục tiêu',
-                    hint: 'Chọn mục tiêu chính',
-                    value: _formData['goal'],
-                    items: _goalOptions,
-                    onChanged: (value) =>
-                        setState(() => _formData['goal'] = value))
+            _isLoadingOptions
+                ? const Center(child: CircularProgressIndicator())
+                : (_goalOptions.isEmpty
+                    ? Text(context.l10n.noGoalData,
+                        style: const TextStyle(color: Colors.grey))
+                    : _buildDropdownField(
+                        label: context.l10n.goalLabel,
+                        hint: context.l10n.chooseMainGoal,
+                        value: _formData['goal'],
+                        items: _goalOptions,
+                        itemLabel: (val) => DomainLocalizer.tagOrOption(context, val),
+                        onChanged: (value) =>
+                            setState(() => _formData['goal'] = value)))
           ])),
     );
   }
@@ -605,13 +636,13 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         const CircularProgressIndicator(color: kColorPrimary),
         const SizedBox(height: 24.0),
-        Text('AI đang tính toán thực đơn...',
+        Text(context.l10n.surveyAnalyzingAi,
             style:
                 GoogleFonts.inter(color: kColorSecondaryText, fontSize: 16.0))
       ]));
     }
     return _aiData == null
-        ? const Center(child: Text("Chưa có dữ liệu phân tích"))
+        ? Center(child: Text(context.l10n.noAnalysisData))
         : SingleChildScrollView(
             padding: const EdgeInsets.all(24.0), child: _buildAnalysisReport());
   }
@@ -641,26 +672,26 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _buildHeader(
-          "AI Nutrition Analysis", "Kết quả phân tích dựa trên hồ sơ của bạn."),
+          context.l10n.aiNutritionAnalysisTitle, context.l10n.analysisSubtitle),
       const SizedBox(height: 24.0),
       Container(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
           decoration: BoxDecoration(
-              color: kColorPrimary.withOpacity(0.1),
+              color: kColorPrimary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
             Expanded(
                 child: _buildStatItem("BMI", "${nutrition['bmi'] ?? 0}",
-                    nutrition['bmiStatus'] ?? "")),
+                    DomainLocalizer.tagOrOption(context, nutrition['bmiStatus']?.toString() ?? ""))),
             Expanded(
                 child: _buildStatItem(
-                    "Nước", nutrition['water'] ?? "2L", "/ngày")),
+                    context.l10n.waterLabel, nutrition['water'] ?? "2L", context.l10n.perDaySuffix)),
             Expanded(
                 child: _buildStatItem(
-                    "Calo", "${nutrition['calories'] ?? 0}", "kcal/ngày")),
+                    context.l10n.calories, "${nutrition['calories'] ?? 0}", context.l10n.kcalPerDay)),
           ])),
       const SizedBox(height: 24.0),
-      _buildSectionTitle('Tỷ lệ dinh dưỡng (Macros)'),
+      _buildSectionTitle(context.l10n.macrosRatioTitle),
       SizedBox(
           height: 200,
           child: PieChart(PieChartData(
@@ -694,7 +725,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
         Center(
             child: Padding(
                 padding: const EdgeInsets.only(top: 8.0),
-                child: Text("(Dữ liệu mẫu do AI chưa cung cấp chi tiết macros)",
+                child: Text(context.l10n.sampleMacrosNote,
                     style: GoogleFonts.inter(
                         color: Colors.grey,
                         fontSize: 12,
@@ -702,7 +733,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       const SizedBox(height: 16.0),
       _buildPieChartLegend(),
       const SizedBox(height: 32.0),
-      _buildSectionTitle('Lời khuyên từ chuyên gia'),
+      _buildSectionTitle(context.l10n.expertAdviceTitle),
       Container(
           padding: const EdgeInsets.all(16.0),
           decoration: BoxDecoration(
@@ -710,7 +741,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
               borderRadius: BorderRadius.circular(12.0),
               border: Border.all(color: kColorBorder)),
           child: Column(children: [
-            _buildAnalysisItem(Icons.check_circle_outline, 'Nên làm:',
+            _buildAnalysisItem(Icons.check_circle_outline, context.l10n.shouldDoLabel,
                 recommendations, kColorPrimary)
           ])),
       const SizedBox(height: 16.0),
@@ -720,9 +751,9 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             decoration: BoxDecoration(
                 color: const Color(0xFFFFF0F0),
                 borderRadius: BorderRadius.circular(12.0),
-                border: Border.all(color: kColorError.withOpacity(0.3))),
+                border: Border.all(color: kColorError.withValues(alpha: 0.3))),
             child: Column(children: [
-              _buildAnalysisItem(Icons.warning_amber_rounded, 'Nên tránh:',
+              _buildAnalysisItem(Icons.warning_amber_rounded, context.l10n.shouldAvoidLabel,
                   foodsToAvoid, kColorError)
             ])),
       const SizedBox(height: 50),
@@ -764,13 +795,13 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           const Icon(Icons.check_circle_outline_rounded,
               color: kColorPrimary, size: 80.0),
           const SizedBox(height: 24.0),
-          Text('Hoàn tất!',
+          Text(context.l10n.surveyDoneTitle,
               style: GoogleFonts.interTight(
                   color: kColorPrimaryText,
                   fontSize: 28.0,
                   fontWeight: FontWeight.w600)),
           const SizedBox(height: 16.0),
-          Text('Hồ sơ đã được lưu. Hãy bắt đầu nấu ăn!',
+          Text(context.l10n.surveyDoneSubtitle,
               style: GoogleFonts.inter(
                   color: kColorSecondaryText, fontSize: 16.0)),
           const SizedBox(height: 20),
@@ -780,16 +811,16 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               decoration: BoxDecoration(
-                color: kColorPrimary.withOpacity(0.1),
+                color: kColorPrimary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: kColorPrimary.withOpacity(0.3))
+                border: Border.all(color: kColorPrimary.withValues(alpha: 0.3))
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.restaurant, color: kColorPrimary, size: 20),
                   const SizedBox(width: 8),
-                  Text('Đã tìm thấy $recipeCount món ăn cho bạn!',
+                  Text(context.l10n.foundRecipesForYou(recipeCount),
                       style: GoogleFonts.inter(
                           color: kColorPrimary, 
                           fontWeight: FontWeight.w600)),
@@ -831,7 +862,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
               activeTrackColor: kColorPrimary,
               inactiveTrackColor: kColorBorder,
               thumbColor: kColorCard,
-              overlayColor: kColorPrimary.withOpacity(0.2),
+              overlayColor: kColorPrimary.withValues(alpha: 0.2),
               trackHeight: 6.0,
               thumbShape: const RoundSliderThumbShape(
                   enabledThumbRadius: 12.0, elevation: 4)),
@@ -882,7 +913,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             border:
                 OutlineInputBorder(borderRadius: BorderRadius.circular(12.0))),
         validator: validator ??
-            (value) => (value == null || value.isEmpty) ? 'Required' : null);
+            (value) => (value == null || value.isEmpty) ? context.l10n.requiredFieldMsg : null);
   }
 
   Widget _buildDropdownField(
@@ -890,11 +921,14 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       required String hint,
       String? value,
       required List<String> items,
+      String Function(String)? itemLabel,
       required void Function(String?)? onChanged}) {
     return DropdownButtonFormField<String>(
         initialValue: value,
         items: items
-            .map((item) => DropdownMenuItem(value: item, child: Text(item)))
+            .map((item) => DropdownMenuItem(
+                value: item,
+                child: Text(itemLabel != null ? itemLabel(item) : item)))
             .toList(),
         onChanged: onChanged,
         decoration: InputDecoration(
@@ -904,7 +938,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             fillColor: kColorCard,
             border:
                 OutlineInputBorder(borderRadius: BorderRadius.circular(12.0))),
-        validator: (value) => value == null ? 'Required' : null);
+        validator: (value) => value == null ? context.l10n.requiredFieldMsg : null);
   }
 
   Widget _buildRadioGroup(
@@ -927,7 +961,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           child: Column(
               children: options
                   .map((option) => RadioListTile<String>(
-                      title: Text(option,
+                      title: Text(DomainLocalizer.tagOrOption(context, option),
                           style: GoogleFonts.inter(fontSize: 14.0)),
                       value: option,
                       groupValue: groupValue,
@@ -945,7 +979,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
         children: options.map((option) {
           final isSelected = selectedValues.contains(option);
           return FilterChip(
-              label: Text(option),
+              label: Text(DomainLocalizer.tagOrOption(context, option)),
               selected: isSelected,
               onSelected: (selected) => onSelected(selected, option),
               labelStyle: GoogleFonts.inter(

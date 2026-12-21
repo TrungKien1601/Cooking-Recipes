@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/services/recipe_service.dart';
 
 // --- Định nghĩa màu sắc ---
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorPrimary = Color(0xFF568C4C);
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorSecondaryText = Color(0xFF57636C);
-const Color kColorBorder = Color(0xFFE0E3E7);
+const Color kColorPrimary = Color(0xFF9A3412);
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorSecondaryText = Color(0xFF475569);
+const Color kColorBorder = Color(0xFFF2E6E2);
 
 class FilterScreen extends StatefulWidget {
   final Map<String, List<String>>? currentFilters;
@@ -41,13 +42,13 @@ class _FilterScreenState extends State<FilterScreen> {
   // ✅ [MỚI] Biến lưu độ khó đã chọn (Single Select)
   String? _selectedDifficulty;
 
-  // Cooking time (Hardcoded)
+  // Cooking time canonical keys
   String? _selectedCookingTime;
   static const List<String> _cookingTimeOptions = [
-    'Under 15 min',
-    '15-30 min',
-    '30-60 min',
-    'Over 1 hour'
+    'Dưới 15 phút',
+    '15-30 phút',
+    '30-60 phút',
+    'Trên 1 giờ',
   ];
 
   @override
@@ -174,7 +175,7 @@ class _FilterScreenState extends State<FilterScreen> {
         onPressed: () => Navigator.of(context).pop(),
       ),
       title: Text(
-        'Bộ lọc tìm kiếm',
+        context.l10n.searchFilterTitle,
         style: GoogleFonts.interTight(
           color: kColorPrimaryText,
           fontWeight: FontWeight.w600,
@@ -184,7 +185,7 @@ class _FilterScreenState extends State<FilterScreen> {
       actions: [
         TextButton(
           onPressed: _clearAllFilters,
-          child: Text('Đặt lại', 
+          child: Text(context.l10n.reset, 
               style: GoogleFonts.inter(color: Colors.red, fontWeight: FontWeight.w600)),
         )
       ],
@@ -207,7 +208,7 @@ class _FilterScreenState extends State<FilterScreen> {
             const SizedBox(height: 10),
             
             // ✅ [MỚI] Thêm phần chọn Độ khó (Single Select)
-            _buildSectionTitle('Độ khó'),
+            _buildSectionTitle(context.l10n.difficultyLabel),
             _buildSingleChipGroup(
               difficultyOptions,
               _selectedDifficulty,
@@ -215,12 +216,13 @@ class _FilterScreenState extends State<FilterScreen> {
                 setState(() => _selectedDifficulty = isSelected ? option : null);
                 _checkResultCount();
               },
+              labelBuilder: (opt) => DomainLocalizer.difficulty(context, opt),
             ),
 
-            _buildSectionTitle('Giờ ăn'),
+            _buildSectionTitle(context.l10n.mealTimeLabel),
             _buildDynamicChipGroup(_apiMealTimeTags, _selectedMealTimeIds),
 
-            _buildSectionTitle('Thời gian nấu'),
+            _buildSectionTitle(context.l10n.cookingTime),
             _buildSingleChipGroup(
               _cookingTimeOptions,
               _selectedCookingTime,
@@ -228,15 +230,16 @@ class _FilterScreenState extends State<FilterScreen> {
                 setState(() => _selectedCookingTime = isSelected ? option : null);
                 // Note: Hiện tại API chưa lọc theo cooking time string này, cần mapping thêm nếu muốn
               },
+              labelBuilder: (opt) => DomainLocalizer.tagOrOption(context, opt),
             ),
 
-            _buildSectionTitle('Chế độ ăn kiêng'),
+            _buildSectionTitle(context.l10n.dietFilterLabel),
             _buildDynamicChipGroup(_apiDietTags, _selectedDietIds),
 
-            _buildSectionTitle('Vùng miền'),
+            _buildSectionTitle(context.l10n.cuisineRegionLabel),
             _buildDynamicChipGroup(_apiRegionTags, _selectedRegionIds),
 
-            _buildSectionTitle('Cách chế biến'),
+            _buildSectionTitle(context.l10n.cookingMethodLabel),
             _buildDynamicChipGroup(_apiDishTypeTags, _selectedDishTypeIds),
           ],
         ),
@@ -263,7 +266,7 @@ class _FilterScreenState extends State<FilterScreen> {
     if (apiData.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Text("Đang cập nhật...", style: TextStyle(color: Colors.grey[500], fontSize: 13)),
+        child: Text(context.l10n.updatingText, style: TextStyle(color: Colors.grey[500], fontSize: 13)),
       );
     }
 
@@ -273,12 +276,12 @@ class _FilterScreenState extends State<FilterScreen> {
         spacing: 8.0,
         runSpacing: 8.0,
         children: apiData.map((item) {
-          final String name = item['name'];
-          final String id = item['_id'];
+          final String name = item['name'].toString();
+          final String id = item['_id'].toString();
           final bool isSelected = selectedIds.contains(id);
 
           return FilterChip(
-            label: Text(name),
+            label: Text(DomainLocalizer.tagOrOption(context, name)),
             selected: isSelected,
             onSelected: (bool selected) {
               setState(() {
@@ -317,8 +320,9 @@ class _FilterScreenState extends State<FilterScreen> {
   Widget _buildSingleChipGroup(
     List<String> options,
     String? selectedValue,
-    Function(bool, String) onSelected,
-  ) {
+    Function(bool, String) onSelected, {
+    String Function(String)? labelBuilder,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Wrap(
@@ -327,7 +331,7 @@ class _FilterScreenState extends State<FilterScreen> {
         children: options.map((option) {
           final isSelected = (selectedValue == option);
           return FilterChip(
-            label: Text(option),
+            label: Text(labelBuilder != null ? labelBuilder(option) : option),
             selected: isSelected,
             onSelected: (selected) => onSelected(selected, option),
             labelStyle: GoogleFonts.inter(
@@ -378,7 +382,7 @@ class _FilterScreenState extends State<FilterScreen> {
               child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
             )
           : Text(
-              'Xem ($_totalMatch) kết quả',
+              context.l10n.viewResultsCount(_totalMatch),
               style: GoogleFonts.inter(
                 fontWeight: FontWeight.bold,
                 fontSize: 16.0,

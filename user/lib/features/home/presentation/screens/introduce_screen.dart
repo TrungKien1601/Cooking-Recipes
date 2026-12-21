@@ -10,7 +10,7 @@ import '../../../auth/presentation/screens/login_screen.dart';
 const Color kOnboardingBackground = Color(0xFFFFFFFF);
 const Color kOnboardingPrimaryText = Color(0xFF1A1A1A);
 const Color kOnboardingSecondaryText = Color(0xFF6B6B6B);
-const Color kOnboardingButtonRed = Color(0xFF568C4C);
+const Color kOnboardingButtonRed = Color(0xFF9A3412);
 const Color kOnboardingButtonBorder = Color(0xFFE0E0E0);
 const Color kOnboardingIconBg = Color(0xFFF0F0F0);
 
@@ -198,7 +198,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12.0),
                   ),
-                  tileColor: isVi ? const Color(0xFFE8F5E9) : Colors.transparent,
+                  tileColor: isVi ? const Color(0xFFFFF1EB) : Colors.transparent,
                   onTap: () {
                     languageProvider.setLocale(const Locale('vi'));
                     Navigator.pop(modalContext);
@@ -221,7 +221,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12.0),
                   ),
-                  tileColor: !isVi ? const Color(0xFFE8F5E9) : Colors.transparent,
+                  tileColor: !isVi ? const Color(0xFFFFF1EB) : Colors.transparent,
                   onTap: () {
                     languageProvider.setLocale(const Locale('en'));
                     Navigator.pop(modalContext);

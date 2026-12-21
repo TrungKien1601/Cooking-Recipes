@@ -3,7 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:video_player/video_player.dart';
+import '../../../../core/localization/l10n_helper.dart';
 import '../../../../core/utils/cooking_time_helper.dart';
+import '../../../../core/utils/media_url_helper.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../../../core/widgets/cooking_timer_sheet.dart';
 import '../../../../core/services/shopping_list_service.dart';
 import 'cooking_mode_screen.dart';
@@ -12,12 +15,12 @@ import '../../../../core/services/util_service.dart';
 import '../../../../core/services/recipe_service.dart';
 
 // ... (Các hằng số màu sắc giữ nguyên) ...
-const Color kColorBackground = Color(0xFFF1F4F8);
+const Color kColorBackground = Color(0xFFFFFBEB);
 const Color kColorCard = Color(0xFFFFFFFF);
-const Color kColorPrimary = Color(0xFF568C4C);
-const Color kColorSecondaryText = Color(0xFF57636C);
-const Color kColorPrimaryText = Color(0xFF15161E);
-const Color kColorAlternate = Color(0xFFE0E3E7);
+const Color kColorPrimary = Color(0xFF9A3412);
+const Color kColorSecondaryText = Color(0xFF475569);
+const Color kColorPrimaryText = Color(0xFF0F172A);
+const Color kColorAlternate = Color(0xFFF2E6E2);
 const Color kChartFat = Color(0xFFFBC02D);
 const Color kChartCarbs = Color(0xFF0288D1);
 const Color kColorProtein = Color(0xFFE64A19);
@@ -43,11 +46,12 @@ class _BlogScreenState extends State<BlogScreen> {
   bool _isSaved = false;
   bool _isLoadingDetail = false;
 
-  // Data fields
+  // Data fields (stored raw so locale switches re-format cleanly)
   String _name = '';
-  String _time = '';
+  dynamic _cookMinutes;
+  dynamic _rawTimeText;
   String _calories = '';
-  String _servings = '';
+  int _servingsCount = 2;
   String _description = '';
   String? _passedImageUrl;
   String _difficulty = 'Trung bình';
@@ -125,7 +129,7 @@ class _BlogScreenState extends State<BlogScreen> {
     String? id = widget.recipeData['_id'] ?? widget.recipeData['id'];
     
     if (id == null) {
-       _showSnackBar("Món này chưa được đồng bộ ID. Vui lòng thử lại sau.", isSuccess: false);
+       _showSnackBar(context.l10n.recipeNotSyncedError, isSuccess: false);
        return;
     }
 
@@ -138,19 +142,20 @@ class _BlogScreenState extends State<BlogScreen> {
         bool serverStatus = result['isSaved'] ?? false;
         if (mounted) {
           setState(() => _isSaved = serverStatus);
-          _showSnackBar(serverStatus ? "Đã lưu vào bộ sưu tập" : "Đã bỏ lưu",
+          _showSnackBar(
+              serverStatus ? context.l10n.savedToCollectionMsg : context.l10n.unsavedToast,
               isSuccess: serverStatus);
         }
       } else {
         if (mounted) {
           setState(() => _isSaved = !_isSaved);
-          _showSnackBar("Lỗi thao tác", isSuccess: false);
+          _showSnackBar(context.l10n.actionErrorMsg, isSuccess: false);
         }
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isSaved = !_isSaved);
-        _showSnackBar("Lỗi kết nối", isSuccess: false);
+        _showSnackBar(context.l10n.connectionError, isSuccess: false);
       }
     }
   }
@@ -186,10 +191,10 @@ class _BlogScreenState extends State<BlogScreen> {
   }
 
   String _parseTagsToString(dynamic tags) {
-    if (tags == null) return "Chưa cập nhật";
+    if (tags == null) return "";
     if (tags is String) return tags;
     if (tags is List) {
-      if (tags.isEmpty) return "Chưa cập nhật";
+      if (tags.isEmpty) return "";
       return tags
           .map((t) {
             if (t is Map) return t['name'] ?? "";
@@ -204,10 +209,11 @@ class _BlogScreenState extends State<BlogScreen> {
   void _parseData(dynamic data) {
     if (data == null) return;
 
-    _name = data['name'] ?? 'Món ăn không tên';
-    _time = "${data['cookTimeMinutes'] ?? data['time'] ?? '30'} phút";
+    _name = (data['name'] ?? '').toString();
+    _cookMinutes = data['cookTimeMinutes'];
+    _rawTimeText = data['time'];
     _difficulty = data['difficulty'] ?? 'Trung bình';
-    _servings = "${data['servings'] ?? 2} người";
+    _servingsCount = int.tryParse(data['servings']?.toString() ?? '') ?? 2;
     _chefTips = data['chef_tips'];
 
     dynamic nut = data['nutritionAnalysis'] ?? data['macros'];
@@ -227,25 +233,13 @@ class _BlogScreenState extends State<BlogScreen> {
     _strMealTimeTags = _parseTagsToString(data['mealTimeTags']);
     _strRegionTags = _parseTagsToString(data['regionTags']);
     _strDishTypeTags = _parseTagsToString(data['dishtypeTags']);
-    String desc = data['description'] ?? '';
-    _description = (desc.trim().isNotEmpty)
-        ? desc
-        : 'Món ăn thơm ngon, bổ dưỡng và dễ làm tại nhà.';
+    _description = (data['description'] ?? '').toString().trim();
 
     // Fix ảnh
     String? inputImg = data['image'] ?? data['image_url'];
     if (inputImg != null && inputImg.isNotEmpty) {
-      // Bỏ qua ảnh placeholder của AI
-      if (inputImg.contains("placehold.co") || inputImg.contains("text=")) {
-         _passedImageUrl = null;
-      } else {
-        if (inputImg.startsWith("http")) {
-          _passedImageUrl = inputImg;
-        } else {
-          String cleanPath = inputImg.startsWith('/') ? inputImg.substring(1) : inputImg;
-          _passedImageUrl = '${RecipeService.domain}/$cleanPath';
-        }
-      }
+      final resolved = MediaUrlHelper.resolve(inputImg, domain: RecipeService.domain);
+      _passedImageUrl = resolved.isNotEmpty ? resolved : null;
     }                                                                                   
 
     String? rawVideo = data['video'];
@@ -296,39 +290,44 @@ class _BlogScreenState extends State<BlogScreen> {
     if (rawIng is List && rawIng.isNotEmpty) {
       _ingredients = rawIng.map((item) {
             if (item is Map) {
-              String name = item['name'] ?? 'Nguyên liệu';
+              String name = (item['name'] ?? '').toString();
               dynamic qVal = item['quantity'];
               String qty = '';
               if (qVal != null) {
                 double d = _safeParse(qVal.toString());
                 if (d > 0) qty = (d % 1 == 0) ? d.toInt().toString() : d.toString();
               }
-              String unit = item['unit'] ?? '';
+              String unit = (item['unit'] ?? '').toString();
               String amount = "";
               if (qty.isNotEmpty && qty != "0") amount += "$qty ";
               if (unit.isNotEmpty) amount += unit;
-              return {"amount": amount.trim(), "name": name.trim()};
+              return {
+                "amount": amount.trim(),
+                "qty": qty,
+                "unit": unit,
+                "name": name.trim()
+              };
             } else {
-              return {"amount": "", "name": item.toString()};
+              return {"amount": "", "qty": "", "unit": "", "name": item.toString()};
             }
           }).toList().cast<Map<String, String>>();
     } else {
-      _ingredients = [{"amount": "", "name": "Đang cập nhật nguyên liệu..."}];
+      _ingredients = [];
     }
 
     var rawInst = data['steps'] ?? data['instructions'];
     if (rawInst is List && rawInst.isNotEmpty) {
       _instructions = rawInst.map((item) {
             if (item is Map) {
-              return item['description']?.toString() ?? "Bước không có mô tả";
+              return item['description']?.toString() ?? '';
             } else {
               return item.toString()
                   .replaceAll(RegExp(r'^(Bước|Step)\s*\d+[:.]?\s*|^\d+[:.]\s*', caseSensitive: false), '')
                   .trim();
             }
-          }).toList().cast<String>();
+          }).where((s) => s.trim().isNotEmpty).toList().cast<String>();
     } else {
-      _instructions = ['Hướng dẫn đang cập nhật...'];
+      _instructions = [];
     }
   }
 
@@ -372,7 +371,7 @@ class _BlogScreenState extends State<BlogScreen> {
                       context,
                       MaterialPageRoute(
                         builder: (_) => CookingModeScreen(
-                          recipeTitle: _name,
+                          recipeTitle: _name.isNotEmpty ? _name : context.l10n.unnamedDish,
                           instructions: _instructions,
                           ingredients: _ingredients,
                           imageUrl: _passedImageUrl,
@@ -382,7 +381,7 @@ class _BlogScreenState extends State<BlogScreen> {
                   },
                   icon: const Icon(Icons.soup_kitchen_rounded, size: 22),
                   label: Text(
-                    "Bắt đầu nấu ngay",
+                    context.l10n.startCookingNowBtn,
                     style: GoogleFonts.interTight(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -405,36 +404,24 @@ class _BlogScreenState extends State<BlogScreen> {
   }
   Widget _buildBackgroundImage() {
     if (_passedImageUrl != null && _passedImageUrl!.isNotEmpty) {
-      return Container(
+      return AppNetworkImage(
+        imageUrl: _passedImageUrl,
         width: double.infinity,
         height: 400.0,
-        color: kColorAlternate,
-        child: Image.network(
-          _passedImageUrl!,
-          fit: BoxFit.cover,
-          errorBuilder: (c, e, s) => Container(
-              color: Colors.grey,
-              child: const Icon(Icons.broken_image,
-                  size: 50, color: Colors.white54)),
-        ),
+        fit: BoxFit.cover,
       );
     }
     return FutureBuilder<String>(
       future: ImageSearchHelperDetail.findImage(_name),
       builder: (context, snapshot) {
-        String displayUrl = (snapshot.hasData && snapshot.data!.isNotEmpty)
+        final String displayUrl = (snapshot.hasData && snapshot.data!.isNotEmpty)
             ? snapshot.data!
             : "";
-        return Container(
+        return AppNetworkImage(
+          imageUrl: displayUrl,
           width: double.infinity,
           height: 400.0,
-          color: kColorAlternate,
-          child: displayUrl.isNotEmpty
-              ? Image.network(displayUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (c, e, s) => const SizedBox())
-              : const Center(
-                  child: Icon(Icons.restaurant, size: 60, color: Colors.grey)),
+          fit: BoxFit.cover,
         );
       },
     );
@@ -458,8 +445,8 @@ class _BlogScreenState extends State<BlogScreen> {
                       icon: Icons.edit,
                       color: Colors.blue,
                       onPressed: () => ScaffoldMessenger.of(context)
-                          .showSnackBar(const SnackBar(
-                              content: Text("Tính năng sửa đang cập nhật")))),
+                          .showSnackBar(SnackBar(
+                              content: Text(context.l10n.editFeatureUpdatingMsg)))),
                   const SizedBox(width: 12),
                   _buildCircleButton(
                       icon: Icons.delete,
@@ -484,18 +471,18 @@ class _BlogScreenState extends State<BlogScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Xóa công thức?"),
-        content: const Text("Hành động này không thể hoàn tác."),
+        title: Text(context.l10n.deleteRecipeQuestion),
+        content: Text(context.l10n.cannotUndoWarning),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text("Hủy")),
+              onPressed: () => Navigator.pop(ctx), child: Text(context.l10n.cancel)),
           TextButton(
             onPressed: () async {
               await RecipeService.deleteRecipe(widget.recipeData['_id']);
-              Navigator.pop(ctx);
-              Navigator.pop(context, true);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) Navigator.pop(context, true);
             },
-            child: const Text("Xóa", style: TextStyle(color: Colors.red)),
+            child: Text(context.l10n.delete, style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -558,7 +545,7 @@ class _BlogScreenState extends State<BlogScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Giới thiệu',
+                    Text(context.l10n.introSectionTitle,
                         style: GoogleFonts.inter(
                             color: kColorPrimaryText,
                             fontSize: 20,
@@ -575,7 +562,10 @@ class _BlogScreenState extends State<BlogScreen> {
                                 color: Colors.black.withValues(alpha: 0.05),
                                 blurRadius: 10)
                           ]),
-                      child: Text(_description,
+                      child: Text(
+                          _description.isNotEmpty
+                              ? _description
+                              : context.l10n.defaultRecipeDesc,
                           style: GoogleFonts.inter(
                               color: kColorSecondaryText,
                               fontSize: 15,
@@ -603,28 +593,41 @@ class _BlogScreenState extends State<BlogScreen> {
   Widget _buildTagsInfoSection() {
     List<Widget> chips = [];
     if (_strMealTimeTags.isNotEmpty && _strMealTimeTags != "Chưa cập nhật")
-      chips
-          .add(_buildInfoChip(Icons.schedule, _strMealTimeTags, Colors.purple));
+      chips.add(_buildInfoChip(
+          Icons.schedule,
+          DomainLocalizer.commaSeparatedTags(context, _strMealTimeTags),
+          Colors.purple));
     if (_strRegionTags.isNotEmpty && _strRegionTags != "Chưa cập nhật")
-      chips.add(_buildInfoChip(Icons.public, _strRegionTags, Colors.teal));
+      chips.add(_buildInfoChip(
+          Icons.public,
+          DomainLocalizer.commaSeparatedTags(context, _strRegionTags),
+          Colors.teal));
     if (_strDishTypeTags.isNotEmpty && _strDishTypeTags != "Chưa cập nhật")
       chips.add(_buildInfoChip(
-          Icons.restaurant_menu, _strDishTypeTags, Colors.deepOrange));
+          Icons.restaurant_menu,
+          DomainLocalizer.commaSeparatedTags(context, _strDishTypeTags),
+          Colors.deepOrange));
     if (_strDietTags.isNotEmpty && _strDietTags != "Chưa cập nhật")
-      chips.add(_buildInfoChip(Icons.spa, _strDietTags, kColorPrimary));
+      chips.add(_buildInfoChip(
+          Icons.spa,
+          DomainLocalizer.commaSeparatedTags(context, _strDietTags),
+          kColorPrimary));
 
     Color difficultyColor = Colors.green;
-    if (_difficulty == 'Trung bình') difficultyColor = Colors.orange;
-    if (_difficulty == 'Khó') difficultyColor = Colors.red;
+    final lowerDiff = _difficulty.trim().toLowerCase();
+    if (lowerDiff == 'trung bình' || lowerDiff == 'medium') difficultyColor = Colors.orange;
+    if (lowerDiff == 'khó' || lowerDiff == 'hard') difficultyColor = Colors.red;
     chips.add(_buildInfoChip(
-        Icons.signal_cellular_alt, "Độ khó: $_difficulty", difficultyColor));
+        Icons.signal_cellular_alt,
+        context.l10n.difficultyValueLabel(DomainLocalizer.difficulty(context, _difficulty)),
+        difficultyColor));
 
     if (chips.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("Thông tin phân loại",
+        Text(context.l10n.classificationInfoTitle,
             style: GoogleFonts.inter(
                 color: kColorPrimaryText,
                 fontSize: 20,
@@ -662,7 +665,7 @@ class _BlogScreenState extends State<BlogScreen> {
           const Icon(Icons.lightbulb, color: Colors.amber, size: 18),
           const SizedBox(width: 8),
           Expanded(
-              child: Text("Mẹo đầu bếp: $_chefTips",
+              child: Text(context.l10n.chefTipsLabel(_chefTips!),
                   style: const TextStyle(
                       color: kColorSecondaryText, fontStyle: FontStyle.italic)))
         ])
@@ -673,7 +676,7 @@ class _BlogScreenState extends State<BlogScreen> {
   Widget _buildVideoSection() {
     if (!_hasYoutubeVideo && !_hasUploadedVideo) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text("Video Hướng Dẫn",
+      Text(context.l10n.videoGuideTitle,
           style: GoogleFonts.inter(
               color: kColorPrimaryText,
               fontSize: 20,
@@ -718,7 +721,7 @@ class _BlogScreenState extends State<BlogScreen> {
 
   Widget _buildRecipeInfo() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(_name,
+      Text(_name.isNotEmpty ? _name : context.l10n.unnamedDish,
           style: GoogleFonts.inter(
               fontSize: 26,
               fontWeight: FontWeight.bold,
@@ -726,10 +729,13 @@ class _BlogScreenState extends State<BlogScreen> {
               height: 1.2)),
       const SizedBox(height: 12),
       Wrap(spacing: 10, runSpacing: 10, children: [
-        _buildInfoChip(Icons.access_time_filled, _time, Colors.blueAccent),
+        _buildInfoChip(
+            Icons.access_time_filled,
+            DomainLocalizer.formatCookTime(context, _cookMinutes, _rawTimeText),
+            Colors.blueAccent),
         _buildInfoChip(Icons.local_fire_department, '$_calories Kcal',
             Colors.orangeAccent),
-        _buildInfoChip(Icons.people, _servings, Colors.green),
+        _buildInfoChip(Icons.people, context.l10n.servingsCount(_servingsCount), Colors.green),
       ])
     ]);
   }
@@ -759,7 +765,26 @@ class _BlogScreenState extends State<BlogScreen> {
   }
 
   Widget _buildIngredientsSection() {
-    if (_ingredients.isEmpty) return const SizedBox.shrink();
+    if (_ingredients.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(context.l10n.ingredients,
+            style: GoogleFonts.inter(
+                color: kColorPrimaryText,
+                fontSize: 20,
+                fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: kColorCard,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(context.l10n.ingredientsUpdating,
+              style: GoogleFonts.inter(color: kColorSecondaryText, fontSize: 14)),
+        ),
+      ]);
+    }
     final bool allChecked =
         _checkedIngredients.length == _ingredients.length &&
             _ingredients.isNotEmpty;
@@ -774,7 +799,7 @@ class _BlogScreenState extends State<BlogScreen> {
         children: [
           Row(
             children: [
-              Text('Nguyên Liệu',
+              Text(context.l10n.ingredients,
                   style: GoogleFonts.inter(
                       color: kColorPrimaryText,
                       fontSize: 20,
@@ -802,20 +827,21 @@ class _BlogScreenState extends State<BlogScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                tooltip: "Thêm vào giỏ đi chợ",
+                tooltip: context.l10n.addToShoppingListTooltip,
                 icon: const Icon(Icons.add_shopping_cart,
                     color: kColorPrimary, size: 20),
                 onPressed: () async {
-                  final added = await ShoppingListService()
-                      .addRecipeIngredients(_name, _ingredients);
+                  final added = await ShoppingListService().addRecipeIngredients(
+                      _name.isNotEmpty ? _name : context.l10n.unnamedDish,
+                      _ingredients);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(added > 0
-                            ? "Đã thêm $added nguyên liệu vào Giỏ đi chợ!"
-                            : "Các nguyên liệu đã có sẵn trong Giỏ đi chợ!"),
+                            ? context.l10n.addedToShoppingListMsg(added)
+                            : context.l10n.alreadyInShoppingListMsg),
                         action: SnackBarAction(
-                          label: "Xem giỏ",
+                          label: context.l10n.viewCartAction,
                           textColor: Colors.amber,
                           onPressed: () {
                             Navigator.push(
@@ -843,7 +869,7 @@ class _BlogScreenState extends State<BlogScreen> {
                   });
                 },
                 child: Text(
-                  allChecked ? "Bỏ chọn tất cả" : "Chọn tất cả",
+                  allChecked ? context.l10n.deselectAll : context.l10n.selectAll,
                   style: GoogleFonts.inter(
                     color: kColorPrimary,
                     fontWeight: FontWeight.w600,
@@ -947,10 +973,16 @@ class _BlogScreenState extends State<BlogScreen> {
                                 : kColorPrimaryText,
                           ),
                           children: [
-                            if (item['amount'] != null &&
-                                item['amount']!.isNotEmpty)
+                            if ((item['qty'] ?? '').isNotEmpty ||
+                                (item['unit'] ?? '').isNotEmpty ||
+                                (item['amount'] ?? '').isNotEmpty)
                               TextSpan(
-                                text: '${item['amount']} ',
+                                text: ((item['qty'] ?? '').isNotEmpty || (item['unit'] ?? '').isNotEmpty)
+                                    ? '${[
+                                        if ((item['qty'] ?? '').isNotEmpty && item['qty'] != '0') item['qty']!,
+                                        if ((item['unit'] ?? '').isNotEmpty) DomainLocalizer.unit(context, item['unit']),
+                                      ].join(' ')} '
+                                    : '${item['amount']} ',
                                 style: TextStyle(
                                   color: isChecked
                                       ? kColorSecondaryText
@@ -960,7 +992,9 @@ class _BlogScreenState extends State<BlogScreen> {
                                 ),
                               ),
                             TextSpan(
-                              text: item['name'] ?? '',
+                              text: (item['name'] != null && item['name']!.isNotEmpty)
+                                  ? item['name']!
+                                  : context.l10n.ingredients,
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: isChecked
@@ -984,8 +1018,28 @@ class _BlogScreenState extends State<BlogScreen> {
   }
 
   Widget _buildInstructionsSection() {
+    if (_instructions.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(context.l10n.directionsTitle,
+            style: GoogleFonts.inter(
+                color: kColorPrimaryText,
+                fontSize: 20,
+                fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: kColorCard,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(context.l10n.instructionsUpdating,
+              style: GoogleFonts.inter(color: kColorSecondaryText, fontSize: 14)),
+        ),
+      ]);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Cách Làm',
+      Text(context.l10n.directionsTitle,
           style: GoogleFonts.inter(
               color: kColorPrimaryText,
               fontSize: 20,
@@ -1046,7 +1100,7 @@ class _BlogScreenState extends State<BlogScreen> {
                         onTap: () => CookingTimerSheet.show(
                           context,
                           initialSeconds: timerSeconds,
-                          title: "Bước ${e.key + 1}: $timeLabel",
+                          title: context.l10n.stepTimeLabel(e.key + 1, timeLabel ?? ''),
                         ),
                         borderRadius: BorderRadius.circular(20),
                         child: Container(
@@ -1065,7 +1119,7 @@ class _BlogScreenState extends State<BlogScreen> {
                                   color: kColorPrimary, size: 16),
                               const SizedBox(width: 6),
                               Text(
-                                "Hẹn giờ: $timeLabel",
+                                context.l10n.setTimerLabel(timeLabel ?? ''),
                                 style: GoogleFonts.inter(
                                   color: kColorPrimary,
                                   fontWeight: FontWeight.bold,
@@ -1105,7 +1159,7 @@ class _BlogScreenState extends State<BlogScreen> {
     bool showTitle(double value) => getPercent(value) >= 10;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Dinh Dưỡng',
+      Text(context.l10n.nutrition,
           style: GoogleFonts.inter(
               color: kColorPrimaryText,
               fontSize: 20,
@@ -1210,15 +1264,15 @@ class _BlogScreenState extends State<BlogScreen> {
                   Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: Text('Chi tiết khác (Đường, Muối...)',
+                  title: Text(context.l10n.otherNutritionDetails,
                       style: GoogleFonts.inter(
                           fontSize: 15,
                           color: kColorPrimaryText,
                           fontWeight: FontWeight.bold)),
                   children: [
-                    _buildDetailRow('Đường (Sugar)', sugars, 'g'),
+                    _buildDetailRow(context.l10n.sugarFullLabel, sugars, 'g'),
                     const SizedBox(height: 8),
-                    _buildDetailRow('Muối (Sodium)', sodium, 'mg')
+                    _buildDetailRow(context.l10n.sodiumFullLabel, sodium, 'mg')
                   ])),
         ]),
       )
@@ -1271,9 +1325,6 @@ class ImageSearchHelperDetail {
       _cache[query] = serverImage;
       return serverImage;
     }
-    String fallback =
-        "https://image.pollinations.ai/prompt/${Uri.encodeComponent(query)}%20cooked%20dish%20food";
-    _cache[query] = fallback;
-    return fallback;
+    return '';
   }
 }

@@ -220,9 +220,17 @@ const recipeController = {
     analyzeNutrition: async (req, res) => {
         try {
             const { ingredients, servings } = req.body;
-            const analysis = await recipeService.analyzeNutrition(ingredients, servings, resolveLang(req));
+            const analysis = await recipeService.analyzeNutrition(ingredients, servings, resolveLang(req), getUserId(req));
             return res.status(200).json({ success: true, data: analysis });
         } catch (error) {
+            if (error.statusCode === 402 || error.code === 'AI_QUOTA_EXCEEDED') {
+                return res.status(402).json({
+                    success: false,
+                    code: error.code || 'AI_QUOTA_EXCEEDED',
+                    message: error.message,
+                    quota: error.quota
+                });
+            }
             return res.status(500).json({ success: false, message: error.message });
         }
     },
