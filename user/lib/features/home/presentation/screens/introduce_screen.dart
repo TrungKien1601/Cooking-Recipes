@@ -239,8 +239,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildPage1(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final String onboardingTitle1 = l10n?.onboardingTitle1 ?? 'Khám phá ẩm thực Việt Nam khắp các vùng miền';
-    final String onboardingDesc1 = l10n?.onboardingDesc1 ?? 'Tìm, Lưu những công thức ngon dành cho riêng bạn. '
-        'Chia sẻ món ăn yêu thích với cộng đồng CookBook.';
+    final String onboardingDesc1 = l10n?.onboardingDesc1 ?? 'Tìm, lưu những công thức ngon dành cho riêng bạn. '
+        'Chia sẻ món ăn yêu thích với cộng đồng CookingRecipes.';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 24.0),
@@ -426,7 +426,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               _buildImage('assets/images/bundau.jpg', height: 180),
               const SizedBox(height: 11),
-              _buildImage('assets/images/pizza.jpg', height: 120),
+              _buildImage('assets/images/banhxeo.jpg', height: 120),
             ],
           ),
         ),

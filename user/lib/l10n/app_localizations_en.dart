@@ -148,7 +148,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingDesc1 =>
-      'Find and save delicious recipes just for you. Share your favorite dishes with the CookBook community.';
+      'Find and save delicious recipes just for you. Share your favorite dishes with the CookingRecipes community.';
 
   @override
   String get onboardingTitle2 => 'Personalized dish recommendations for you';

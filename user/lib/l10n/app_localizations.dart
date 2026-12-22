@@ -371,7 +371,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingDesc1.
   ///
   /// In vi, this message translates to:
-  /// **'Tìm, lưu những công thức ngon dành cho riêng bạn. Chia sẻ món ăn yêu thích với cộng đồng CookBook.'**
+  /// **'Tìm, lưu những công thức ngon dành cho riêng bạn. Chia sẻ món ăn yêu thích với cộng đồng CookingRecipes.'**
   String get onboardingDesc1;
 
   /// No description provided for @onboardingTitle2.

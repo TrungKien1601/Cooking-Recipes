@@ -147,7 +147,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onboardingDesc1 =>
-      'Tìm, lưu những công thức ngon dành cho riêng bạn. Chia sẻ món ăn yêu thích với cộng đồng CookBook.';
+      'Tìm, lưu những công thức ngon dành cho riêng bạn. Chia sẻ món ăn yêu thích với cộng đồng CookingRecipes.';
 
   @override
   String get onboardingTitle2 => 'Gợi ý những món ăn phù hợp với bạn';
