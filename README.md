@@ -1,6 +1,6 @@
 # 🍳 Cooking Recipes App — Trợ lý Ẩm thực & Quản lý Tủ lạnh Thông minh
 
-![Banner](https://placehold.co/800x400/9A3412/FFFFFF?text=Cooking+Recipes+App)
+![Cooking Recipes App Banner](docs/screenshots/banner.jpg)
 
 > Hệ sinh thái ứng dụng ẩm thực Việt Nam thông minh gồm **Mobile App (Flutter)**, **Backend API (Node.js/Express)** và **Web Admin Dashboard (React/Vite)** tích hợp **Google Gemini (`gemini-3.8-flash` + fallback `gemini-3.5-flash-lite`)**, **Roboflow Vision**, và **Cloudinary Media Storage**.
 
@@ -279,14 +279,6 @@ Import file [docs/CookingRecipes.postman_collection.json](docs/CookingRecipes.po
 
 * Hỗ trợ đa ngôn ngữ API theo thứ tự: `?lang=en|vi` → `x-lang` header → `Accept-Language` → `APP_DEFAULT_LANG`.
 * Endpoint duyệt bài `/api/admin/recipe/:id/status` chấp nhận cả giá trị tiếng Anh (`Pending`, `Approved`, `Rejected`) lẫn tiếng Việt (`Chờ duyệt`, `Đã duyệt`, `Từ chối`).
-
----
-
-## 📸 Ảnh chụp màn hình (Screenshots)
-
-| Giới thiệu | Quản lý tủ lạnh | Gợi ý AI |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/intro.jpg" width="220" alt="Màn hình giới thiệu CookingRecipes"/> | *(Đang cập nhật)* | *(Đang cập nhật)* |
 
 ---
 
