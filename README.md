@@ -292,10 +292,10 @@ Import file [docs/CookingRecipes.postman_collection.json](docs/CookingRecipes.po
 
 ---
 
-## 👥 Nhóm phát triển
+## 👥 Người phát triển
 
-* **Nguyễn Trung Kiên** — *Developer* — [TrungKien1601](https://github.com/TrungKien1601)
-* **Lương Nhật Quang** — *Developer*
+* **Nguyễn Trung Kiên** — *Developer* 
+
 
 Đồ án tốt nghiệp — Trường Đại học Văn Lang.
 
