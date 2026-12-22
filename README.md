@@ -284,11 +284,9 @@ Import file [docs/CookingRecipes.postman_collection.json](docs/CookingRecipes.po
 
 ## 📸 Ảnh chụp màn hình (Screenshots)
 
-| Trang chủ | Quản lý tủ lạnh | Gợi ý AI |
+| Giới thiệu | Quản lý tủ lạnh | Gợi ý AI |
 | :---: | :---: | :---: |
-| <img src="link_anh_trang_chu.jpg" width="200"/> | <img src="link_anh_tu_lanh.jpg" width="200"/> | <img src="link_anh_ai.jpg" width="200"/> |
-
-*(Cập nhật đường dẫn ảnh chụp màn hình thực tế của ứng dụng và Admin Dashboard tại đây)*
+| <img src="docs/screenshots/intro.jpg" width="220" alt="Màn hình giới thiệu CookingRecipes"/> | *(Đang cập nhật)* | *(Đang cập nhật)* |
 
 ---
 
