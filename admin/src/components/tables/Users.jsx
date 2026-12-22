@@ -10,6 +10,7 @@ import { Dropdown } from "../ui/dropdown/Dropdown";
 import Checkbox from "../form/input/Checkbox";
 import ShowDetail from "./Action/ShowDetail";
 import InfoBlock from "../ui/info/InfoBlock";
+import { resolveMediaUrl, DEFAULT_AVATAR_URL } from "../../api/axiosClient";
 
 import {
   Table,
@@ -310,7 +311,7 @@ export default function Users() {
                         <TableCell className="px-5 py-4">
                           <div className="flex items-center gap-3">
                             <img
-                              src={profile.user?.image ? (profile.user.image.startsWith('http') || profile.user.image.startsWith('/') ? profile.user.image : `/${profile.user.image}`) : '/uploads/default.png'}
+                              src={profile.user?.image ? resolveMediaUrl(profile.user.image) : DEFAULT_AVATAR_URL}
                               alt=""
                               className="w-10 h-10 rounded-full object-cover bg-gray-100"
                               onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }}
@@ -464,7 +465,7 @@ export default function Users() {
             <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-white/[0.02]">
               <div className="flex items-center gap-4">
                 <div className="w-16 h-16 rounded-full border-2 border-white shadow-sm overflow-hidden bg-gray-200">
-                  <img src={selectedProfile.user?.image ? (selectedProfile.user.image.startsWith('http') || selectedProfile.user.image.startsWith('/') ? selectedProfile.user.image : `/${selectedProfile.user.image}`) : '/uploads/default.png'} className="w-full h-full object-cover" alt="avatar" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />
+                  <img src={selectedProfile.user?.image ? resolveMediaUrl(selectedProfile.user.image) : DEFAULT_AVATAR_URL} className="w-full h-full object-cover" alt="avatar" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />
                 </div>
                 <div>
                   <h4 className="text-xl font-bold text-gray-800 dark:text-white">{selectedProfile.user?.username}</h4>

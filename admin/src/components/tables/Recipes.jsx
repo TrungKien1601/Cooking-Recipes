@@ -5,6 +5,7 @@ import { useModal } from "../../hooks/useModal";
 import { useLanguage } from "../../hooks/useLanguage";
 import { translateDifficulty, translateStatus } from "../../i18n/translations";
 import TableActionMenu from "./Action/TableActionMenu";
+import { resolveMediaUrl } from "../../api/axiosClient";
 
 // UI Components
 import {
@@ -531,7 +532,7 @@ export default function Recipes() {
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 flex-shrink-0 overflow-hidden rounded-lg bg-gray-100 border border-gray-200">
-                        {item.image ? ( <img src={item.image.startsWith('http') || item.image.startsWith('/') ? item.image : `/${item.image}`} alt={item.name} className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} /> ) : ( <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">No Img</div> )}
+                        {item.image ? ( <img src={resolveMediaUrl(item.image)} alt={item.name} className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} /> ) : ( <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">No Img</div> )}
                       </div>
                       <div>
                         <div className="flex items-center gap-1.5">

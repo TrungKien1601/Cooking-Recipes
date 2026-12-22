@@ -5,6 +5,7 @@ import Button from "../../ui/button/Button";
 import Select from "../../form/Select";
 import { TrashBinIcon } from "../../../icons";
 import { translateStatus } from "../../../i18n/translations";
+import { resolveMediaUrl } from "../../../api/axiosClient";
 
 export default function RecipeFormModal({
   isOpen,
@@ -344,13 +345,7 @@ export default function RecipeFormModal({
                   {formData.imagePreview ? (
                     <div className="w-full h-48 relative rounded-lg overflow-hidden shadow-sm">
                       <img
-                        src={
-                          formData.imagePreview.startsWith("blob") ||
-                          formData.imagePreview.startsWith("http") ||
-                          formData.imagePreview.startsWith("/")
-                            ? formData.imagePreview
-                            : `/${formData.imagePreview}`
-                        }
+                        src={resolveMediaUrl(formData.imagePreview)}
                         alt="Preview"
                         className="w-full h-full object-cover"
                       />
@@ -380,13 +375,7 @@ export default function RecipeFormModal({
                   {formData.videoPreview ? (
                     <div className="w-full h-48 relative rounded-lg overflow-hidden shadow-sm bg-black">
                       <video
-                        src={
-                          formData.videoPreview.startsWith("blob") ||
-                          formData.videoPreview.startsWith("http") ||
-                          formData.videoPreview.startsWith("/")
-                            ? formData.videoPreview
-                            : `/${formData.videoPreview}`
-                        }
+                        src={resolveMediaUrl(formData.videoPreview)}
                         controls
                         className="w-full h-full object-contain pointer-events-auto relative z-20"
                       />

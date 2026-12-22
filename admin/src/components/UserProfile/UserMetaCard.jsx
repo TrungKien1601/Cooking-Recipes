@@ -5,6 +5,7 @@ import FileInput from "../form/input/FileInput";
 import { useEffect, useState } from "react";
 import { useAuth } from "../../hooks/AuthProvider";
 import axios from "axios";
+import { resolveMediaUrl, DEFAULT_AVATAR_URL } from "../../api/axiosClient";
 
 export default function UserMetaCard() {
   const { isOpen, openModal, closeModal } = useModal();
@@ -62,8 +63,8 @@ export default function UserMetaCard() {
   };
 
   const avatarSrc = user?.image
-    ? (user.image.startsWith('http') || user.image.startsWith('/') ? user.image : `/${user.image}`)
-    : '/uploads/default.png';
+    ? resolveMediaUrl(user.image)
+    : DEFAULT_AVATAR_URL;
 
   return (
     <>
@@ -74,7 +75,7 @@ export default function UserMetaCard() {
               <img
                 src={avatarSrc}
                 alt="avatar"
-                onError={(e) => { e.target.onerror = null; e.target.src = '/uploads/default.png'; }}
+                onError={(e) => { e.target.onerror = null; e.target.src = DEFAULT_AVATAR_URL; }}
                 className="w-full h-full object-cover overflow-hidden border border-gray-200 dark:border-gray-800 rounded-full"
               />
 

@@ -13,6 +13,7 @@ import { Modal } from "../ui/modal";
 import Button from "../ui/button/Button";
 import { useLanguage } from "../../hooks/useLanguage";
 import { translateStatus } from "../../i18n/translations";
+import { resolveMediaUrl } from "../../api/axiosClient";
 
 export default function PendingRecipes({
   pendingRecipes: propRecipes,
@@ -151,7 +152,7 @@ export default function PendingRecipes({
                       <div className="h-[46px] w-[46px] overflow-hidden rounded-md border border-gray-100 dark:border-gray-700 shrink-0">
                         {product.image ? (
                           <img
-                            src={product.image.startsWith('http') || product.image.startsWith('/') ? product.image : `/${product.image}`}
+                            src={resolveMediaUrl(product.image)}
                             className="h-full w-full object-cover"
                             alt={product.name}
                             onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }}

@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import { useAuth } from "../../hooks/AuthProvider";
 import { useModal } from "../../hooks/useModal";
 import TableActionMenu from "./Action/TableActionMenu";
+import { resolveMediaUrl } from "../../api/axiosClient";
 
 import {
   Table,
@@ -280,7 +281,7 @@ export default function ProductCache() {
                       <div className="w-10 h-10 rounded-lg border border-gray-200 bg-gray-100 overflow-hidden shrink-0 flex items-center justify-center">
                         {item.image_url ? (
                           <img
-                            src={item.image_url.startsWith("http") || item.image_url.startsWith("/") ? item.image_url : `/${item.image_url}`}
+                            src={resolveMediaUrl(item.image_url)}
                             alt={item.name}
                             className="w-full h-full object-cover"
                             onError={(e) => { e.target.onerror = null; e.target.style.display = "none"; }}

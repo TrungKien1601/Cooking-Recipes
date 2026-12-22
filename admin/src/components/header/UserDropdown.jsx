@@ -3,6 +3,7 @@ import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { useAuth } from "../../hooks/AuthProvider";
 import { useLanguage } from "../../hooks/useLanguage";
+import { resolveMediaUrl, DEFAULT_AVATAR_URL } from "../../api/axiosClient";
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
@@ -23,8 +24,8 @@ export default function UserDropdown() {
   };
 
   const avatarSrc = user?.image
-    ? (user.image.startsWith('http') || user.image.startsWith('/') ? user.image : `/${user.image}`)
-    : '/uploads/default.png';
+    ? resolveMediaUrl(user.image)
+    : DEFAULT_AVATAR_URL;
 
   return (
     <div className="relative">
@@ -37,7 +38,7 @@ export default function UserDropdown() {
             src={avatarSrc}
             alt="User"
             className="w-full h-full object-cover"
-            onError={(e) => { e.target.onerror = null; e.target.src = '/uploads/default.png'; }}
+            onError={(e) => { e.target.onerror = null; e.target.src = DEFAULT_AVATAR_URL; }}
           />
         </span>
 

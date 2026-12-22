@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { useLanguage } from "../../hooks/useLanguage";
+import { resolveMediaUrl, DEFAULT_AVATAR_URL } from "../../api/axiosClient";
 
 const formatTimeAgo = (dateString, lang = "en") => {
   const date = new Date(dateString);
@@ -99,10 +100,8 @@ export default function NotificationDropdown() {
     }
   };
 
-  const resolveMediaUrl = (img) => {
-    if (!img) return "/uploads/default.png";
-    return img.startsWith("http") || img.startsWith("/") ? img : `/${img}`;
-  };
+  const getNotificationImage = (img) =>
+    img ? resolveMediaUrl(img) : DEFAULT_AVATAR_URL;
 
   return (
     <div className="relative">
@@ -176,10 +175,10 @@ export default function NotificationDropdown() {
                   <span className="relative block w-10 h-10 rounded-full z-1 max-w-10 flex-shrink-0 border border-gray-100 dark:border-gray-700">
                     {noti.referenceId && noti.referenceId.image ? (
                       <img
-                        src={resolveMediaUrl(noti.referenceId.image)}
+                        src={getNotificationImage(noti.referenceId.image)}
                         alt="Img"
                         className="w-full h-full overflow-hidden rounded-full object-cover"
-                        onError={(e) => { e.target.onerror = null; e.target.src = "/uploads/default.png"; }}
+                        onError={(e) => { e.target.onerror = null; e.target.src = DEFAULT_AVATAR_URL; }}
                       />
                     ) : (
                       <div className={`w-full h-full rounded-full flex items-center justify-center text-white font-bold text-sm ${noti.type === 'RECIPE_NEW' ? 'bg-blue-400' : 'bg-green-400'}`}>

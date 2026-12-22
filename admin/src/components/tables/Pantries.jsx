@@ -3,6 +3,7 @@ import axios from "axios";
 import dayjs from "dayjs";
 import { useAuth } from "../../hooks/AuthProvider";
 import { useModal } from "../../hooks/useModal";
+import { resolveMediaUrl, DEFAULT_AVATAR_URL } from "../../api/axiosClient";
 
 // UI Components
 import {
@@ -138,13 +139,7 @@ export default function Pantries() {
     currentPage * itemsPerPage
   );
 
-  const getMediaPath = (path) => {
-    if (!path) return "";
-    if (path.startsWith('blob') || path.startsWith('http') || path.startsWith('/')) {
-      return path;
-    }
-    return `/${path}`;
-  };
+  const getMediaPath = resolveMediaUrl;
 
   // Helper check hạn sử dụng
   const getExpiryStatus = (date) => {
@@ -203,7 +198,7 @@ export default function Pantries() {
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 border border-gray-200">
                         {userStats.avatar ? (
-                            <img src={getMediaPath(userStats.avatar)} alt="Avt" className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.src = '/uploads/default.png'; }}/>
+                            <img src={getMediaPath(userStats.avatar)} alt="Avt" className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.src = DEFAULT_AVATAR_URL; }}/>
                         ) : (
                             <div className="w-full h-full flex items-center justify-center bg-brand-100 text-brand-600 font-bold text-xs">
                                 {userStats.username?.charAt(0).toUpperCase()}
