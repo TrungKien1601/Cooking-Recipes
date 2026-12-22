@@ -127,6 +127,8 @@ const getMealPlanSystemInstruction = (lang = getDefaultLang()) => {
 const generateMealPlanPrompt = ({
     gender,
     age,
+    weight,
+    targetWeight,
     bmi,
     bmiStatus,
     goal,
@@ -172,13 +174,22 @@ const generateMealPlanPrompt = ({
         ? restrictionList.join(', ')
         : (isEn ? 'None' : 'Không có');
 
+    const numWeight = Number(weight);
+    const numTargetWeight = Number(targetWeight);
+    const weightLineEn = numTargetWeight > 0
+        ? `\n- Weight Goal: ${numWeight > 0 ? `${numWeight} kg → ` : ''}${numTargetWeight} kg`
+        : '';
+    const weightLineVi = numTargetWeight > 0
+        ? `\n- Cân nặng mục tiêu: ${numWeight > 0 ? `${numWeight} kg → ` : ''}${numTargetWeight} kg`
+        : '';
+
     if (isEn) {
         return `
 TASK: Build a personalized 1-day meal plan (4 meals: Breakfast, Lunch, Afternoon Snack, Dinner) in natural English tailored to the profile below.
 
 <user_profile>
 - Gender: ${sanitizeUserText(gender, 30)}
-- Age: ${Number(age) || 25}
+- Age: ${Number(age) || 25}${weightLineEn}
 - BMI: ${bmi} (${sanitizeUserText(bmiStatus, 40)})
 - Goal: ${sanitizeUserText(goal, 80)}
 - Cuisine Focus: ${cuisineFocus}
@@ -208,7 +219,7 @@ NHIỆM VỤ: Xây dựng thực đơn dinh dưỡng 1 ngày (4 bữa: Bữa Sá
 
 <user_profile>
 - Giới tính: ${sanitizeUserText(gender, 30)}
-- Tuổi: ${Number(age) || 25}
+- Tuổi: ${Number(age) || 25}${weightLineVi}
 - Chỉ số BMI: ${bmi} (${sanitizeUserText(bmiStatus, 40)})
 - Mục tiêu: ${sanitizeUserText(goal, 80)}
 - Phong cách ẩm thực: ${cuisineFocus}

@@ -35,7 +35,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
   final AuthService _authService = AuthService(); // Singleton
 
   int _currentPage = 0;
-  final int _totalPages = 9;
+  final int _totalPages = 10;
 
   // --- DỮ LIỆU FORM ---
   final Map<String, dynamic> _formData = {
@@ -176,7 +176,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       case 5:
         _formData['food_restrictions'] = _restrictionsController.text.trim();
         break;
-      case 6:
+      case 7:
         isValid = _pageGoalKey.currentState!.validate();
         break;
     }
@@ -188,8 +188,8 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
       return;
     }
 
-    // Nếu ở trang chọn Goal (Trang 6) -> Chuyển sang trang 7 (AI Analysis) thì gọi API
-    if (_currentPage == 6) {
+    // Nếu ở trang chọn Goal (Trang 7) -> Chuyển sang trang 8 (AI Analysis) thì gọi API
+    if (_currentPage == 7) {
       _runAiAnalysis();
     }
 
@@ -211,6 +211,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     });
 
     final Map<String, dynamic> dataToSend = Map.from(_formData);
+    dataToSend['food_restrictions'] = _restrictionsController.text.trim();
 
     // FIX: Chuyển 'diets' từ String sang List<String> để khớp với Backend
     if (dataToSend['diets'] != null && dataToSend['diets'] is String) {
@@ -306,10 +307,11 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
           _buildPage_Age(), // 2
           _buildPage_BodyStats(), // 3
           _buildPage_TargetWeight(), // 4
-          _buildPage_HealthAndHabits(), // 5
-          _buildPage_Goal(), // 6
-          _buildPage_AiAnalysis(), // 7
-          _buildPage_Done(), // 8
+          _buildPage_HealthAndHabits(), // 5: Sức khỏe & Dị ứng
+          _buildPage_CuisineAndDiet(), // 6: Thói quen, Vùng miền & Chế độ ăn
+          _buildPage_Goal(), // 7
+          _buildPage_AiAnalysis(), // 8
+          _buildPage_Done(), // 9
         ],
       ),
       bottomNavigationBar: Container(
@@ -337,7 +339,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             ),
             ElevatedButton(
               onPressed:
-                  (_currentPage == 7 && _isAnalyzing) ? null : _onNextPressed,
+                  (_currentPage == 8 && _isAnalyzing) ? null : _onNextPressed,
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(120, 50),
                 backgroundColor: kColorPrimary,
@@ -500,6 +502,29 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
     );
   }
 
+  bool _isNoneOption(String option) {
+    final norm = option.trim().toLowerCase();
+    return norm == 'không có' || norm == 'none';
+  }
+
+  void _toggleExclusiveChip(
+      List<String> selectedList, bool isSelected, String option) {
+    if (!isSelected) {
+      selectedList.remove(option);
+      return;
+    }
+    if (_isNoneOption(option)) {
+      selectedList
+        ..clear()
+        ..add(option);
+    } else {
+      selectedList.removeWhere(_isNoneOption);
+      if (!selectedList.contains(option)) {
+        selectedList.add(option);
+      }
+    }
+  }
+
   Widget _buildPage_HealthAndHabits() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
@@ -519,9 +544,8 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                 _healthConditionOptions, _formData['healthConditions'],
                 (isSelected, option) {
                 setState(() {
-                  isSelected
-                      ? _formData['healthConditions'].add(option)
-                      : _formData['healthConditions'].remove(option);
+                  _toggleExclusiveChip(
+                      _formData['healthConditions'], isSelected, option);
                 });
               }),
         const SizedBox(height: 24.0),
@@ -532,37 +556,62 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
             : _buildChipGroup(_exclusionOptions, _formData['exclusions'],
                 (isSelected, option) {
                 setState(() {
-                  isSelected
-                      ? _formData['exclusions'].add(option)
-                      : _formData['exclusions'].remove(option);
+                  _toggleExclusiveChip(
+                      _formData['exclusions'], isSelected, option);
                 });
               }),
-        const SizedBox(height: 24.0),
-        _buildSectionTitle(context.l10n.habitsLabel),
-        _habitOptions.isEmpty
-            ? const SizedBox.shrink()
-            : _buildChipGroup(_habitOptions, _formData['habits'],
-                (isSelected, option) {
-                setState(() {
-                  isSelected
-                      ? _formData['habits'].add(option)
-                      : _formData['habits'].remove(option);
-                });
-              }),
-        const SizedBox(height: 24.0),
-        _buildSectionTitle(context.l10n.favoriteCuisinesLabel),
-        _cuisineOptions.isEmpty
-            ? const SizedBox.shrink()
-            : _buildChipGroup(
-                _cuisineOptions, _formData['preferredCuisines'],
-                (isSelected, option) {
-                setState(() {
-                  isSelected
-                      ? _formData['preferredCuisines'].add(option)
-                      : _formData['preferredCuisines'].remove(option);
-                });
-              }),
-        const SizedBox(height: 24.0),
+        const SizedBox(height: 16.0),
+        TextFormField(
+          controller: _restrictionsController,
+          decoration: InputDecoration(
+            labelText: context.l10n.otherRestrictionsLabel,
+            hintText: context.l10n.otherRestrictionsHint,
+            prefixIcon: const Icon(Icons.edit_note, color: kColorPrimary),
+            filled: true,
+            fillColor: kColorCard,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12.0),
+            ),
+          ),
+          maxLines: 2,
+          onChanged: (val) => _formData['food_restrictions'] = val.trim(),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildPage_CuisineAndDiet() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24.0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _buildHeader(context.l10n.surveyCuisineAndDietTitle,
+            context.l10n.surveyCuisineAndDietSubtitle),
+        const SizedBox(height: 32.0),
+        if (_habitOptions.isNotEmpty) ...[
+          _buildSectionTitle(context.l10n.habitsLabel),
+          _buildChipGroup(_habitOptions, _formData['habits'],
+              (isSelected, option) {
+            setState(() {
+              isSelected
+                  ? _formData['habits'].add(option)
+                  : _formData['habits'].remove(option);
+            });
+          }),
+          const SizedBox(height: 24.0),
+        ],
+        if (_cuisineOptions.isNotEmpty) ...[
+          _buildSectionTitle(context.l10n.favoriteCuisinesLabel),
+          _buildChipGroup(
+              _cuisineOptions, _formData['preferredCuisines'],
+              (isSelected, option) {
+            setState(() {
+              isSelected
+                  ? _formData['preferredCuisines'].add(option)
+                  : _formData['preferredCuisines'].remove(option);
+            });
+          }),
+          const SizedBox(height: 24.0),
+        ],
         _buildSectionTitle(context.l10n.dietLabel),
         _buildRadioGroup(
             label: context.l10n.dietQuestion,
@@ -571,34 +620,7 @@ class _OnboardingFlowScreenState extends State<OnboardingFlowScreen> {
                 (_dietOptions.isNotEmpty ? _dietOptions.first : ''),
             onChanged: (value) => setState(() {
                   _formData['diets'] = value!;
-                  if (!value.toLowerCase().contains('vegetarian') &&
-                      !value.toLowerCase().contains('vegan') &&
-                      !value.toLowerCase().contains('chay')) {
-                    _restrictionsController.clear();
-                    _formData['food_restrictions'] = '';
-                  }
                 })),
-        if (_formData['diets'] != null &&
-            (_formData['diets']
-                    .toString()
-                    .toLowerCase()
-                    .contains("vegetarian") ||
-                _formData['diets'].toString().toLowerCase().contains("vegan") ||
-                _formData['diets'].toString().toLowerCase().contains("chay")))
-          Padding(
-              padding: const EdgeInsets.only(top: 16.0),
-              child: TextFormField(
-                  controller: _restrictionsController,
-                  decoration: InputDecoration(
-                      labelText: context.l10n.vegetarianDetailsLabel,
-                      hintText: context.l10n.vegetarianDetailsHint,
-                      prefixIcon:
-                          const Icon(Icons.edit_note, color: kColorPrimary),
-                      filled: true,
-                      fillColor: kColorCard,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12.0))),
-                  maxLines: 2)),
       ]),
     );
   }

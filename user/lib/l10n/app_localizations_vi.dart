@@ -786,6 +786,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get vegetarianDetailsHint => 'VD: Kiêng hành tỏi...';
 
   @override
+  String get otherRestrictionsLabel => 'Dị ứng / gia vị kiêng khác (tùy chọn)';
+
+  @override
+  String get otherRestrictionsHint =>
+      'VD: Mắm tôm, nước mắm, hành ngò, ớt, nội tạng...';
+
+  @override
+  String get surveyCuisineAndDietTitle => 'Thói quen & Khẩu vị';
+
+  @override
+  String get surveyCuisineAndDietSubtitle =>
+      'Giúp AI ưu tiên món đúng vùng miền Việt Nam và chế độ ăn của bạn.';
+
+  @override
   String get surveyGoalQuestion => 'Mục tiêu dinh dưỡng?';
 
   @override

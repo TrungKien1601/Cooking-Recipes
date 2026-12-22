@@ -104,14 +104,17 @@ const SurveyService = {
         const {
             weight, height, age, gender, goal, habits,
             healthConditions, diets, preferredCuisines, food_restrictions, exclusions,
+            allergies, target_weight, targetWeight: rawTargetWeight,
         } = surveyData;
 
+        const targetWeightVal = Number(target_weight ?? rawTargetWeight) || null;
         const { bmi, bmiStatus, targetCalories, numAge } = calculateMetrics(weight, height, age, gender, goal);
-        const parsedAllergies = splitRestrictions(food_restrictions);
+        const parsedAllergies = splitRestrictions([food_restrictions, ...(Array.isArray(allergies) ? allergies : [allergies])]);
         const parsedExclusions = splitRestrictions(exclusions);
 
         const prompt = generateMealPlanPrompt({
-            gender, age: numAge, bmi, bmiStatus, goal, targetCalories,
+            gender, age: numAge, weight, targetWeight: targetWeightVal,
+            bmi, bmiStatus, goal, targetCalories,
             healthConditions, habits, diets, preferredCuisines,
             exclusions: parsedExclusions,
             otherRestrictions: parsedAllergies.join(', '),
@@ -154,11 +157,13 @@ const SurveyService = {
 
         const cal = parseNumber(aiData.nutritionTargets?.calories) || targetCalories;
         const fallbackMacros = computeMacroTargets(cal, goal);
+        const defaultWater = lang === 'en' ? '2.0 - 2.5 L' : '2.0 - 2.5 lít';
         const nutritionTargets = {
             calories: cal,
             protein: parseNumber(aiData.nutritionTargets?.protein) || fallbackMacros.protein,
             carbs: parseNumber(aiData.nutritionTargets?.carbs) || fallbackMacros.carbs,
             fat: parseNumber(aiData.nutritionTargets?.fat) || fallbackMacros.fat,
+            water: String(aiData.nutritionTargets?.water || '').trim() || defaultWater,
             bmi,
             bmiStatus,
             tdee: targetCalories,
@@ -167,6 +172,7 @@ const SurveyService = {
         const updateData = {
             weight: { value: Number(weight), unit: 'kg' },
             height: { value: Number(height), unit: 'cm' },
+            ...(targetWeightVal ? { targetWeight: targetWeightVal } : {}),
             age: Number(age),
             gender,
             goal,

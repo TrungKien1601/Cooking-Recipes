@@ -16,7 +16,33 @@ const sanitizeUserText = (input, maxLen = 180) => {
 };
 
 /**
- * Splits string or array restriction inputs on commas/semicolons/newlines and deduplicates cleanly.
+ * Splits a string on common separators only outside parentheses so values like
+ * "Hải sản (Tôm, cua)" stay grouped cleanly instead of tearing parens apart.
+ */
+const splitOutsideParens = (text) => {
+    const parts = [];
+    let current = '';
+    let depth = 0;
+    for (const ch of String(text)) {
+        if (ch === '(' || ch === '[') {
+            depth += 1;
+            current += ch;
+        } else if ((ch === ')' || ch === ']') && depth > 0) {
+            depth -= 1;
+            current += ch;
+        } else if (depth === 0 && /[,;\n/|]/.test(ch)) {
+            parts.push(current);
+            current = '';
+        } else {
+            current += ch;
+        }
+    }
+    parts.push(current);
+    return parts;
+};
+
+/**
+ * Splits string or array restriction inputs on commas/semicolons/newlines (outside parens) and deduplicates cleanly.
  */
 const splitRestrictions = (input) => {
     const rawItems = Array.isArray(input) ? input : [input];
@@ -25,7 +51,7 @@ const splitRestrictions = (input) => {
 
     for (const raw of rawItems) {
         if (!raw) continue;
-        const parts = String(raw).split(/[,;\n/|]+/);
+        const parts = splitOutsideParens(raw);
         for (const part of parts) {
             const cleaned = sanitizeUserText(part, 80);
             const norm = normalizeSearchText(cleaned);
@@ -36,6 +62,41 @@ const splitRestrictions = (input) => {
     }
 
     return result;
+};
+
+const COOKING_STATE_MODIFIERS = new Set([
+    'luoc', 'hap', 'chien', 'xao', 'nuong', 'rim', 'kho', 'tuoi', 'song', 'chin',
+    'boiled', 'fried', 'grilled', 'steamed', 'baked', 'roasted', 'fresh', 'raw', 'cooked',
+]);
+
+/**
+ * Expands labels like "Hải sản (Tôm, cua)" into normalized match tokens
+ * ["hai san tom cua", "hai san", "tom", "cua"] so hidden sub-allergens are caught,
+ * while ignoring cooking-method qualifiers like "(luộc)" in "tôm (luộc)".
+ */
+const expandRestrictionTokens = (raw) => {
+    const tokens = [];
+    const text = String(raw || '');
+    const full = normalizeSearchText(text);
+    const outside = normalizeSearchText(text.replace(/[\(\[][^\)\]]*[\)\]]/g, ' '));
+    if (full.length >= 2) tokens.push(full);
+    if (outside.length >= 2) tokens.push(outside);
+
+    const parenMatches = text.match(/[\(\[]([^\)\]]+)[\)\]]/g) || [];
+    for (const group of parenMatches) {
+        const inner = group.slice(1, -1);
+        for (const item of inner.split(/[,;\n/|]+/)) {
+            const norm = normalizeSearchText(item);
+            if (
+                norm.length >= 2 &&
+                !GENERIC_EMPTY_VALUES.has(norm) &&
+                !COOKING_STATE_MODIFIERS.has(norm)
+            ) {
+                tokens.push(norm);
+            }
+        }
+    }
+    return tokens;
 };
 
 /**
@@ -104,12 +165,7 @@ const filterSafeRecipes = (
     { preferredCuisines = [], pantryIngredientIds = [], limit = 20 } = {}
 ) => {
     const normalizedRestrictions = splitRestrictions(restrictions)
-        .flatMap((r) => {
-            const full = normalizeSearchText(r);
-            // Strip parenthetical/bracketed notes like "tôm (luộc)" so the core allergen "tom" still matches
-            const core = normalizeSearchText(r.replace(/[\(\[][^\)\]]*[\)\]]/g, ' '));
-            return [full, core];
-        })
+        .flatMap((r) => expandRestrictionTokens(r))
         .filter((r, idx, arr) => r.length >= 2 && arr.indexOf(r) === idx);
 
     const normalizedCuisines = new Set(

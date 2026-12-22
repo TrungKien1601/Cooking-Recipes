@@ -1544,6 +1544,30 @@ abstract class AppLocalizations {
   /// **'VD: Kiêng hành tỏi...'**
   String get vegetarianDetailsHint;
 
+  /// No description provided for @otherRestrictionsLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dị ứng / gia vị kiêng khác (tùy chọn)'**
+  String get otherRestrictionsLabel;
+
+  /// No description provided for @otherRestrictionsHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: Mắm tôm, nước mắm, hành ngò, ớt, nội tạng...'**
+  String get otherRestrictionsHint;
+
+  /// No description provided for @surveyCuisineAndDietTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thói quen & Khẩu vị'**
+  String get surveyCuisineAndDietTitle;
+
+  /// No description provided for @surveyCuisineAndDietSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giúp AI ưu tiên món đúng vùng miền Việt Nam và chế độ ăn của bạn.'**
+  String get surveyCuisineAndDietSubtitle;
+
   /// No description provided for @surveyGoalQuestion.
   ///
   /// In vi, this message translates to:

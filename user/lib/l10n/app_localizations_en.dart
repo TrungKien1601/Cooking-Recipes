@@ -786,6 +786,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vegetarianDetailsHint => 'e.g. No garlic or onion...';
 
   @override
+  String get otherRestrictionsLabel =>
+      'Other allergies / ingredients to avoid (optional)';
+
+  @override
+  String get otherRestrictionsHint =>
+      'e.g. Shrimp paste, fish sauce, cilantro, chili, offal...';
+
+  @override
+  String get surveyCuisineAndDietTitle => 'Habits & Taste';
+
+  @override
+  String get surveyCuisineAndDietSubtitle =>
+      'Helps AI prioritize dishes matching your regional taste and diet.';
+
+  @override
   String get surveyGoalQuestion => 'What is your nutrition goal?';
 
   @override

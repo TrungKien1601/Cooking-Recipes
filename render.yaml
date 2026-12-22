@@ -24,7 +24,7 @@ services:
       - key: FREE_AI_DAILY_LIMIT
         value: "5"
       - key: AI_CUISINE_FOCUS
-        value: Healthy international & fusion home-cooked meals
+        value: Ẩm thực gia đình Việt Nam dân dã, lành mạnh
       - key: JWT_EXPIRES
         value: 7d
       - key: GEMINI_MODEL
@@ -66,13 +66,13 @@ services:
       - key: NODE_ENV
         value: production
       - key: APP_DEFAULT_LANG
-        value: en
+        value: vi
       - key: ALLOW_DEMO_PRO_UPGRADE
         value: "false"
       - key: FREE_AI_DAILY_LIMIT
         value: "5"
       - key: AI_CUISINE_FOCUS
-        value: Healthy international & fusion home-cooked meals
+        value: Ẩm thực gia đình Việt Nam dân dã, lành mạnh
       - key: JWT_EXPIRES
         value: 7d
       - key: GEMINI_MODEL
