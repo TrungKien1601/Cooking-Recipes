@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken'); 
-const recipeController = require('../../controllers/user/recipe.controller'); 
+const jwt = require('jsonwebtoken');
+const recipeController = require('../../controllers/user/recipe.controller');
 // Import đúng các config multer tương ứng
-const { uploadVideo, uploadImage, uploadMixed } = require('../../config/multer'); 
-const { aiLimiter } = require('../../middlewares/rateLimiter'); 
+const { uploadVideo, uploadImage, uploadMixed } = require('../../config/multer');
+const { aiLimiter } = require('../../middlewares/rateLimiter');
 
 const JwtUtil = require('../../utils/JwtUtils');
 
@@ -30,7 +30,7 @@ const checkUserOptional = (req, res, next) => {
     if (token) {
         jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
             if (!err) {
-                req.decoded = decoded; 
+                req.decoded = decoded;
             }
             // Token lỗi hay hết hạn thì vẫn cho qua dưới dạng guest (req.decoded = undefined)
             next();
@@ -62,15 +62,15 @@ router.post('/toggle-save', JWT, recipeController.toggleSave);
 // ==============================================
 // 4. NHÓM TIỆN ÍCH (AI, Search, Config)
 // ==============================================
-router.get('/init-create', JWT, recipeController.getRecipeTags); 
+router.get('/init-create', JWT, recipeController.getRecipeTags);
 router.get('/ingredients/search', JWT, recipeController.searchIngredients);
-router.post('/analyze', JWT, aiLimiter, recipeController.analyzeNutrition); 
+router.post('/analyze', JWT, aiLimiter, recipeController.analyzeNutrition);
 
 // ==============================================
 // 5. NHÓM RECIPE CRUD
 // ==============================================
 // Lấy danh sách (Optional Auth để check isSaved)
-router.get('/', checkUserOptional, recipeController.getAllRecipes); 
+router.get('/', checkUserOptional, recipeController.getAllRecipes);
 
 // Tạo bài (Dùng uploadImage để chỉ nhận file ảnh)
 router.post('/', JWT, uploadImage.single('image'), recipeController.createRecipe);
@@ -83,7 +83,7 @@ router.post('/', JWT, uploadImage.single('image'), recipeController.createRecipe
 router.put('/:id/status', JWT, isAdmin, recipeController.updateStatus);
 
 // Lấy chi tiết
-router.get('/:id', checkUserOptional, recipeController.getRecipeById); 
+router.get('/:id', checkUserOptional, recipeController.getRecipeById);
 
 // Cập nhật bài (Chỉ nhận ảnh)
 router.put('/:id', JWT, uploadImage.single('image'), recipeController.updateRecipe);
