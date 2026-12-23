@@ -139,7 +139,14 @@ const AuthService = {
             { otp: otpCode, createdAt: new Date() }, // Cập nhật thời gian để check TTL
             { upsert: true, new: true, setDefaultsOnInsert: true }
         );
-        await EmailUtil.send(email, otpCode, lang);
+        const sent = await EmailUtil.send(email, otpCode, lang);
+        if (!sent) {
+            throw new Error(
+                lang === 'en'
+                    ? 'Failed to send OTP email. Please try again later.'
+                    : 'Không thể gửi email OTP lúc này. Vui lòng thử lại sau.'
+            );
+        }
         return {
             success: true,
             message: lang === 'en' ? "OTP has been sent to your email" : "Đã gửi OTP qua Email"

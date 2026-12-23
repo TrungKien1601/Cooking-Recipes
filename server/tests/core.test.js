@@ -25,6 +25,7 @@ const {
     formatProfilePromptContext,
 } = require('../utils/personalization');
 const { parseJsonResponse } = require('../config/gemini');
+const EmailUtil = require('../config/mail');
 const { getRecipeSuggestionPrompt } = require('../utils/scanPrompts');
 
 const User = require('../models/User');
@@ -616,5 +617,34 @@ describe('personalization, prompt safety, quota pre-check & nutrition cache', ()
         );
         assert.equal(failed.calories, 0);
         assert.equal(updateCalled, false);
+    });
+
+    it('sends OTP emails via Resend HTTP API and reports failures cleanly', async () => {
+        let captured = null;
+        const okRes = await EmailUtil.sendViaResend({
+            to: 'test@example.com',
+            subject: 'OTP',
+            html: '<b>123456</b>',
+            apiKey: 're_test_key',
+            fetchFn: async (url, init) => {
+                captured = { url, init };
+                return { ok: true, status: 200, text: async () => '{"id":"1"}' };
+            },
+        });
+        assert.equal(okRes, true);
+        assert.equal(captured.url, 'https://api.resend.com/emails');
+        assert.equal(captured.init.headers.Authorization, 'Bearer re_test_key');
+        const payload = JSON.parse(captured.init.body);
+        assert.deepEqual(payload.to, ['test@example.com']);
+        assert.equal(payload.from, 'Cooking Recipes Support <onboarding@resend.dev>');
+
+        const failRes = await EmailUtil.sendViaResend({
+            to: 'blocked@example.com',
+            subject: 'OTP',
+            html: '<b>123456</b>',
+            apiKey: 're_test_key',
+            fetchFn: async () => ({ ok: false, status: 403, text: async () => 'unverified domain' }),
+        });
+        assert.equal(failRes, false);
     });
 });
