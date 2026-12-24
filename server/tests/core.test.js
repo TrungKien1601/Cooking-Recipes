@@ -647,4 +647,94 @@ describe('personalization, prompt safety, quota pre-check & nutrition cache', ()
         });
         assert.equal(failRes, false);
     });
+
+    it('sends OTP emails via Gmail REST API with RFC 2047 UTF-8 subject and handles failures', async () => {
+        const calls = [];
+        const ok = await EmailUtil.sendViaGmailApi({
+            to: 'user@example.com\r\nBcc:evil@x.com',
+            from: 'sender@gmail.com',
+            subject: 'MÃ XÁC THỰC OTP',
+            html: '<b>654321</b>',
+            clientId: 'cid',
+            clientSecret: 'csecret',
+            refreshToken: 'rtoken',
+            fetchFn: async (url, init) => {
+                calls.push({ url, init });
+                if (url.includes('oauth2.googleapis.com/token')) {
+                    return { ok: true, status: 200, json: async () => ({ access_token: 'tok-123' }) };
+                }
+                return { ok: true, status: 200, text: async () => '{"id":"msg-1"}' };
+            },
+        });
+        assert.equal(ok, true);
+        assert.equal(calls.length, 2);
+        assert.equal(calls[0].url, 'https://oauth2.googleapis.com/token');
+        assert.ok(calls[0].init.body.includes('refresh_token=rtoken'));
+        assert.equal(calls[1].url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
+        assert.equal(calls[1].init.headers.Authorization, 'Bearer tok-123');
+
+        const raw = JSON.parse(calls[1].init.body).raw;
+        const decoded = Buffer.from(raw, 'base64url').toString('utf8');
+        assert.ok(decoded.includes('From: Cooking Recipes Support <sender@gmail.com>'));
+        assert.ok(!decoded.includes('\r\nBcc:evil@x.com'));
+        assert.ok(decoded.includes('=?UTF-8?B?'));
+
+        const tokenFail = await EmailUtil.sendViaGmailApi({
+            to: 'user@example.com',
+            from: 'sender@gmail.com',
+            subject: 'OTP',
+            html: '<b>111111</b>',
+            clientId: 'cid',
+            clientSecret: 'csecret',
+            refreshToken: 'expired',
+            fetchFn: async () => ({ ok: false, status: 400, text: async () => 'invalid_grant' }),
+        });
+        assert.equal(tokenFail, false);
+    });
+
+    it('prioritizes verified Resend (RESEND_FROM), then Gmail API, then sandbox Resend', async () => {
+        const origFetch = global.fetch;
+        const saved = {
+            RESEND_API_KEY: process.env.RESEND_API_KEY,
+            RESEND_FROM: process.env.RESEND_FROM,
+            GMAIL_CLIENT_ID: process.env.GMAIL_CLIENT_ID,
+            GMAIL_CLIENT_SECRET: process.env.GMAIL_CLIENT_SECRET,
+            GMAIL_REFRESH_TOKEN: process.env.GMAIL_REFRESH_TOKEN,
+            EMAIL_USER: process.env.EMAIL_USER,
+        };
+        const hitUrls = [];
+        global.fetch = async (url) => {
+            hitUrls.push(url);
+            if (url.includes('oauth2.googleapis.com/token')) {
+                return { ok: true, status: 200, json: async () => ({ access_token: 'tok-x' }) };
+            }
+            return { ok: true, status: 200, text: async () => '{}' };
+        };
+
+        try {
+            process.env.RESEND_API_KEY = 're_k';
+            delete process.env.RESEND_FROM;
+            process.env.GMAIL_CLIENT_ID = 'cid';
+            process.env.GMAIL_CLIENT_SECRET = 'csec';
+            process.env.GMAIL_REFRESH_TOKEN = 'rtok';
+            process.env.EMAIL_USER = 'me@gmail.com';
+
+            // Sandbox Resend + Gmail API => picks Gmail API
+            assert.equal(await EmailUtil.send('u@test.com', '123456', 'vi'), true);
+            assert.ok(hitUrls[0].includes('oauth2.googleapis.com/token'));
+            assert.ok(hitUrls[1].includes('gmail.googleapis.com'));
+
+            // Custom verified RESEND_FROM + Gmail API => picks Resend
+            hitUrls.length = 0;
+            process.env.RESEND_FROM = 'App <noreply@example.id.vn>';
+            assert.equal(await EmailUtil.send('u@test.com', '123456', 'vi'), true);
+            assert.deepEqual(hitUrls, ['https://api.resend.com/emails']);
+        } finally {
+            global.fetch = origFetch;
+            for (const [k, v] of Object.entries(saved)) {
+                if (v === undefined) delete process.env[k];
+                else process.env[k] = v;
+            }
+        }
+    });
 });
