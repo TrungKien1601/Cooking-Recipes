@@ -11,12 +11,26 @@ const JwtUtil = require('../../utils/JwtUtils');
 // 1. Middleware Bắt buộc đăng nhập
 const JWT = JwtUtil.checkToken;
 
-// 2. Middleware Admin (Giả sử bạn có hàm này trong JwtUtil hoặc viết inline)
+// 2. Middleware Admin / Moderator (khớp payload JWT { _id, roleName } lẫn chuỗi/số)
 const isAdmin = (req, res, next) => {
-    if (req.decoded && (req.decoded.role === 'admin' || req.decoded.role?.roleName === 'admin')) {
+    const role = req.decoded?.role;
+    const roleId = typeof role === 'object' ? role?._id : role;
+    const roleName = String(typeof role === 'object' ? role?.roleName : role || '')
+        .trim()
+        .toLowerCase();
+    const allowed =
+        roleId === 1 ||
+        roleId === 2 ||
+        roleName === 'admin' ||
+        roleName === 'administrator' ||
+        roleName === 'moderator';
+    if (allowed) {
         next();
     } else {
-        return res.status(403).json({ message: "Bạn không có quyền thực hiện thao tác này" });
+        return res.status(403).json({
+            success: false,
+            message: "Bạn không có quyền thực hiện thao tác này",
+        });
     }
 };
 

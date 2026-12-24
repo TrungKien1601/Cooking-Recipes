@@ -9,8 +9,8 @@ const { GoogleGenAI, Type } = require('@google/genai');
 
 const PRIMARY_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.5-flash-lite';
-const DEFAULT_MAX_OUTPUT_TOKENS = 4096;
-const DEFAULT_TIMEOUT_MS = 30000;
+const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
+const DEFAULT_TIMEOUT_MS = 20000;
 
 let cachedClient = null;
 let cachedApiKey = null;

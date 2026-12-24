@@ -30,7 +30,16 @@ const parseCliArgs = (argv) => {
 const askQuestion = (rl, question) =>
     new Promise((resolve) => rl.question(question, (ans) => resolve(ans.trim())));
 
-async function createOrPromoteAdmin({ email, password, username }) {
+async function findAvailablePlaceholderPhone() {
+    for (let i = 0; i < 50; i++) {
+        const candidate = `090000${String(i).padStart(4, '0')}`;
+        const exists = await User.exists({ phone: candidate });
+        if (!exists) return candidate;
+    }
+    return `09${String(Math.floor(10000000 + Math.random() * 89999999))}`;
+}
+
+async function createOrPromoteAdmin({ email, password, username, phone }) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
     const cleanName = String(username || '').trim() || cleanEmail.split('@')[0] || 'Administrator';
@@ -45,6 +54,11 @@ async function createOrPromoteAdmin({ email, password, username }) {
     for (const role of DEFAULT_ROLES) {
         await Role.findByIdAndUpdate(role._id, role, { upsert: true, new: true });
     }
+
+    const existingUser = await User.findOne({ email: cleanEmail }).select('phone').lean();
+    const insertPhone = existingUser?.phone
+        ? existingUser.phone
+        : (String(phone || '').trim() || (await findAvailablePlaceholderPhone()));
 
     const hashedPassword = await BcryptUtil.hash(cleanPassword);
     const adminUser = await User.findOneAndUpdate(
@@ -61,7 +75,7 @@ async function createOrPromoteAdmin({ email, password, username }) {
                 blockedReason: '',
                 plan: 'pro',
             },
-            $setOnInsert: { phone: '0900000000' },
+            $setOnInsert: { phone: insertPhone },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
     );
@@ -80,6 +94,7 @@ async function main() {
     let email = args.email || process.env.ADMIN_EMAIL || '';
     let password = args.password || process.env.ADMIN_PASSWORD || '';
     let username = args.name || args.username || process.env.ADMIN_NAME || '';
+    const phone = args.phone || '';
 
     if (!email || !password) {
         const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -97,7 +112,7 @@ async function main() {
         `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@${process.env.DB_SERVER}/${process.env.DB_DATABASE}`;
 
     await mongoose.connect(uri);
-    const admin = await createOrPromoteAdmin({ email, password, username });
+    const admin = await createOrPromoteAdmin({ email, password, username, phone });
     console.log(`✅ Admin account ready: email=${admin.email}, username=${admin.username}, role=${admin.role}`);
     await mongoose.disconnect();
 }

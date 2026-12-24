@@ -60,7 +60,8 @@ recipeSchema.pre('save', function (next) {
 // Index text cho cả Tên và Nguyên liệu tìm kiếm + Compound indexes tối ưu lọc đa quốc gia quy mô lớn
 recipeSchema.index({ name: 'text', search_ingredients: 'text' });
 recipeSchema.index({ status: 1, regionTags: 1, createdAt: -1 });
-recipeSchema.index({ status: 1, dietTags: 1, mealTimeTags: 1, createdAt: -1 });
+recipeSchema.index({ status: 1, dietTags: 1, createdAt: -1 });
+recipeSchema.index({ status: 1, mealTimeTags: 1, createdAt: -1 });
 recipeSchema.index({ status: 1, cookTimeMinutes: 1 });
 recipeSchema.index({ status: 1, nameNormalized: 1 });
 
