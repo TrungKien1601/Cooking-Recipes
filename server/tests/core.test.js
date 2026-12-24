@@ -26,9 +26,11 @@ const {
 } = require('../utils/personalization');
 const { parseJsonResponse } = require('../config/gemini');
 const EmailUtil = require('../config/mail');
+const authController = require('../controllers/user/auth.controller');
 const { getRecipeSuggestionPrompt } = require('../utils/scanPrompts');
 
 const User = require('../models/User');
+const Otp = require('../models/Otp');
 const UserProfile = require('../models/UserProfile');
 const Recipe = require('../models/Recipe');
 const Tag = require('../models/Tag');
@@ -735,6 +737,79 @@ describe('personalization, prompt safety, quota pre-check & nutrition cache', ()
                 if (v === undefined) delete process.env[k];
                 else process.env[k] = v;
             }
+        }
+    });
+
+    it('resets password via OTP in AuthService and returns HTTP 400 on bad OTP or short password', async () => {
+        const origOtpFindOne = Otp.findOne;
+        const origOtpDeleteOne = Otp.deleteOne;
+        const origUserFindOne = User.findOne;
+        const origJwtSecret = process.env.JWT_SECRET;
+        process.env.JWT_SECRET = 'test-secret-key';
+
+        try {
+            let savedPassword = null;
+            let otpDeletedFor = null;
+            const fakeUser = {
+                _id: 'u-reset-1',
+                email: 'user@example.com',
+                role: 3,
+                isBlocked: false,
+                password: 'old',
+                toObject() {
+                    return { _id: this._id, email: this.email, role: this.role };
+                },
+                async save() {
+                    savedPassword = this.password;
+                },
+            };
+
+            Otp.findOne = async ({ email, otp }) => (email === 'user@example.com' && otp === '123456' ? { email, otp } : null);
+            Otp.deleteOne = async (filter) => { otpDeletedFor = filter.email; };
+            User.findOne = async ({ email }) => (email === 'user@example.com' ? fakeUser : null);
+
+            const makeRes = () => {
+                const out = { statusCode: 200, body: null };
+                return {
+                    out,
+                    status(code) { out.statusCode = code; return this; },
+                    json(payload) { out.body = payload; return this; },
+                };
+            };
+
+            // Short password -> 400
+            const rShort = makeRes();
+            await authController.resetPasswordWithOTP(
+                { body: { email: 'user@example.com', otp: '123456', newPassword: '123' } },
+                rShort
+            );
+            assert.equal(rShort.out.statusCode, 400);
+
+            // Invalid OTP -> 400 (not 500)
+            const rBadOtp = makeRes();
+            await authController.resetPasswordWithOTP(
+                { body: { email: 'user@example.com', otp: '000000', newPassword: 'newpassword1' } },
+                rBadOtp
+            );
+            assert.equal(rBadOtp.out.statusCode, 400);
+
+            // Valid OTP -> 200, hashed password saved, OTP deleted, token returned
+            const rOk = makeRes();
+            await authController.resetPasswordWithOTP(
+                { body: { email: 'user@example.com', otp: '123456', newPassword: 'newpassword1' } },
+                rOk
+            );
+            assert.equal(rOk.out.statusCode, 200);
+            assert.equal(rOk.out.body.success, true);
+            assert.ok(typeof rOk.out.body.token === 'string' && rOk.out.body.token.length > 20);
+            assert.ok(savedPassword && savedPassword !== 'newpassword1');
+            assert.equal(otpDeletedFor, 'user@example.com');
+        } finally {
+            Otp.findOne = origOtpFindOne;
+            Otp.deleteOne = origOtpDeleteOne;
+            User.findOne = origUserFindOne;
+            if (origJwtSecret === undefined) delete process.env.JWT_SECRET;
+            else process.env.JWT_SECRET = origJwtSecret;
         }
     });
 });

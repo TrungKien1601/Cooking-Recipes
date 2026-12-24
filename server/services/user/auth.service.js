@@ -201,6 +201,27 @@ const AuthService = {
         return { token, userData, userId: newUser._id };
     },
 
+    async processPasswordReset(email, otp, newPassword) {
+        if (!newPassword || String(newPassword).length < 6) {
+            throw new Error("Mật khẩu mới phải có ít nhất 6 ký tự.");
+        }
+
+        const validOtp = await Otp.findOne({ email, otp });
+        if (!validOtp) throw new Error("OTP sai hoặc hết hạn!");
+
+        const user = await User.findOne({ email });
+        if (!user) throw new Error("Tài khoản chưa đăng ký.");
+        if (user.isBlocked) {
+            throw new Error(`Tài khoản của bạn đã bị khóa.${user.blockedReason ? ' Lý do: ' + user.blockedReason : ''}`);
+        }
+
+        user.password = await bcrypt.hash(newPassword);
+        await user.save();
+        await Otp.deleteOne({ email });
+
+        return { token: jwt.genToken(prepareUserForToken(user)) };
+    },
+
     async getUserProfile(identifier, req) {
         const query = mongoose.Types.ObjectId.isValid(identifier) 
             ? { _id: identifier } 

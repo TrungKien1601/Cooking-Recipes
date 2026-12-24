@@ -15,7 +15,15 @@ const handleError = (res, error) => {
     // Map các lỗi thường gặp sang HTTP Status Code chuẩn
     if (msg.includes("bị khóa")) statusCode = 403;
     else if (msg.includes("không đúng") || msg.includes("Token") || msg.includes("Unauthorized")) statusCode = 401;
-    else if (msg.includes("tồn tại") || msg.includes("Thiếu") || msg.includes("không hợp lệ")) statusCode = 400;
+    else if (
+        msg.includes("tồn tại") ||
+        msg.includes("Thiếu") ||
+        msg.includes("không hợp lệ") ||
+        msg.includes("OTP sai") ||
+        msg.includes("hết hạn") ||
+        msg.includes("chưa đăng ký") ||
+        msg.includes("ít nhất")
+    ) statusCode = 400;
     else if (msg.includes("không tìm thấy") || msg.includes("not found")) statusCode = 404;
 
     return res.status(statusCode).json({
