@@ -638,7 +638,7 @@ describe('personalization, prompt safety, quota pre-check & nutrition cache', ()
         assert.equal(captured.init.headers.Authorization, 'Bearer re_test_key');
         const payload = JSON.parse(captured.init.body);
         assert.deepEqual(payload.to, ['test@example.com']);
-        assert.equal(payload.from, 'Cooking Recipes Support <onboarding@resend.dev>');
+        assert.equal(payload.from, 'Cooking Recipes <onboarding@resend.dev>');
 
         const failRes = await EmailUtil.sendViaResend({
             to: 'blocked@example.com',
@@ -655,7 +655,8 @@ describe('personalization, prompt safety, quota pre-check & nutrition cache', ()
         const ok = await EmailUtil.sendViaGmailApi({
             to: 'user@example.com\r\nBcc:evil@x.com',
             from: 'sender@gmail.com',
-            subject: 'MÃ XÁC THỰC OTP',
+            subject: 'Mã xác thực Cooking Recipes',
+            text: 'Mã xác thực: 654321',
             html: '<b>654321</b>',
             clientId: 'cid',
             clientSecret: 'csecret',
@@ -677,7 +678,10 @@ describe('personalization, prompt safety, quota pre-check & nutrition cache', ()
 
         const raw = JSON.parse(calls[1].init.body).raw;
         const decoded = Buffer.from(raw, 'base64url').toString('utf8');
-        assert.ok(decoded.includes('From: Cooking Recipes Support <sender@gmail.com>'));
+        assert.ok(decoded.includes('From: Cooking Recipes <sender@gmail.com>'));
+        assert.ok(decoded.includes('multipart/alternative'));
+        assert.ok(decoded.includes('text/plain; charset=UTF-8'));
+        assert.ok(decoded.includes('Date: '));
         assert.ok(!decoded.includes('\r\nBcc:evil@x.com'));
         assert.ok(decoded.includes('=?UTF-8?B?'));
 
