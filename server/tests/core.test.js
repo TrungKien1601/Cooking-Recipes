@@ -812,4 +812,15 @@ describe('personalization, prompt safety, quota pre-check & nutrition cache', ()
             else process.env.JWT_SECRET = origJwtSecret;
         }
     });
+
+    it('filters allergen-containing AI meal suggestions like canh cua for Hai san (Tom, cua)', () => {
+        const meals = [
+            { session: 'Bữa Sáng', name: 'Bún lứt bò dứa thanh mát', ingredients: ['150g thịt bò', '100g bún lứt'] },
+            { session: 'Bữa Trưa', name: 'Cơm gạo lứt thịt heo luộc cà muối và canh cua rau đay', ingredients: ['100g cua đồng', '100g thịt heo'] },
+            { session: 'Bữa Tối', name: 'Ức gà áp chảo lá chanh', ingredients: ['150g ức gà', 'lá chanh'] },
+        ];
+        const safe = filterSafeRecipes(meals, ['Hải sản (Tôm, cua)', 'ớt'], { limit: 10 });
+        assert.equal(safe.length, 2);
+        assert.ok(safe.every((m) => !/cua/i.test(m.name)));
+    });
 });

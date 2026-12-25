@@ -169,6 +169,17 @@ const SurveyService = {
             tdee: targetCalories,
         };
 
+        const restrictions = buildRestrictionList(
+            { exclusions: parsedExclusions, allergies: parsedAllergies },
+            aiData.foodsToAvoid || []
+        );
+
+        // Safety first: never trust the LLM alone on allergens — filter AI mealSuggestions with expanded tokens too.
+        const rawMealSuggestions = Array.isArray(aiData.mealSuggestions) ? aiData.mealSuggestions : [];
+        const safeMealSuggestions = filterSafeRecipes(rawMealSuggestions, restrictions, {
+            limit: Math.max(10, rawMealSuggestions.length),
+        });
+
         const updateData = {
             weight: { value: Number(weight), unit: 'kg' },
             height: { value: Number(height), unit: 'cm' },
@@ -185,7 +196,7 @@ const SurveyService = {
             nutritionTargets,
             ai_recommendations: aiData.recommendations || [],
             ai_foods_to_avoid: aiData.foodsToAvoid || [],
-            ai_meal_suggestions: aiData.mealSuggestions || [],
+            ai_meal_suggestions: safeMealSuggestions,
         };
 
         await Promise.all([
@@ -199,11 +210,6 @@ const SurveyService = {
 
         let filteredRecipes = [];
         try {
-            const restrictions = buildRestrictionList(
-                { exclusions: parsedExclusions, allergies: parsedAllergies },
-                aiData.foodsToAvoid || []
-            );
-
             // Safety first: always filter approved recipes in memory with accent-insensitive whole-token matching
             // and never fall back to unfiltered allergen-containing dishes.
             const candidates = await Recipe.find({ status: 'Đã duyệt' })
