@@ -6,15 +6,20 @@
 
 ---
 
-## 🌐 Hệ thống đang chạy (Live Production)
+## 🌐 Live Demo & Tài khoản trải nghiệm
 
 | Thành phần | Nền tảng | Đường dẫn |
 | :--- | :--- | :--- |
-| **Backend REST API** | Render (Free · Singapore) | https://cooking-recipes-api-9io3.onrender.com (Health: `/health`) |
 | **Web Admin Dashboard** | Vercel | https://cooking-recipes-admin.vercel.app/admin/signin |
-| **Mobile App (Android)** | Flutter Release APK | Cài từ bản build `APP_ENV=prod` trỏ `https://cooking-recipes-api-9io3.onrender.com/api` |
+| **Backend REST API** | Render (Free · Singapore) | https://cooking-recipes-api-9io3.onrender.com (Health: `/health` · 16 món Việt: `/api/recipes?limit=30`) |
+| **Mobile App (Android APK)** | Google Drive (`152.2 MB`) | https://drive.google.com/file/d/1gXFAn5-fxUI2rE-ZGngfB2vz6BnD1i0N/view?usp=drivesdk |
 
-> *Lưu ý:* Backend Render gói Free tự ngủ sau ~15 phút không có truy cập; request đầu tiên sau đó có thể chờ khoảng 30–60 giây để khởi động lại.
+| Vai trò | Email | Mật khẩu | Quyền trải nghiệm |
+| :--- | :--- | :--- | :--- |
+| **Web Admin (Moderator)** | `demo.mod@cookingrecipes.app` | `DemoMod@2026` | Xem thống kê, danh sách & duyệt/từ chối công thức (không xóa dữ liệu hệ thống) |
+| **Mobile App (User)** | `demo.user@cookingrecipes.app` | `DemoUser@2026` | Có sẵn khảo sát, thực đơn Việt mẫu & nguyên liệu trong tủ lạnh |
+
+> *Lưu ý:* Backend Render gói Free tự ngủ sau ~15 phút không có truy cập; request đầu tiên sau đó có thể chờ khoảng 30–60 giây để khởi động lại. Bản APK chạy độc lập (`APP_ENV=prod`), không cần cắm cáp hay chạy server local.
 
 ---
 
@@ -25,8 +30,8 @@
 * 🧊 **Quản lý tủ lạnh (Pantry):** Theo dõi hạn sử dụng nguyên liệu với cảnh báo trực quan theo trạng thái (còn hạn / sắp hết hạn / hết hạn).
 * 💡 **Khảo sát 10 bước & Thực đơn món Việt cá nhân hóa:** Tính BMI/TDEE/Macro theo mục tiêu và `targetWeight`, trả về mục tiêu lượng nước (`water`), tách rõ bước **Sức khỏe & Dị ứng** (ô nhập gia vị/dị ứng tự do luôn mở cho cả người ăn mặn như *mắm tôm, hành ngò, ớt...*, loại trừ tương hỗ chip `Không có`) và bước **Thói quen & Khẩu vị** ưu tiên vùng miền Việt Nam (`Miền Bắc`, `Miền Trung`, `Miền Nam`, `Miền Tây`, `Tây Nguyên`, `Cơm nhà dân dã`, `Món nước...`).
 * 📊 **Phân tích dinh dưỡng tự động:** Tính toán Calo và Macros (Protein, Carbs, Fat, Sodium, Sugars) cho từng khẩu phần ăn (có cache 200 mục và chỉ trừ quota AI khi Gemini thành công).
-* 👨‍🍳 **Chế độ nấu ăn (Cooking Mode) & Danh sách đi chợ:** Hướng dẫn từng bước kèm bộ đếm hẹn giờ nấu ăn, video hướng dẫn và danh sách mua sắm lưu cục bộ.
-* 🌐 **Đa ngôn ngữ & Cộng đồng:** Hỗ trợ tiếng Việt / tiếng Anh (`l10n`), đăng nhập Email/JWT hoặc Google Sign-In, xác thực OTP qua Gmail, lưu công thức (Bookmark), đăng công thức mới và nhận thông báo duyệt bài.
+* 👨‍🍳 **Chế độ nấu ăn (Cooking Mode), Video & Danh sách đi chợ:** Hướng dẫn từng bước kèm bộ đếm hẹn giờ tự động gợi ý thời gian nấu, **16 món ăn Việt Nam có ảnh thật & video YouTube nhúng phát ngay trong app**, và danh sách mua sắm lưu cục bộ.
+* 🌐 **Đa ngôn ngữ & Cộng đồng:** Hỗ trợ tiếng Việt / tiếng Anh (`l10n`), đăng nhập Email/JWT, xác thực OTP qua email (Gmail REST API), lưu công thức (Bookmark), đăng công thức mới và nhận thông báo duyệt bài.
 
 ### 🖥️ Web Admin Dashboard (`admin/`)
 * 📈 **Dashboard thống kê trực quan:** Biểu đồ tổng hợp công thức, độ khó, người dùng và danh sách bài chờ duyệt bằng MongoDB Aggregation & ApexCharts.
@@ -36,9 +41,9 @@
 * 🖼️ **Xử lý Media đa môi trường:** Tự động ghép `VITE_API_URL` qua `resolveMediaUrl` & `DEFAULT_AVATAR_URL` trong `src/api/axiosClient.js` khi deploy tách domain trên Vercel.
 
 ### ⚙️ Backend API (`server/`)
-* 🔐 **Bảo mật & Phân quyền:** JWT authentication, Google OAuth verification (`google-auth-library`), RBAC middleware (`adminAuth`), OTP reset mật khẩu qua Gmail (`nodemailer`) và giới hạn tần suất request (`express-rate-limit`).
+* 🔐 **Bảo mật & Phân quyền:** JWT authentication, Google OAuth verification (`google-auth-library`), RBAC middleware (`adminAuth`: Administrator / Moderator / User), OTP xác thực & quên mật khẩu qua **Gmail REST API (HTTPS port `443`) / Resend fallback** (tương thích Render Free) và giới hạn tần suất request (`express-rate-limit`).
 * ☁️ **Lưu trữ Media Hybrid (Cloudinary + Local Fallback):** Hỗ trợ upload ảnh và video lên Cloudinary (kèm endpoint cấp chữ ký upload trực tiếp `/api/utils/cloudinary-signature`) và tự động fallback về `public/uploads/` & `public/videos/` khi chưa cấu hình biến môi trường Cloudinary.
-* 🧠 **AI Structured Outputs & An toàn dị ứng:** Chuẩn hóa JSON output từ `@google/genai` (`gemini-3.8-flash`, auto-fallback `gemini-3.5-flash-lite`) qua `responseSchema`, `systemInstruction`, timeout 30s, lọc dị ứng không dấu mở rộng cả nhóm trong ngoặc (vd: `'Hải sản (Tôm, cua)'` → `hai san`, `tom`, `cua`) và không fallback về món chứa chất gây dị ứng.
+* 🧠 **AI Structured Outputs & An toàn dị ứng:** Chuẩn hóa JSON output từ `@google/genai` (`gemini-3.8-flash`, auto-fallback `gemini-3.5-flash-lite`) qua `responseSchema`, `systemInstruction`, timeout 20s, lọc dị ứng không dấu mở rộng cả nhóm trong ngoặc (vd: `'Hải sản (Tôm, cua)'` → `hai san`, `tom`, `cua`) trên **cả công thức DB lẫn thực đơn AI sinh ra** và không fallback về món chứa chất gây dị ứng.
 
 ---
 
