@@ -38,12 +38,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         curve: Curves.easeInOut,
       );
     } else {
-      // Logic quay về trang đầu (hoặc chuyển sang Login tùy bạn)
-      _pageController.animateToPage(
-        0,
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeInOut,
-      );
+      _onLoginPressed();
     }
   }
 
@@ -276,7 +271,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildPage2(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final String onboardingTitle2 = l10n?.onboardingTitle2 ?? 'Gợi ý những món ăn phù hợp với bạn';
-    final String onboardingDesc2 = l10n?.onboardingDesc2 ?? 'Hay đổi khẩu vị mỗi ngày với các đề xuất món ăn '
+    final String onboardingDesc2 = l10n?.onboardingDesc2 ?? 'Hãy đổi khẩu vị mỗi ngày với các đề xuất món ăn '
         'được cá nhân hóa dựa trên sở thích và thói quen của bạn.';
 
     return SingleChildScrollView(
@@ -435,14 +430,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildPage2Grid() {
-    Widget buildIcon(IconData icon, Color color, {double height = 120.0}) {
+    Widget buildIcon(
+      IconData icon,
+      Color color, {
+      double height = 120.0,
+      double iconSize = 44.0,
+    }) {
       return Container(
         height: height,
         width: double.infinity,
         decoration: BoxDecoration(
             color: kOnboardingIconBg,
             borderRadius: BorderRadius.circular(12.0)),
-        child: Center(child: FaIcon(icon, color: color, size: 48.0)),
+        child: Center(child: FaIcon(icon, color: color, size: iconSize)),
       );
     }
 
@@ -452,11 +452,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: Column(
             children: [
-              _buildImage('assets/images/bunbo.jpg', height: 120),
-              const SizedBox(height: 11),
-              buildIcon(FontAwesomeIcons.tiktok, Colors.black),
-              const SizedBox(height: 11),
-              _buildImage('assets/images/goicuon.jpg', height: 120),
+              _buildImage('assets/images/bunbo.jpg', height: 98),
+              const SizedBox(height: 8),
+              buildIcon(FontAwesomeIcons.tiktok, Colors.black,
+                  height: 99, iconSize: 38),
+              const SizedBox(height: 8),
+              _buildImage('assets/images/goicuon.jpg', height: 98),
             ],
           ),
         ),
@@ -464,11 +465,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: Column(
             children: [
-              buildIcon(FontAwesomeIcons.instagram, Colors.purple),
-              const SizedBox(height: 11),
-              _buildImage('assets/images/pho.jpg', height: 180),
-              const SizedBox(height: 11),
-              buildIcon(FontAwesomeIcons.pinterest, Colors.red),
+              buildIcon(FontAwesomeIcons.instagram, Colors.purple,
+                  height: 80, iconSize: 36),
+              const SizedBox(height: 8),
+              _buildImage('assets/images/pho.jpg', height: 135),
+              const SizedBox(height: 8),
+              buildIcon(FontAwesomeIcons.pinterest, Colors.red,
+                  height: 80, iconSize: 36),
             ],
           ),
         ),
@@ -478,7 +481,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               _buildImage('assets/images/bundau.jpg', height: 180),
               const SizedBox(height: 11),
-              buildIcon(FontAwesomeIcons.facebook, Colors.blue),
+              buildIcon(FontAwesomeIcons.facebook, Colors.blue,
+                  height: 120, iconSize: 46),
             ],
           ),
         ),

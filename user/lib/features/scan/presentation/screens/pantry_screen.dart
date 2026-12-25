@@ -1052,13 +1052,16 @@ class _PantryScreenState extends State<PantryScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddMenu(context),
-        backgroundColor: PantryColors.kPrimaryColor,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(context.l10n.addItemFab,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
+      floatingActionButton: _pantryItems.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _showAddMenu(context),
+              backgroundColor: PantryColors.kPrimaryColor,
+              icon: const Icon(Icons.add, color: Colors.white),
+              label: Text(context.l10n.addItemFab,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
     );
   }
 }

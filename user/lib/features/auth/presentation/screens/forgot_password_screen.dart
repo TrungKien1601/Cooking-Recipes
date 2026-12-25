@@ -102,15 +102,37 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         backgroundColor: primaryBackgroundColor,
         automaticallyImplyLeading: false,
         elevation: 0.0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: primaryTextColor, size: 30.0),
-          onPressed: () => Navigator.of(context).pop(),
+        leadingWidth: 64.0,
+        titleSpacing: 4.0,
+        leading: Center(
+          child: Container(
+            margin: const EdgeInsets.only(left: 16.0),
+            decoration: BoxDecoration(
+              color: whiteColor,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 8,
+                ),
+              ],
+            ),
+            child: IconButton(
+              icon: Icon(Icons.arrow_back_ios_new,
+                  color: primaryTextColor, size: 18.0),
+              tooltip: context.l10n.back,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
         ),
-        title: Padding(
-          padding: const EdgeInsets.only(left: 4.0),
+        title: GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
           child: Text(
             context.l10n.back,
-            style: GoogleFonts.outfit(color: primaryTextColor, fontSize: 16.0, fontWeight: FontWeight.w600),
+            style: GoogleFonts.outfit(
+                color: primaryTextColor,
+                fontSize: 16.0,
+                fontWeight: FontWeight.w600),
           ),
         ),
       ),

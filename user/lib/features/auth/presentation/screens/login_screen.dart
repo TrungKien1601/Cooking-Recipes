@@ -182,9 +182,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   Container(
                     width: 76,
                     height: 76,
-                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: const Color(0xFFFDFDFD),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
@@ -194,12 +193,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.restaurant_menu_rounded,
-                        color: primaryColor,
-                        size: 38,
+                    child: ClipOval(
+                      child: Transform.scale(
+                        scale: 1.4,
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.restaurant_menu_rounded,
+                            color: primaryColor,
+                            size: 28,
+                          ),
+                        ),
                       ),
                     ),
                   ),

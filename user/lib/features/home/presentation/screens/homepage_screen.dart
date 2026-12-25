@@ -293,7 +293,6 @@ class _HomePageState extends State<HomePage> {
                         
                       _buildBanner(), // Banner AI (Đã sửa lại hiển thị bữa)
                       _buildSearchBar(),
-                      _buildActionButtons(),
                       _buildRecipeList(),
                       const SizedBox(height: 100),
                     ],
@@ -602,50 +601,86 @@ class _HomePageState extends State<HomePage> {
   // --- HẾT PHẦN BANNER AI ---
 
   Widget _buildSearchBar() {
+    final bool isFilterActive = _currentFilters.values.any((l) => l.isNotEmpty);
+    final String searchHint =
+        context.l10n.homeSearchHint.replaceFirst('...)...', '...)');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      child: TextFormField(
-        controller: _searchController,
-        textInputAction: TextInputAction.search,
-        onFieldSubmitted: (_) {
-          _searchDebounce?.cancel();
-          _fetchAllRecipes();
-        },
-        onChanged: (v) {
-          setState(() => _searchQuery = v);
-          _searchDebounce?.cancel();
-          _searchDebounce = Timer(const Duration(milliseconds: 450), () {
-            if (mounted) _fetchAllRecipes();
-          });
-        },
-        decoration: InputDecoration(
-          hintText: context.l10n.homeSearchHint,
-          filled: true,
-          fillColor: secondaryBackground,
-          prefixIcon: Icon(Icons.search_rounded, color: primaryColor),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: Icon(Icons.close_rounded, color: secondaryText, size: 20),
-                  onPressed: () {
-                    _searchDebounce?.cancel();
-                    _searchController.clear();
-                    setState(() => _searchQuery = "");
-                    _fetchAllRecipes();
-                  },
-                )
-              : null,
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(30),
-              borderSide: const BorderSide(color: AppColors.border)),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(30),
-              borderSide: const BorderSide(color: AppColors.border)),
-          focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(30),
-              borderSide: BorderSide(color: primaryColor, width: 1.5)),
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
-        ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextFormField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onFieldSubmitted: (_) {
+                _searchDebounce?.cancel();
+                _fetchAllRecipes();
+              },
+              onChanged: (v) {
+                setState(() => _searchQuery = v);
+                _searchDebounce?.cancel();
+                _searchDebounce = Timer(const Duration(milliseconds: 450), () {
+                  if (mounted) _fetchAllRecipes();
+                });
+              },
+              decoration: InputDecoration(
+                hintText: searchHint,
+                filled: true,
+                fillColor: secondaryBackground,
+                prefixIcon: Icon(Icons.search_rounded, color: primaryColor),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(Icons.close_rounded,
+                            color: secondaryText, size: 20),
+                        onPressed: () {
+                          _searchDebounce?.cancel();
+                          _searchController.clear();
+                          setState(() => _searchQuery = "");
+                          _fetchAllRecipes();
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(30),
+                    borderSide: const BorderSide(color: AppColors.border)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(30),
+                    borderSide: const BorderSide(color: AppColors.border)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(30),
+                    borderSide: BorderSide(color: primaryColor, width: 1.5)),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _buildSquareBtn(
+            icon: Icons.tune_rounded,
+            tooltip: context.l10n.searchFilterTitle,
+            isActive: isFilterActive,
+            onTap: () async {
+              final res = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) =>
+                          FilterScreen(currentFilters: _currentFilters)));
+              if (res != null) {
+                setState(() => _currentFilters = res);
+                _fetchAllRecipes();
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+          _buildSquareBtn(
+            icon: Icons.bookmark_outline_rounded,
+            tooltip: context.l10n.savedRecipes,
+            onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const MarkdownRecipeScreen())),
+          ),
+        ],
       ),
     );
   }
@@ -830,40 +865,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildActionButtons() {
-    bool isFilterActive = _currentFilters.values.any((l) => l.isNotEmpty);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      child: Row(
-        children: [
-          _buildSquareBtn(
-              icon: Icons.tune_rounded,
-              tooltip: context.l10n.searchFilterTitle,
-              isActive: isFilterActive,
-              onTap: () async {
-                final res = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) =>
-                            FilterScreen(currentFilters: _currentFilters)));
-                if (res != null) {
-                  setState(() => _currentFilters = res);
-                  _fetchAllRecipes();
-                }
-              }),
-          const SizedBox(width: 12),
-          _buildSquareBtn(
-              icon: Icons.bookmark_outline_rounded,
-              tooltip: context.l10n.savedRecipes,
-              onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const MarkdownRecipeScreen()))),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSquareBtn(
       {required IconData icon,
       String? tooltip,
@@ -875,8 +876,8 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          width: 52,
-          height: 52,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: isActive ? AppColors.primaryLight : secondaryBackground,
             borderRadius: BorderRadius.circular(16),
@@ -891,8 +892,8 @@ class _HomePageState extends State<HomePage> {
               Icon(icon, color: isActive ? primaryColor : primaryText, size: 22),
               if (isActive)
                 Positioned(
-                  right: 9,
-                  top: 9,
+                  right: 8,
+                  top: 8,
                   child: Container(
                     width: 7,
                     height: 7,

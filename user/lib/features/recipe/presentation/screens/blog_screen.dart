@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
@@ -77,6 +78,7 @@ class _BlogScreenState extends State<BlogScreen> {
   final Set<int> _checkedIngredients = {};
 
   // Controllers
+  final ScrollController _scrollController = ScrollController();
   YoutubePlayerController? _youtubeController;
   VideoPlayerController? _videoPlayerController;
   bool _hasYoutubeVideo = false;
@@ -174,6 +176,7 @@ class _BlogScreenState extends State<BlogScreen> {
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _youtubeController?.dispose();
     _videoPlayerController?.dispose();
     super.dispose();
@@ -428,41 +431,129 @@ class _BlogScreenState extends State<BlogScreen> {
   }
 
   Widget _buildOverlayButtons(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _buildCircleButton(
-                icon: Icons.arrow_back_ios_new,
-                color: kColorPrimaryText,
-                onPressed: () => Navigator.of(context).pop()),
-            Row(
-              children: [
-                if (widget.isOwner) ...[
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: AnimatedBuilder(
+        animation: _scrollController,
+        builder: (context, _) {
+          final EdgeInsets safePadding = MediaQuery.paddingOf(context);
+          final double topPadding = safePadding.top;
+          final double headerHeight = topPadding + kToolbarHeight;
+          final double offset =
+              _scrollController.hasClients ? _scrollController.offset : 0.0;
+          final double collapseEnd =
+              (320.0 - headerHeight).clamp(1.0, double.infinity);
+          final double collapseStart =
+              (collapseEnd - 70.0).clamp(0.0, collapseEnd - 1.0);
+          final double t =
+              ((offset - collapseStart) / (collapseEnd - collapseStart))
+                  .clamp(0.0, 1.0);
+          final double titleOpacity =
+              ((offset - (collapseEnd + 20.0)) / 50.0).clamp(0.0, 1.0);
+          final bool isCollapsed = t > 0.5;
+
+          final Widget headerBar = Listener(
+            behavior: isCollapsed
+                ? HitTestBehavior.opaque
+                : HitTestBehavior.deferToChild,
+            child: Container(
+              height: headerHeight,
+              padding: EdgeInsets.only(
+                top: topPadding,
+                left: safePadding.left + 16.0,
+                right: safePadding.right + 16.0,
+              ),
+              decoration: BoxDecoration(
+                color: kColorBackground.withValues(alpha: t),
+                border: Border(
+                  bottom: BorderSide(
+                    color: Colors.black.withValues(alpha: 0.08 * t),
+                    width: 1.0,
+                  ),
+                ),
+                boxShadow: isCollapsed
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05 * t),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                children: [
                   _buildCircleButton(
+                    icon: Icons.arrow_back_ios_new,
+                    color: kColorPrimaryText,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Opacity(
+                      opacity: titleOpacity,
+                      child: Text(
+                        _name.isNotEmpty ? _name : context.l10n.unnamedDish,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          color: kColorPrimaryText,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (widget.isOwner) ...[
+                    const SizedBox(width: 12),
+                    _buildCircleButton(
                       icon: Icons.edit,
                       color: Colors.blue,
                       onPressed: () => ScaffoldMessenger.of(context)
                           .showSnackBar(SnackBar(
-                              content: Text(context.l10n.editFeatureUpdatingMsg)))),
-                  const SizedBox(width: 12),
-                  _buildCircleButton(
+                              content:
+                                  Text(context.l10n.editFeatureUpdatingMsg))),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildCircleButton(
                       icon: Icons.delete,
                       color: Colors.red,
-                      onPressed: _showDeleteConfirmDialog),
-                ] else if (widget.showSaveButton) ...[
-                  _buildCircleButton(
-                    icon: _isSaved ? Icons.bookmark : Icons.bookmark_border,
-                    color: _isSaved ? kColorPrimary : kColorPrimaryText,
-                    onPressed: _handleToggleSave,
+                      onPressed: _showDeleteConfirmDialog,
+                    ),
+                  ] else if (widget.showSaveButton) ...[
+                    const SizedBox(width: 12),
+                    _buildCircleButton(
+                      icon: _isSaved ? Icons.bookmark : Icons.bookmark_border,
+                      color: _isSaved ? kColorPrimary : kColorPrimaryText,
+                      onPressed: _handleToggleSave,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+
+          return Stack(
+            children: [
+              headerBar,
+              if (isCollapsed)
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: SystemUiOverlayStyle(
+                        statusBarColor: Colors.transparent,
+                        statusBarIconBrightness: Brightness.dark,
+                        statusBarBrightness: Brightness.light,
+                      ),
+                      child: SizedBox.expand(),
+                    ),
                   ),
-                ]
-              ],
-            )
-          ],
-        ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -509,6 +600,7 @@ class _BlogScreenState extends State<BlogScreen> {
 
   Widget _buildContentScrollable(BuildContext context) {
     return SingleChildScrollView(
+      controller: _scrollController,
       child: Column(
         children: [
           const SizedBox(height: 320.0),

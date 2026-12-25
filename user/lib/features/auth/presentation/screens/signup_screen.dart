@@ -102,7 +102,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       filled: true,
       fillColor: inputFillColor,
       prefixIcon: Icon(icon, color: secondaryText, size: 20),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       enabledBorder: OutlineInputBorder(
         borderSide: const BorderSide(color: inputBorderColor, width: 1.0),
         borderRadius: BorderRadius.circular(14.0),
@@ -143,70 +143,80 @@ class _SignUpScreenState extends State<SignUpScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10.0),
               child: Form(
                 key: _formKey,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Back button
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 8,
+                    // Back button aligned beside centered brand hero badge
+                    SizedBox(
+                      width: double.infinity,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.05),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                              child: IconButton(
+                                icon: const Icon(Icons.arrow_back_ios_new,
+                                    size: 18, color: primaryText),
+                                onPressed: () => Navigator.pop(context),
+                              ),
                             ),
-                          ],
-                        ),
-                        child: IconButton(
-                          icon: const Icon(Icons.arrow_back_ios_new,
-                              size: 18, color: primaryText),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ),
-                    ),
-
-                    // Brand Hero Badge
-                    Container(
-                      width: 72,
-                      height: 72,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: primaryColor.withValues(alpha: 0.2),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
+                          ),
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFDFDFD),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: primaryColor.withValues(alpha: 0.2),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: Transform.scale(
+                                scale: 1.4,
+                                child: Image.asset(
+                                  'assets/images/logo.png',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.person_add_rounded,
+                                    color: primaryColor,
+                                    size: 24,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      child: Image.asset(
-                        'assets/images/logo.png',
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.person_add_rounded,
-                          color: primaryColor,
-                          size: 34,
-                        ),
-                      ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     Text(
                       context.l10n.createNewAccount,
                       style: GoogleFonts.interTight(
-                        fontSize: 26.0,
+                        fontSize: 24.0,
                         fontWeight: FontWeight.bold,
                         color: primaryText,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       context.l10n.signupSubtitle,
                       textAlign: TextAlign.center,
@@ -215,12 +225,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         color: secondaryText,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
 
                     // Main Elevated Card
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(22.0),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20.0, vertical: 16.0),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(24.0),
@@ -247,7 +258,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 context.l10n.fullNameHint, Icons.person_outline),
                             style: GoogleFonts.inter(color: primaryText),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
 
                           // Email
                           _buildFieldLabel(context.l10n.email),
@@ -267,7 +278,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 'name@example.com', Icons.email_outlined),
                             style: GoogleFonts.inter(color: primaryText),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
 
                           // Phone Number
                           _buildFieldLabel(context.l10n.phoneLabel),
@@ -287,7 +298,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 '0912345678', Icons.phone_outlined),
                             style: GoogleFonts.inter(color: primaryText),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
 
                           // Password
                           _buildFieldLabel(context.l10n.password),
@@ -316,7 +327,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             ),
                             style: GoogleFonts.inter(color: primaryText),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 10),
 
                           // Confirm Password
                           _buildFieldLabel(context.l10n.confirmPasswordLabel),
@@ -346,7 +357,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             ),
                             style: GoogleFonts.inter(color: primaryText),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 16),
 
                           // Submit Button
                           ElevatedButton(
@@ -354,7 +365,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: primaryColor,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16.0),
+                              padding: const EdgeInsets.symmetric(vertical: 14.0),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16.0),
                               ),
@@ -382,7 +393,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
 
                     // Link back to Login
                     Row(
@@ -418,7 +429,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
                   ],
                 ),
               ),
@@ -431,7 +442,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   Widget _buildFieldLabel(String label) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Text(
         label,
         style: GoogleFonts.inter(
