@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **Web Admin Dashboard** | Vercel | https://cooking-recipes-admin.vercel.app/admin/signin |
 | **Backend REST API** | Render (Free · Singapore) | https://cooking-recipes-api-9io3.onrender.com (Health: `/health` · 16 món Việt: `/api/recipes?limit=30`) |
-| **Mobile App (Android APK)** | Google Drive (`152.2 MB`) | https://drive.google.com/file/d/1gXFAn5-fxUI2rE-ZGngfB2vz6BnD1i0N/view?usp=drivesdk |
+| **Mobile App (Android APK)** | Google Drive (`145.0 MB`) | https://drive.google.com/file/d/1gXFAn5-fxUI2rE-ZGngfB2vz6BnD1i0N/view?usp=drivesdk |
 
 | Vai trò | Email | Mật khẩu | Quyền trải nghiệm |
 | :--- | :--- | :--- | :--- |
