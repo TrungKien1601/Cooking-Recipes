@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/localization/language_provider.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -430,19 +429,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _buildPage2Grid() {
-    Widget buildIcon(
-      IconData icon,
-      Color color, {
+    Widget buildSocialLogo(
+      String assetPath,
+      Color bgColor, {
       double height = 120.0,
-      double iconSize = 44.0,
+      double logoSize = 52.0,
     }) {
       return Container(
         height: height,
         width: double.infinity,
         decoration: BoxDecoration(
-            color: kOnboardingIconBg,
-            borderRadius: BorderRadius.circular(12.0)),
-        child: Center(child: FaIcon(icon, color: color, size: iconSize)),
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12.0),
+        ),
+        child: Center(
+          child: Image.asset(
+            assetPath,
+            width: logoSize,
+            height: logoSize,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => const Icon(
+              Icons.broken_image,
+              color: kOnboardingSecondaryText,
+            ),
+          ),
+        ),
       );
     }
 
@@ -454,8 +465,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               _buildImage('assets/images/bunbo.jpg', height: 98),
               const SizedBox(height: 8),
-              buildIcon(FontAwesomeIcons.tiktok, Colors.black,
-                  height: 99, iconSize: 38),
+              buildSocialLogo(
+                'assets/images/social_tiktok.png',
+                const Color(0xFFF3F4F6),
+                height: 99,
+                logoSize: 54,
+              ),
               const SizedBox(height: 8),
               _buildImage('assets/images/goicuon.jpg', height: 98),
             ],
@@ -465,13 +480,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: Column(
             children: [
-              buildIcon(FontAwesomeIcons.instagram, Colors.purple,
-                  height: 80, iconSize: 36),
+              buildSocialLogo(
+                'assets/images/social_instagram.png',
+                const Color(0xFFFDF2F8),
+                height: 80,
+                logoSize: 50,
+              ),
               const SizedBox(height: 8),
               _buildImage('assets/images/pho.jpg', height: 135),
               const SizedBox(height: 8),
-              buildIcon(FontAwesomeIcons.pinterest, Colors.red,
-                  height: 80, iconSize: 36),
+              buildSocialLogo(
+                'assets/images/social_pinterest.png',
+                const Color(0xFFFEF2F2),
+                height: 80,
+                logoSize: 48,
+              ),
             ],
           ),
         ),
@@ -481,8 +504,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               _buildImage('assets/images/bundau.jpg', height: 180),
               const SizedBox(height: 11),
-              buildIcon(FontAwesomeIcons.facebook, Colors.blue,
-                  height: 120, iconSize: 46),
+              buildSocialLogo(
+                'assets/images/social_facebook.png',
+                const Color(0xFFEFF6FF),
+                height: 120,
+                logoSize: 60,
+              ),
             ],
           ),
         ),
